@@ -81,7 +81,7 @@ export function instance(file, now) {
 }
 
 if(import.meta.main){
-  const file=new URL('./walk.db',import.meta.url)
+  const file=process.env.YALDA_DEMO_MEMORY ? ':memory:' : new URL('./walk.db',import.meta.url)
   const clock=new DatabaseSync(file)
   clock.exec('CREATE TABLE IF NOT EXISTS event(time INTEGER)')
   let time=clock.prepare('SELECT time FROM event').get()?.time ?? release-60000

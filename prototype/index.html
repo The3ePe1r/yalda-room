@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>یلدانه • کوچهٔ انار</title>
+<style>
+@font-face{font-family:body;src:url(/font.woff2)}
+@font-face{font-family:title;src:url(/title.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#241329;color:#ffe4aa;font:15px body}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+header,footer,nav,aside{position:fixed;display:flex;align-items:center;gap:6px;max-width:96vw}
+header{top:12px;right:2%;left:2%;justify-content:space-between}
+footer,nav{bottom:14px;left:50%;transform:translateX(-50%);width:max-content}
+nav{bottom:68px}
+aside{left:2%;top:75px;flex-direction:column;align-items:start}
+button,span,dialog{font:inherit;background:#311929ec;color:inherit;border:2px solid #aa6643;box-shadow:0 3px #160f22;padding:7px 13px;border-radius:7px}
+button{cursor:pointer;touch-action:none}
+button:hover,button:focus-visible,button.primary{background:#176061;border-color:#ffc06d}
+dialog{background:#321928;color:#ffe3ad;width:min(410px,94vw);padding:22px;border:3px double #ffbe70}
+dialog::backdrop{background:#120c21aa}
+h2,b{font:24px title;margin:0;color:#ffd380}
+label,textarea,select,input{display:block;width:100%;font:inherit;margin:7px 0}
+textarea,select,input{background:#ffebbe;color:#391424;border:0;border-radius:4px;padding:8px}
+textarea{height:110px}
+p{white-space:pre-wrap;overflow-wrap:any}
+#note{position:fixed;bottom:122px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:94vw;pointer-events:none}
+#note:empty,aside:empty{display:none}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0;direction:ltr}
+i{position:fixed;left:50%;top:50%;width:5px;height:5px;background:#ffeac1;box-shadow:0 0 2px black;pointer-events:none}
+@media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
+</style>
+<canvas></canvas><i></i>
+<header><span><b>یلدانه</b>　<strong id="name"></strong></span><span id="time"></span><button id="mute">صدا روشن</button></header>
+<aside></aside>
+<span id="note" role="status">در حال ورود به کوچه…</span>
+<nav dir="ltr"><button data-key="KeyA">←</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></nav>
+<footer><button id="turn">رو به در</button><button class="primary" id="act"></button><button id="help">راهنما</button></footer>
+<dialog><form><h2></h2><section></section><p role="alert"></p><button class="primary" id="submit">ثبت</button> <button type="button" id="close">بستن</button></form></dialog>
+<script type="module" src="/ui.js"></script>
+</html>
