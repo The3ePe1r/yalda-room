@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "type": "module",
+  "private": "true",
+  "scripts": {
+    "dev": "node server.js",
+    "test": "node --test delivery.test.js"
+  }
+}
