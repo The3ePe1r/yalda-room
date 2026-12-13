@@ -16,9 +16,9 @@ stone.onBeforeCompile=shader=>{
     vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
     vec3 p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
     float moon=max(dot(n,normalize(vec3(-.6,.9,.42))),0.);
-    vec3 light=vec3(.39,.45,.69)+vec3(.34,.38,.48)*moon;
+    vec3 light=vec3(.45,.44,.63)+vec3(.34,.38,.48)*moon;
     vec3 v=vec3(0.,2.52,0.)-p;
-    light+=vec3(1.,.52,.23)*max(.0,.48+dot(n,normalize(v)))*5./(2.+dot(v,v));
+    light+=vec3(1.05,.58,.23)*max(.0,.48+dot(n,normalize(v)))*5./(2.+dot(v,v));
     vec3 l=vec3(sign(p.x)*1.48,2.52,-2.16)-p;
     light+=vec3(1.,.44,.12)*1.12/(.48+dot(l,l));
     vec3 a=vec3(plaza+sign(p.x-plaza)*2.52,2.2,13.55)-p;
@@ -167,7 +167,6 @@ export function korsi(b){
     for(let i=0;i<3;i++){
       const x=s*(.48+i*.117),h=.32+i*.075
       b(x,.75+h/2,-.48,.085,h,.084,cream)
-      b(x,.77+h,-.48,.04,.105,.04,'!#ffbb40',.12)
     }
   }
 }
@@ -182,7 +181,7 @@ export function sofa(b){
   }
 }
 export const titles='ساعت|صندوقچه|گلدان|فانوس|قاب منظره|دیوان حافظ|کادو|شمع|خرگوش|گل رز|رادیو|نامه|کرهٔ زمین|کشتی|خرس|شمعدانی|گوی برفی|پرنده|ماه|خانه'.split('|')
-export function present(draw,n,x,y,z){
+export function present(draw,n,x,y,z,wick){
   const b=(a,h,d,...args)=>draw(x+a,y+h,z+d,...args)
   const sides=[-1,1], jade='#19a493', pink='#ff8095', navy='#20386d'
   function ring(r,h,c,count=24){
@@ -258,8 +257,12 @@ export function present(draw,n,x,y,z){
     for(const i of [-1,0,1]){
       const h=i?.135:.218
       b(.085*i,.067+h/2,0,.071,h,.07,cream)
-      b(.085*i,.104+h,0,.027,.059,.03,'!#ff9b27',-.23)
-      b(.085*i,.091+h,.016,.02,.036,.014,'!#fff5a0')
+      const flame=(paint)=> {
+        paint(0,.037,0,.027,.059,.03,'!#ff9b27',-.23)
+        paint(0,.024,.016,.02,.036,.014,'!#fff5a0')
+      }
+      if(wick)wick(x+.085*i,y+.067+h,z,flame)
+      else flame((a,j,d,...args)=>b(.085*i+a,.067+h+j,d,...args))
     }
   }
   if(n===8){

@@ -1,0 +1,128 @@
+import * as T from './three.module.js'
+export const touch=matchMedia('(pointer:coarse)').matches
+export const prefs={speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,quality:touch?.74:1,sound:true}
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('winter-prefs')))}catch{}
+const panel=document.querySelector('#menu')
+export function paused(){return !panel.hidden}
+export function lock(){
+  if(!touch && !paused() && !document.querySelector('dialog[open]')){
+    try{document.querySelector('canvas').requestPointerLock()?.catch(()=>{})}catch{}
+  }
+}
+export function controls(canvas,camera,delivery,hit,free){
+  const keys=new Set(),velocity=new T.Vector3(),stick=document.querySelector('#stick')
+  let pointer,walking,dx=0,dz=0,phase=0,wasLocked=false
+  const modal=()=>document.querySelector('dialog[open]')
+  function clear(){
+    pointer=null;walking=null;dx=dz=0
+    stick.style.transform=''
+    keys.clear();velocity.setScalar(0)
+  }
+  function pause(){
+    if(modal()||paused())return
+    clear();document.body.classList.remove('photo')
+    panel.hidden=false
+    document.exitPointerLock?.()
+  }
+  document.querySelector('#pause').onclick=pause
+  document.querySelector('#start').onclick=()=>{
+    panel.hidden=true
+    document.querySelector('#start').textContent='ادامهٔ بازی'
+    document.querySelector('#headline').textContent='مکث'
+    lock()
+  }
+  for(const field of panel.querySelectorAll('input')){
+    const name=field.name,flag=field.type==='checkbox'
+    field[flag?'checked':'value']=prefs[name]
+    field.oninput=()=>{
+      prefs[name]=flag?field.checked:Number(field.value)
+      try{localStorage.setItem('winter-prefs',JSON.stringify(prefs))}catch{}
+      window.dispatchEvent(new Event('resize'))
+    }
+  }
+  document.addEventListener('pointerlockchange',()=>{
+    const locked=document.pointerLockElement===canvas
+    if(!locked && wasLocked && !delivery.placing && !modal())pause()
+    wasLocked=locked
+  })
+  window.addEventListener('blur',()=>{clear();pause()})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();pause()}})
+  window.onkeydown=e=>{
+    if(modal()||paused())return
+    if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('photo')
+    if(delivery.placing){
+      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.code]
+      if(step)delivery.move(step)
+      if(e.code==='Escape')emit('cancel')
+      if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();emit('slot')}
+      return
+    }
+    if(['Escape','KeyP'].includes(e.code))return pause()
+    if(e.code==='KeyI')return emit('inventory')
+    keys.add(e.code)
+    if(e.code==='KeyE'&&!e.repeat)hit(innerWidth/2,innerHeight/2)
+  }
+  function emit(detail){canvas.dispatchEvent(new CustomEvent('use',{detail}))}
+  window.onkeyup=e=>keys.delete(e.code)
+  function look(x,y){
+    camera.rotation.y-=x
+    camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-y,-1.34,1.35)
+  }
+  document.onmousemove=e=>{
+    if(document.pointerLockElement===canvas&&!paused()&&!modal()&&!delivery.placing)
+      look(e.movementX*.00235*prefs.speed,e.movementY*.00235*prefs.speed)
+  }
+  const pad=stick.parentElement
+  function move(e){
+    const r=pad.getBoundingClientRect()
+    const x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
+    const l=Math.max(42,Math.hypot(x,z))
+    dx=x/l;dz=z/l
+    stick.style.transform='translate('+dx*38+'px,'+dz*38+'px)'
+  }
+  pad.onpointerdown=e=>{walking=e.pointerId;pad.setPointerCapture(walking);move(e)}
+  pad.onpointermove=e=>{if(e.pointerId===walking)move(e)}
+  pad.onlostpointercapture=()=>{walking=null;dx=dz=0;stick.style.transform=''}
+  canvas.onpointerdown=e=>{
+    if(paused()||modal())return
+    if(document.pointerLockElement===canvas)return hit(innerWidth/2,innerHeight/2)
+    canvas.setPointerCapture(e.pointerId)
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,d:0}
+  }
+  canvas.onpointermove=e=>{
+    if(document.pointerLockElement||paused())return
+    if(!pointer||delivery.placing){
+      canvas.style.cursor=delivery.aim(e.clientX,e.clientY)?'pointer':'grab'
+      return
+    }
+    if(pointer.id!==e.pointerId)return
+    const x=e.clientX-pointer.x,y=e.clientY-pointer.y
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,d:pointer.d+Math.abs(x)+Math.abs(y)}
+    const k=prefs.speed*(e.pointerType==='touch'?.006:.004)
+    look(x*k,y*k)
+  }
+  canvas.onpointerup=e=>{
+    if(pointer?.id===e.pointerId&&pointer.d<8)hit(e.clientX,e.clientY)
+    pointer=null
+  }
+  canvas.onpointercancel=()=>pointer=null
+  const pressed=k=>Number(keys.has(k))
+  return dt=>{
+    if(paused()||modal()||delivery.placing){clear();return}
+    const p=camera.position
+    look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*2,(pressed('ArrowDown')-pressed('ArrowUp'))*dt)
+    const v=new T.Vector3(dx+pressed('KeyD')-pressed('KeyA'),0,dz+pressed('KeyS')-pressed('KeyW'))
+    v.clampLength(0,1).multiplyScalar(p.z>4.5?5:2.6).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
+    velocity.lerp(v,1-Math.exp(-dt*(v.lengthSq()?10:16)))
+    const stride=velocity.length()*dt
+    phase+=stride*3.1
+    const steps=Math.ceil(stride/.07)||1
+    for(let i=0;i<steps;i++){
+      const x=p.x+velocity.x*dt/steps,z=p.z+velocity.z*dt/steps
+      if(free(x,p.z))p.x=x
+      if(free(p.x,z))p.z=z
+    }
+    p.y=1.59+(prefs.motion?.009*Math.min(3,velocity.length())*Math.sin(phase*2):0)
+    if(document.pointerLockElement)delivery.aim(innerWidth/2,innerHeight/2)
+  }
+}

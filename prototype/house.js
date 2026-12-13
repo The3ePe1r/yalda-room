@@ -60,14 +60,13 @@ export function furnish(scene,solid){
     const shelf=group(scene,s*3,0,-2.95)
     shelf.userData.action='shelf'
     build(shelf,b=>{
-      b(0,1.71,-.15,2.22,3.42,.09,dark)
+      b(0,1.71,-.086,2.02,3.42,.09,"#742f30")
       arch(b,0,2.94,.16,1.93,.62,wood)
       for(let i=0;i<3;i++){
         const y=.58+i*.672
         b(0,y,0,1.96,.086,.51,wood)
         b(0,y+.016,.27,1.97,.024,.038,gold)
         b(0,y-.06,.18,1.94,.047,.09,dark)
-        if(s<0)for(let k=-1;k<=1;k++)vase(b,k*.54,y+.042,.053,k?.134:.192,[blue,'#2e498d',red][(i+k+1)%3])
       }
       b(0,.27,.12,2,.52,.21,wood)
       for(let i=-4;i<=4;i++)jewel(b,i*.21,.28,.234,.145,blue)

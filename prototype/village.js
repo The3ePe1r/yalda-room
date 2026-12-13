@@ -1,3 +1,4 @@
+import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
 export function random(seed){
@@ -133,7 +134,7 @@ export function landscape(scene,offset,solid){
   build(land,b=>{
     b(0,-.43,3,200,.80,185,'#a8b9dc')
     // Winter garden walls divide the lots without sealing the view beyond them.
-    for(let i=-4;i<=3;i++){
+    for(let i=-7;i<=6;i++){
       const x=i*10+5
       b(x,.46,-2,.54,1.02,10,wood)
       b(x,1,-2,.63,.16,10.13,snow)
@@ -161,7 +162,7 @@ export function landscape(scene,offset,solid){
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
     }
-    for(let i=-48;i<=48;i++){
+    for(let i=-84;i<=84;i++){
       const curve=8+.94*Math.sin(i*.18)
       for(let j=-4;j<=4;j++){
         const z=curve+j*.55
@@ -174,9 +175,10 @@ export function landscape(scene,offset,solid){
         if(i%11!==0)b(i*.87,.03,8+s*4.44,.95,rnd()*.38,.76,snow)
       }
     }
-    for(let i=-4;i<=4;i++){
+    for(let i=-7;i<=7;i++){
       const x=i*10+5
       for(const s of [-1,1]){
+        if(s===1 && x>10 && x<30)continue
         const z=s===1?11.8:4.26
         for(let j=0;j<4;j++)b(x+j*.15,.005+j*.002,z,1.69-j*.3,.01,1.5-j*.25,['#97a7c7','#8395ba','#7482a6','#6a739c'][j],0,.43)
         pine(b,x,z,3+rnd()*3.4);solid(x-offset,z,1,1)
@@ -201,17 +203,25 @@ export function landscape(scene,offset,solid){
       for(let j=-1;j<=1;j++)b(x+j,1.57,z+1.62,.37,.73,.11,'!#ffc775')
       if(i%2===0)for(let k=0;k<6;k++)b(x,2.54+k*.16,z,2.6-.32*k,.19,2.6-.32*k,blue,0,.785)
     }
-    for(const s of [-1,1])for(let i=0;i<10;i++)pine(b,s*(41+rnd()*4),i*1.7,5+rnd()*5)
+    for(const s of [-1,1])for(let i=0;i<10;i++)pine(b,s*(73+rnd()*4),i*1.7,5+rnd()*5)
   })
-  for(let i=-4;i<=4;i++){
-    if(i===2)continue
+  for(let i=-7;i<=7;i++){
+    if(i>=1&&i<=3)continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
-  for(const s of [-1,1])stall(group(land,20+s*2.52,0,15,Math.PI),s)
+  for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
+  courtyard(group(land,20,0,14))
+  boutique(group(land,25,0,21,Math.PI))
+  solid(20-offset,14,3.54,3.54)
+  for(const s of [-1,1]){
+    solid(20+s*6-offset,14,2,.95)
+    solid(20+s*5.2-offset,16,.85,.85)
+    for(const z of [10,18])solid(20+s*7-offset,z,.23,.23)
+  }
   const sky=group(scene)
   build(sky,b=>{
-    for(let i=0;i<1150;i++){
-      const a=rnd()*6.28,y=rnd(),r=70*Math.sqrt(1-y*y),w=.035+rnd()*.133
+    for(let i=0;i<2950;i++){
+      const a=rnd()*6.28,y=rnd()**1.65,r=70*Math.sqrt(1-y*y),w=.035+rnd()*.123
       b(Math.sin(a)*r,y*70,Math.cos(a)*r,w,w,w,'!#dbedff')
     }
     for(let i=-10;i<=10;i++)for(let j=-10;j<=10;j++){
@@ -219,7 +229,7 @@ export function landscape(scene,offset,solid){
     }
   })
   sky.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.fog=false}})
-  const flakes=new T.InstancedMesh(new T.BoxGeometry(.023,.023,.023),new T.MeshBasicMaterial({color:0xffffff}),1450)
+  const flakes=new T.InstancedMesh(new T.BoxGeometry(.023,.023,.023),new T.MeshBasicMaterial({color:0xffffff}),matchMedia("(pointer:coarse)").matches?620:1150)
   flakes.frustumCulled=false;flakes.raycast=()=>{}
   scene.add(flakes)
   const m=new T.Matrix4()

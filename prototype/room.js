@@ -1,3 +1,5 @@
+import {details,paint} from './winter.js'
+import {controls,paused,prefs,touch} from './controls.js'
 import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,parcel,present,envelope,jewel} from './models.js'
@@ -47,28 +49,47 @@ for(const s of [-1,1])put(new T.PointLight(0xff9238,3.8,3.6),s*1.52,2.49,-2.04)
 
 const obstacles=[]
 function solid(x,z,w,d){obstacles.push([x,z,w/2+.19,d/2+.19])}
-furnish(scene,solid)
-const lots=[0,-10,10,-20,20,-30,30,-40,40]
+const interior=group(0,0,0)
+furnish(interior,solid)
+export const life=details(scene)
+solid(-1.8,-.71,1,.62)
+const lots=[0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60,-70,70]
 let weather,offset=0,market=20
-const built=new Set()
+const built=new Map()
 function neighborhood(data){
   if(!weather){
     offset=lots[Object.keys(data.homes).indexOf(String(data.actor))]
     market-=offset
     plaza.value=market
     weather=landscape(scene,offset,solid)
-    for(const s of [-1,1]){
-      const marker=group(market+s*2.52,2.76,13.63)
+    for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
+      const marker=group(x-offset,2.7,19.61)
       marker.rotation.y=Math.PI
-      sign(0,0,0,s<0?'هدیه‌سرا':'ادارهٔ پست',marker).userData.action=s<0?'shop':'post'
-      put(new T.PointLight(0xffb05c,8,5),market+s*2.52,2.52,13.42)
+      sign(0,0,0,title,marker).userData.action=action
     }
+    const route=group(market-4.1,2.42,9.82)
+    route.rotation.y=Math.PI
+    sign(0,0,0,'میدان انار',route)
+    for(const x of [-.79,.79])box(market-4.1+x,1.22,9.82,.08,2.45,.08,wood)
+    solid(market-4.1,9.82,1.7,.11)
   }
   Object.entries(data.homes).forEach(([id,name],index)=>{
-    if(built.has(id))return
-    built.add(id)
+    const theme=data.themes[id]||0
+    const old=built.get(id)
+    if(old){
+      if(old.theme!==theme){
+        paint(old.house,theme)
+        if(Number(id)===data.actor)paint(interior,theme)
+        old.theme=theme
+      }
+      return
+    }
     const x=lots[index]-offset, own=Number(id)===data.actor
-    frontage(group(x,0,3),index,own)
+    const house=group(x,0,3)
+    frontage(house,index,own)
+    paint(house,theme)
+    built.set(id,{house,theme})
+    if(own)paint(interior,theme)
     const label=name+' • '+id
     sign(x,2.78,3.53,label)
     if(own){
@@ -109,28 +130,7 @@ export function toggle(which){
   if(Math.abs(camera.position.z-3)<.27 && Math.abs(camera.position.x)<1)return null
   return doorOpen=!doorOpen
 }
-const keys=new Set()
-let pointer
-window.onkeydown=e=>{
-  if(document.querySelector('dialog[open]'))return
-  if(e.code==='KeyH' && !e.repeat) document.body.classList.toggle('photo')
-  if(delivery.placing){
-    keys.clear()
-    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.code]
-    if(delta)delivery.move(delta)
-    if(e.code==='Escape')canvas.dispatchEvent(new CustomEvent('use',{detail:'cancel'}))
-    if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();canvas.dispatchEvent(new CustomEvent('use',{detail:'slot'}))}
-    return
-  }
-  keys.add(e.code)
-  if(e.code==='KeyE'&&!e.repeat)hit(innerWidth/2,innerHeight/2)
-}
-window.onkeyup=e=>keys.delete(e.code)
-window.onblur=()=>keys.clear()
-function look(dx,dy){
-  camera.rotation.y-=dx
-  camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy,-1.15,1.15)
-}
+const advance=controls(canvas,camera,delivery,hit,free)
 const ray=new T.Raycaster()
 function hit(x,y){
   const action=delivery.aim(x,y)
@@ -145,7 +145,7 @@ function hit(x,y){
       if(o.userData.action){
         const action=o.userData.action
         if((action==='shop'||action==='post') && camera.position.z<4)return
-        if(action==='shelf' && h.point.x<0)return
+        if(action==='shelf' && h.point.x<0){canvas.dispatchEvent(new CustomEvent('use',{detail:'left'}));return}
         if(h.distance<5.7)canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
         return
       }
@@ -154,46 +154,17 @@ function hit(x,y){
   }
 }
 canvas.onpointerleave=()=>delivery.aim(-500,-500)
-canvas.onpointerdown=e=>{
-  canvas.setPointerCapture(e.pointerId)
-  pointer={x:e.clientX,y:e.clientY,d:0}
-}
-canvas.onpointermove=e=>{
-  if(!pointer||delivery.placing){
-    canvas.style.cursor=delivery.aim(e.clientX,e.clientY)?'pointer':'grab'
-    return
-  }
-  const x=e.clientX-pointer.x,y=e.clientY-pointer.y
-  pointer={x:e.clientX,y:e.clientY,d:pointer.d+Math.abs(x)+Math.abs(y)}
-  look(x*.005,y*.005)
-}
-canvas.onpointerup=e=>{
-  if(pointer?.d<6)hit(e.clientX,e.clientY)
-  pointer=null
-}
-canvas.onpointercancel=()=>pointer=null
-for(const button of document.querySelectorAll('[data-key]')){
-  button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);keys.add(button.dataset.key)}
-  button.onlostpointercapture=()=>keys.delete(button.dataset.key)
-}
 export function near(){
   const {x,z}=camera.position
-  if(z>10.2 && Math.abs(x-market)<5.4)return x<market?'shop':'post'
-  if(z>5.3 || z>3.32 && Math.abs(x)>1.65)return 'market'
-  if(z>2.65 || (z>0 && Math.cos(camera.rotation.y)<0))return 'door'
-  if(x>1.6 && z<-.6)return 'shelf'
+  if(z>15 && Math.abs(x-market)<7.6)return x<market-2.5?'shop':x>market+2.5?'theme':'post'
+  if(z>3.32)return 'street'
+  if(Math.abs(x)>1.45 && z<-.22)return x<0?'left':'shelf'
+  if(z>1 && Math.cos(camera.rotation.y)<0)return 'door'
   return 'window'
-}
-export function face(target){
-
-  const points={gift:[1.65,.18,2.25],door:[0,1.42,3],window:[0,1.8,-3],market:[market,1.6,13],shop:[market-2.52,1.6,15],post:[market+2.52,1.6,15],shelf:[3,1.48,-3]}
-  if(target==='market' && Math.abs(camera.position.x-market)>6)points.market=[market,1.6,8.7]
-  if(target==='door' && camera.position.z>5.3 && Math.abs(camera.position.x)>2)points.door=[0,1.6,7.5]
-  camera.lookAt(...points[target])
 }
 function free(x,z){
   if(z< -2.26 || (z<3.32 && Math.abs(x)>4.09))return false
-  if(Math.abs(x+offset)>40.5 || z>(Math.abs(x-market)<5.15?13.46:12.32))return false
+  if(Math.abs(x+offset)>71.5 || z>(Math.abs(x-market)<9.36?19.39:12.24))return false
   if(Math.abs(z-3)<.28 && (!doorOpen||Math.abs(x)>.68))return false
   if(doorOpen && Math.abs(x+.9)<.24 && z>2.8 && z<5)return false
   return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
@@ -203,31 +174,28 @@ camera.rotation.x=-.164
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  const k=Math.min(1,1100/innerWidth,760/innerHeight)
+  const k=Math.min(touch?1.65:1.2,1250/innerWidth,1050/innerHeight)*prefs.quality
   renderer.setSize(innerWidth*k,innerHeight*k,false)
 }
 window.addEventListener('resize',resize)
 resize()
 let last=0
-const pressed=k=>Number(keys.has(k))
-renderer.setAnimationLoop(ms=>{
-  const dt=Math.min(.14,(ms-last)/1000), still=reduced.matches
-  last=ms
-  if(!delivery.placing && !document.querySelector('dialog[open]')){
-    look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*2,(pressed('ArrowDown')-pressed('ArrowUp'))*dt)
-    const v=new T.Vector3(pressed('KeyD')-pressed('KeyA'),0,pressed('KeyS')-pressed('KeyW'))
-    v.normalize().multiplyScalar(dt*(camera.position.z>5?4.65:2.7)).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
-    const p=camera.position
-    for(let step=0;step<4;step++){
-      if(free(p.x+v.x/4,p.z))p.x+=v.x/4
-      if(free(p.x,p.z+v.z/4))p.z+=v.z/4
-    }
-  }
+let elapsed=0,painted=false
+window.addEventListener("resize",()=>painted=false)
+renderer.setAnimationLoop(now=>{
+  const dt=Math.max(0,Math.min(.12,(now-last)/1000)),still=!prefs.motion
+  last=now
+  if(paused()&&painted)return
+  painted=paused()&&!!weather
+  if(!paused())elapsed+=dt*1000
+  const ms=elapsed
+  advance(dt)
+  life.tick(ms*.001,still)
   const ease=(a,b)=>still?b:T.MathUtils.damp(a,b,9,dt)
   door.rotation.y=ease(door.rotation.y,doorOpen?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
-  delivery.animate(ms,still,windowOpen)
+  delivery.animate(now,still,windowOpen)
   weather?.(camera.position,still?0:ms*.001)
   renderer.render(scene,camera)
   delivery.overlay(renderer)

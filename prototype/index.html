@@ -36,11 +36,30 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 @media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
 </style><link rel="stylesheet" href="/style.css">
 <canvas></canvas><i></i>
-<header><span><b>یلدانه</b>　<strong id="name"></strong></span><span id="time"></span><button id="new">خانهٔ تازه</button><button id="mute">صدا روشن</button></header>
+<header><span><b>یلدانه</b>　<strong id="name"></strong></span><span id="time"></span><button id="bag">کیف</button><button id="pause" aria-label="مکث">مکث</button></header>
 <aside></aside>
-<span id="note" role="status">در حال ورود به کوچه…</span>
-<nav dir="ltr"><button data-key="KeyA">←</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></nav>
-<footer><button id="turn">رو به در</button><button class="primary" id="act"></button><button id="help">راهنما</button></footer>
+<span id="note" role="status"></span>
+<div id="pad" aria-label="حرکت"><div id="stick"></div></div>
+<footer><button class="primary" id="act">گذاشتن هدیه</button></footer>
+<main id="menu">
+  <article>
+    <div class="crest">✦　 کـوچـهٔ انـار　 ✦</div>
+    <h1 id="headline">یلدانه</h1>
+    <div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div>
+    <button class="primary" id="start" disabled>ورود به خانه</button>
+    <details><summary>تنظیمات بازی</summary>
+      <label>حساسیت نگاه<input type="range" min=".35" max="2" step=".05" name="speed"></label>
+      <label>کیفیت تصویر<input type="range" min=".45" max="1" step=".05" name="quality"></label>
+      <label>صدا<input type="checkbox" name="sound"></label>
+      <label>حرکت‌های تزئینی<input type="checkbox" name="motion"></label>
+    </details>
+    <details><summary>راهنمای کوچه</summary>
+      <p>با شست چپ راه برو و با کشیدن روی تصویر نگاه کن. برای تعامل به خود وسیله بزن.</p>
+      <p>روی کامپیوتر با WASD حرکت کن، با موس نگاه کن و با کلیک یا E انتخاب کن. با I کیف رو باز کن و با Esc مکث کن.</p>
+      <p>از در بیرون برو و ریسه‌های میدان رو پیدا کن. هدیه‌سرا، پست و خانهٔ رنگ کنار حوض هستن. بسته‌ها توی صندوق قرمز کنار در می‌رسن. برای چیدن هدیه به یکی از دو طاقچه نزدیک شو و روش بزن.</p>
+    </details>
+  </article>
+</main>
 <dialog><form><div class="crest">◆　 یلدانه　 ◆</div><h2></h2><section></section><p role="alert"></p><button class="primary" id="submit">ثبت</button> <button type="button" id="close">برگشت</button></form></dialog>
 <script type="module" src="/ui.js"></script>
 </html>

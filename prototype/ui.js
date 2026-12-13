@@ -1,4 +1,6 @@
-import {update,toggle,near,face,delivery} from './room.js'
+import {prefs,lock,touch} from './controls.js'
+import {colors} from './winter.js'
+import {update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -12,7 +14,7 @@ function note(msg){
 }
 document.addEventListener('pointerdown',()=>{sound??=new AudioContext()})
 function play(...notes){
-  if(!sound||silent)return
+  if(!sound||!prefs.sound)return
   notes.forEach((f,i)=>{
     const o=sound.createOscillator(),g=sound.createGain(),t=sound.currentTime+i*.1
     o.type=f<200?'triangle':'sine'
@@ -21,7 +23,8 @@ function play(...notes){
     o.connect(g).connect(sound.destination);o.start(t);o.stop(t+.34)
   })
 }
-$('#mute').onclick=()=>$('#mute').textContent=(silent=!silent)?'بی‌صدا':'صدا روشن'
+dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})
+$('#bag').onclick=()=>use('inventory')
 async function api(action,data={}){
   const r=await fetch('/'+action,{method:'POST',headers:{Authorization:location.hash.slice(1)},body:JSON.stringify(data)})
   if(!r.ok)throw Error('درخواست پذیرفته نشد. لینک و زمان آزمایشی را بررسی کن.')
@@ -42,37 +45,58 @@ function show(title,html,button,save){
     finally{busy=false}
   }
   dialog.showModal()
+  document.exitPointerLock?.()
 }
 $('#close').onclick=()=>dialog.close()
-$('#help').onclick=()=>show('کوچهٔ انار',`<p>برای مخفی‌کردن و برگردوندن دکمه‌ها H رو بزن. با کشیدن روی تصویر یا کلیدهای جهت نگاه کن. با WASD یا فلش‌های پایین راه برو. روی شیء بزن یا با E انتخابش کن.</p>
-<p>رو به در بچرخ، در رو باز کن و مستقیم تا سنگ‌فرش برو و «رو به بازار» رو بزن. تا میدان پیش برو. سمت راست هدیه‌سراست. بسته رو آماده کن و سمت چپ در ادارهٔ پست تحویل بده.</p>
-<p>با لینک دوم وارد خونهٔ دوستت شو. هدیه رو بردار، به طاقچهٔ سمت راست پنجره نزدیک شو و جاش رو انتخاب کن. برای رسیدن یلدا توی ترمینال نمونه Enter بزن.</p>`)
-function action(label,fn){
-  const b=document.createElement('button')
-  b.textContent=label;b.onclick=fn;$('aside').append(b)
-}
 let active
 function inventory(){
-  $('aside').replaceChildren()
-  const {inbox,mine,ready,homes}=state
-  if(mine)action(mine.posted?'ارسال شد ✓':'بستهٔ آماده',()=>note(mine.posted?'تحویل خانهٔ '+mine.recipient+' شد':'برو پیشخوان ادارهٔ پست'))
-  if(!inbox.length)return
-  const r=inbox.find(x=>x.id===active)||inbox[0]
-  active=r.id
-  if(inbox.length>1)action('از '+homes[r.sender]+'  ‹  '+(inbox.indexOf(r)+1)+' / '+inbox.length,()=>{
-    if(held)return note('اول هدیه رو بذار یا برگردون')
-    active=inbox[(inbox.indexOf(r)+1)%inbox.length].id
-    inventory()
-  })
-  action(ready?'✉  نامه در خانه':'✦  ستارهٔ نامه',()=>use('letter'))
-  if(!r.opened)action('باز کردن بسته',()=>use('gift'))
-  if(!held && r.slot==null)action('دیدن بسته دم در',()=>face('gift'))
-  action(held?'چیدن روی طاقچه':r.opened?'برداشتن '+titles[r.gift]:'برداشتن بسته',()=>use(held?'shelf':'pickup'))
-  if(held)action('برگردان',()=>{held=false;delivery.carry(null);inventory()})
+  $('#bag').textContent=held?'در دست':state.inbox.some(r=>!r.collected)?'صندوق ●':'کیف'
+}
+function bag(){
+  show('یادگاری‌ها','<div id="inventory"></div>')
+  const list=$('#inventory')
+  function choice(text,fn){
+    const button=document.createElement('button')
+    button.type='button';button.textContent=text
+    button.onclick=()=>{dialog.close();fn()}
+    list.append(button)
+  }
+  if(held){
+    choice('گذاشتن روی طاقچه',()=>use(near()==='left'?'left':'shelf'))
+    choice('برگرداندن به جای قبلی',()=>{held=false;delivery.carry(null);inventory()})
+  }
+  for(const item of state.inbox){
+    const sender=state.homes[item.sender]
+    choice((state.ready?'✉ نامه از ':'✦ ستارهٔ ')+sender,()=>use('letter:'+item.id))
+    if(!item.collected)choice('بستهٔ '+sender+' در صندوق',()=>note('صندوق قرمز کنار در خانه است'))
+    else if(!held)choice((item.opened?'برداشتن '+titles[item.gift]:'باز کردن کادو')+' • '+sender,()=>use('gift:'+item.id))
+  }
+  if(!list.children.length)list.textContent='هنوز نامه یا هدیه‌ای نرسیده'
+}
+function mailbox(){
+  const pending=state.inbox.filter(r=>!r.collected)
+  if(!pending.length)return note('صندوق خالیه')
+  show('صندوق پستی','<div id="inventory"></div>')
+  for(const r of pending){
+    const b=document.createElement('button')
+    b.type='button';b.textContent='دریافت بسته از '+state.homes[r.sender]
+    b.onclick=async()=>{
+      if(busy)return
+      busy=true
+      try{
+        await api('collect',{id:r.id})
+        dialog.close();life.release();play(164,247,330)
+        await sync();note('بسته کنار در افتاد. روش بزن')
+      }catch{note('بسته دریافت نشد')}
+      finally{busy=false}
+    }
+    $('#inventory').append(b)
+  }
 }
 function placing(on){
-  delivery.placeMode(on)
+  delivery.placeMode(on,near()==='left')
   document.body.classList.toggle('placing',on)
+  if(on)document.exitPointerLock?.();else lock()
 }
 const cancel=document.createElement('button')
 cancel.id='cancel';cancel.textContent='برگشت';cancel.onclick=()=>placing(false)
@@ -92,14 +116,17 @@ async function sync(){
   try{
     const next=await api('state')
     if(JSON.stringify(next)===JSON.stringify(state))return
-    if(!state)note('برای بیرون رفتن «رو به در» رو بزن • حرکت با WASD و کشیدن تصویر')
+    if(!state){
+      $('#start').disabled=false
+      $('#welcome').textContent='خانهٔ '+next.homes[next.actor]+' • پلاک '+next.actor+' — '+(touch?'با شست چپ راه برو و با انگشت راست نگاه کن':'حرکت با WASD، نگاه با موس و مکث با Esc')
+    }
     else if(next.ready&&!state.ready){play(990,784,659,523);note('یلدا رسید!')}
-    else if(next.inbox.length>state.inbox.length){play(523,784);note('بسته دم دره و نامه داره ستاره می‌شه!')}
+    else if(next.inbox.length>state.inbox.length){play(523,784);note('بسته توی صندوقه و نامه داره ستاره می‌شه!')}
     state=next
     $('#name').textContent=state.homes[state.actor]+' • '+state.actor
     $('#time').textContent=state.ready?'شب یلدا':'آزمایشی • ۱۷:۵۹'
     update(state);inventory()
-  }catch{note('با لینک تازهٔ ترمینال نمونه وارد شو')}
+  }catch(err){console.error(err.message);$('#welcome').textContent='با لینک کامل ترمینال وارد شو'}
   finally{loading=false}
 }
 async function use(kind){
@@ -123,7 +150,16 @@ async function use(kind){
     return
   }
   if(held && id && id!==active && kind==='gift')return note('اول هدیهٔ توی دستت رو بذار')
-  if(kind==='market'){face(kind);return note('مسیر رو تا دو پیشخوان میدان ادامه بده')}
+  if(kind==='cat'){life.wake();play(366,482,427);return}
+  if(kind==='inventory')return bag()
+  if(kind==='box')return mailbox()
+  if(kind==='theme'){
+    show('خانهٔ رنگ','<div class="addresses">'+colors.map((palette,i)=>
+      '<label class="card"><input type="radio" name="theme" value="'+i+'" '+((state.themes[actor]||0)===i?'checked':'')+'><div class="swatches">'+palette.map(c=>'<em style="background:'+c+'"></em>').join('')+'</div>'+['اناری','فیروزه‌ای','شب نیلی','دارچینی'][i]+'</label>').join('')+'</div>','رنگ خانه‌ام رو عوض کن',async f=>{
+        await api('theme',{theme:+f.get('theme')});play(330,440,554);note('رنگ خانه عوض شد')
+    })
+    return
+  }
   if(kind==='door'||kind==='window'){
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
@@ -131,7 +167,7 @@ async function use(kind){
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
   if(kind==='shop'){
-    if(ready||mine)return note(ready?'ارسال آزمایشی به پایان رسید':mine.posted?'بسته ارسال شده':'بسته آماده است، به پست برو')
+    if(ready||(mine&&!mine.posted))return note(ready?'ارسال آزمایشی به پایان رسید':mine.posted?'بسته ارسال شده':'بسته آماده است، به پست برو')
     const id=crypto.randomUUID()
     show('هدیه‌سرا',shop(),'ببند و کادو کن',async f=>{
       await api('prepare',{id,body:f.get('body'),design:+f.get('design'),gift:+f.get('gift')})
@@ -158,7 +194,7 @@ async function use(kind){
     document.querySelectorAll('.addresses strong').forEach((el,i)=>el.textContent=homes[addresses[i]])
   }
   if(kind==='letter'&&r){
-    if(!ready){face('window');play(784,1175);return note('ستارهٔ '+homes[r.sender]+' • شب یلدا باز می‌شه')}
+    if(!ready){play(784,1175);return note('ستارهٔ '+homes[r.sender]+' • شب یلدا باز می‌شه')}
     try{
       const data=await api('read',{id:r.id})
       play(440,554,659)
@@ -167,28 +203,23 @@ async function use(kind){
     }catch{note('نامه فعلاً در دسترس نیست')}
   }
   if((kind==='gift'||kind==='pickup')&&r){
+    if(!r.collected)return note('اول بسته رو از صندوق کنار در بگیر')
     if(!r.opened && kind==='gift'){
       try{await api('open',{id:r.id});play(660,880,1320);await sync();return note(titles[r.gift]+' از طرف '+homes[r.sender])}
       catch{return note('بسته باز نشد')}
     }
-    held=true;delivery.carry(r.id);inventory();note('به طاقچهٔ راست پنجره برو و جای هدیه رو انتخاب کن')
+    active=r.id;held=true;delivery.carry(r.id);inventory();note('به یکی از دو طاقچه نزدیک شو و روش بزن')
   }
-  if(kind==='shelf'){
+  if(kind==='shelf'||kind==='left'){
     if(!r)return note('هنوز هدیه‌ای نرسیده')
-    if(near()!=='shelf'){face('shelf');return note('به طاقچهٔ سمت راست نزدیک‌تر شو')}
+    if(!['shelf','left'].includes(near()))return note('به طاقچه نزدیک‌تر شو')
     if(!held)return note('اول هدیه‌ات رو بردار')
     placing(true)
     note('روی جای دلخواه بزن یا با فلش‌ها انتخاب کن و Enter بزن')
   }
 }
 $('canvas').addEventListener('use',e=>use(e.detail))
-$('#turn').onclick=()=>face('door')
-$('#act').onclick=()=>{if(delivery.placing)return use('slot');const target=near();face(target);use(target)}
-setInterval(()=>$('#act').textContent=delivery.placing?'گذاشتن هدیه':names[near()],150)
-$('#new').onclick=()=>Object.keys(state?.homes||{}).length>=9?note('تمام پلاک‌های این کوچه پر شده'):show('خانهٔ آزمایشی تازه','<label>نام نمایشی<input required maxlength="18" name="name"></label>','ساکن شو',async f=>{
-  const {key}=await api('create',{name:f.get('name')})
-  location.hash=key
-})
+$('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()
 setInterval(sync,1100)

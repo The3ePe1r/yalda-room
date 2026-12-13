@@ -64,7 +64,7 @@ export function heavens(scene){
 
 export function mail(scene,camera,canvas){
   const boxes=new Map(), slots=[],ray=new T.Raycaster()
-  let held,hover,ready=false,focus=false,selection=0,previous,armed=false
+  let side=0,held,hover,ready=false,focus=false,selection=0,previous,armed=false
   const handScene=new T.Scene(),handCamera=new T.PerspectiveCamera(54,1,.01,4)
   const hand=build(new T.Group(),b=>{
     b(.13,-.25,.16,.21,.23,.44,blue,.12,0,-.6)
@@ -84,8 +84,8 @@ export function mail(scene,camera,canvas){
     b(.141,.015,.057,.055,.049,.074,'#ffb584',-.14)
   })
   handScene.add(hand)
-  const center=n=>[2.34+n%4*.44,2.13-Math.floor(n/4)*.672,-2.78]
-  for(let i=0;i<12;i++){
+  const center=n=>[(n>=12?-3.66:2.34)+n%4*.44,2.144-Math.floor(n%12/4)*.672,-2.78]
+  for(let i=0;i<24;i++){
     const slot=new T.Mesh(new T.BoxGeometry(.414,.484,.034),new T.MeshBasicMaterial({color:0xffd288,transparent:true,opacity:.22}))
     slot.position.set(...center(i));slot.position.z+=.17
     slot.visible=false;scene.add(slot);slots.push(slot)
@@ -102,7 +102,7 @@ export function mail(scene,camera,canvas){
     held=id
     if(held){
       const {gift}=boxes.get(id)
-      hand.add(gift);gift.position.set(0,.066,0);gift.scale.setScalar(.72)
+      gift.visible=true;hand.add(gift);gift.position.set(0,.066,0);gift.scale.setScalar(.72)
     }
   }
   function update(data){
@@ -119,13 +119,22 @@ export function mail(scene,camera,canvas){
           b(0,0,0,.17,.17,.11,'!#fff6b8',.785)
           b(0,0,.07,.092,.092,.054,'!#ffffff',.785)
         })
+        star.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.fog=false}})
         letter.add(paper,star)
-        gift.add(build(new T.Group(),b=>present(b,item.gift,0,-.18,0)),build(new T.Group(),b=>parcel(b,0,0,0)))
-        boxes.set(item.id,{gift,letter,star,paper,index,arrival:armed?now:0})
+        const model=new T.Group(), flames=[]
+        build(model,b=>present(b,item.gift,0,-.18,0,(x,y,z,draw)=>{
+          const flame=build(new T.Group(),draw)
+          flame.position.set(x,y,z)
+          flames.push(flame)
+          model.add(flame)
+        }))
+        gift.add(model,build(new T.Group(),b=>parcel(b,0,0,0)))
+        boxes.set(item.id,{gift,letter,star,paper,flames,index,arrival:armed?now:0})
       }
       const entry=boxes.get(item.id)
       if(!ready && data.ready && armed)entry.drop=now
       if(item.opened && entry.item && !entry.item.opened)entry.unwrap=now
+      if(item.collected && entry.item && !entry.item.collected)entry.fall=now
       entry.item=item
     })
     ready=data.ready;armed=true
@@ -133,7 +142,7 @@ export function mail(scene,camera,canvas){
   function aim(x,y){
     ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
     if(focus){
-      const hit=ray.intersectObjects(slots,false)[0]
+      const hit=ray.intersectObjects(slots.slice(side,side+12),false)[0]
       if(hit)selection=slots.indexOf(hit.object)
       return hit?'slot':null
     }
@@ -141,7 +150,7 @@ export function mail(scene,camera,canvas){
     if(!ready && camera.position.z<2.8){
       for(const entry of boxes.values()){
         const {letter}=entry
-        if(ray.ray.distanceToPoint(letter.position)>.23)continue
+        if(ray.ray.distanceToPoint(letter.position)>1.41)continue
         const v=ray.ray.direction
         if(v.z>=0)continue
         const pt=ray.ray.at((-2.94-camera.position.z)/v.z,new T.Vector3())
@@ -149,20 +158,21 @@ export function mail(scene,camera,canvas){
       }
     }
   }
-  function placeMode(on){
+  function placeMode(on,left=false){
     if(on===focus)return
     focus=on
     if(on){
       scene.add(boxes.get(held).gift)
       previous=[camera.position.clone(),camera.quaternion.clone()]
-      selection=boxes.get(held).item.slot??slots.findIndex((_,n)=>!occupied(n))
-      camera.position.set(3,1.53,-2.78+Math.max(1.97,1.62/camera.aspect))
-      camera.lookAt(3,1.53,-2.78)
+      side=left?12:0
+      selection=Math.max(side,slots.findIndex((_,n)=>n>=side && n<side+12 && !occupied(n)))
+      camera.position.set(left?-3:3,1.53,-2.78+Math.max(1.97,1.62/camera.aspect))
+      camera.lookAt(left?-3:3,1.53,-2.78)
     }else{
       carry(held)
       camera.position.copy(previous[0]);camera.quaternion.copy(previous[1])
     }
-    slots.forEach(s=>s.visible=on)
+    slots.forEach((s,n)=>s.visible=on&&n>=side&&n<side+12)
   }
   function animate(ms,still,open){
     const t=still?0:ms*.001
@@ -173,16 +183,18 @@ export function mail(scene,camera,canvas){
       const u=ready?age(drop,2250):0
       const flight=ready?1:age(arrival,1650)
       const glow=hover===entry?1.52:1+.105*Math.sin(t*3+i)
-      const sx=[-.48,.02,.54,-.74,.34,-.25,.67,-.66][i]
-      const sy=[2.21,2.49,2.09,1.83,1.81,1.87,2.46,2.51][i]
-      letter.position.set(sx,1.07+(sy-1.07)*flight+.052*Math.sin(t*2+i)*(1-u)-u*(sy-.96),-2.77-(1-u)*flight*1.72)
+      const sx=([-.079,.004,.076,-.121,.122,-.04,.041,-.015][i%8]+.007*Math.floor(i/8))
+      const sy=.154+.019*(i%3)-.045*Math.floor(i/8)
+      const far=flight*(1-u)
+      const endX=((i%4)-1.5)*.49
+      letter.position.set(endX*(1-far)+sx*51*far,.94+(i%6)*.012+far*(1.59+sy*51-.94+.15*Math.sin(t+i)),-2.74-48.26*far)
       if(u===1 && boxes.size>3){
-        letter.position.set((i%4-1.5)*.49,.89+Math.floor(i/4)*.31,-2.74)
+        letter.position.set(endX,.85+Math.floor(i/4)*.206,-2.74)
       }
       letter.rotation.z=.074*Math.sin(t*1.5+i)*(1-u)
-      const size=boxes.size>3?.61:.84
+      const size=boxes.size>12?.44:boxes.size>3?.61:.84
       star.visible=u<.8 && flight>.48
-      star.scale.setScalar(size*glow*Math.min(1,flight*2-1)*Math.min(1,(1-u)*5))
+      star.scale.setScalar(size*(1+5.9*far)*glow*Math.max(0,Math.min(1,flight*2-1))*Math.min(1,(1-u)*5))
       paper.visible=u>.63||flight<.56
       paper.scale.setScalar(size*(u>.63?Math.min(1,(u-.63)*3):Math.max(0,1-flight*1.86)))
       if(item.id===held && focus){
@@ -190,9 +202,14 @@ export function mail(scene,camera,canvas){
         gift.rotation.set(0,0,0)
         gift.scale.setScalar(occupied(selection)?0:1)
       }else if(item.id!==held){
-        const fall=age(arrival,950)
-        gift.position.set(...(item.slot==null?[1.23+(i%4)*.5,.19+2.1*(1-fall)**2+.13*Math.abs(Math.sin(fall*10))*(1-fall),2.26-Math.floor(i/4)*.48]:center(item.slot)))
+        const fall=age(entry.fall,830)
+        gift.visible=!!item.collected
+        gift.position.set(...(item.slot==null?[1.41+(.47*(i%6)-.22)*fall,.19+.75*(1-fall)**2+.17*Math.abs(Math.sin(fall*10))*(1-fall),2.43-(.18+Math.floor(i/6)*.42)*fall]:center(item.slot)))
       }
+      if(item.opened)entry.flames.forEach((f,j)=>{
+        f.rotation.z=still?0:.24*Math.sin(t*9+j+i)
+        f.scale.y=still?1:1+.18*Math.cos(t*13+j)+.09*Math.sin(t*7+i)
+      })
       const progress=item.opened?age(unwrap,550):0
       gift.children[0].visible=item.opened
       gift.children[1].visible=progress<1
@@ -213,5 +230,5 @@ export function mail(scene,camera,canvas){
     renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCamera);renderer.autoClear=true
   }
   return {update,carry,placeMode,aim,animate,overlay,get placing(){return focus},get slot(){return selection},
-    move:n=>selection=(selection+n+12)%12,occupied}
+    move:n=>selection=side+(selection+n+12)%12,occupied}
 }
