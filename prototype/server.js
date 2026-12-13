@@ -99,8 +99,17 @@ if(import.meta.main){
   clock.exec('CREATE TABLE IF NOT EXISTS event(time INTEGER)')
   let time=clock.prepare('SELECT time FROM event').get()?.time ?? release-60000
   const {keys,server,homes}=instance(file,()=>time)
-  server.listen(5188,'127.0.0.1',()=>{
-    for(const [key,n] of keys) console.log(n,homes[n], 'http://127.0.0.1:5188/#'+key)
+  const host='127.0.0.1'
+  function retry(error){
+    if(error.code!=='EADDRINUSE')throw error
+    console.warn('Port 5188 is busy. Using a free local port.')
+    server.listen(0,host)
+  }
+  server.once('error',retry)
+  server.once('listening',()=>{
+    server.off('error',retry)
+    const port=server.address().port
+    for(const [key,n] of keys) console.log(n,homes[n], 'http://'+host+':'+port+'/#'+key)
     console.log(time>=release?'Yalda':'Press Enter here to advance to Yalda')
     createInterface({input:process.stdin}).on('line',()=>{
       time=release
@@ -108,4 +117,5 @@ if(import.meta.main){
       console.log('Yalda')
     })
   })
+  server.listen(5188,host)
 }
