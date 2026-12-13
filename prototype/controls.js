@@ -119,6 +119,18 @@ export function controls(canvas,camera,delivery,hit,free){
     const p=camera.position
     look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*2,(pressed('ArrowDown')-pressed('ArrowUp'))*dt)
     const v=new T.Vector3(dx+pressed('KeyD')-pressed('KeyA'),0,dz+pressed('KeyS')-pressed('KeyW'))
+    const seat=camera.userData.seat
+    if(seat){
+      velocity.setScalar(0)
+      if(v.lengthSq()>.01)seat.leaving=true
+      const goal=seat.leaving?seat.origin:seat.target
+      p.lerp(goal,prefs.motion?1-Math.exp(-9*dt):1)
+      if(seat.leaving && p.distanceTo(goal)<.025){
+        p.copy(goal)
+        delete camera.userData.seat
+      }
+      return
+    }
     v.clampLength(0,1).multiplyScalar(p.z>4.5?5:2.6).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
     velocity.lerp(v,1-Math.exp(-dt*(v.lengthSq()?10:16)))
     const stride=velocity.length()*dt

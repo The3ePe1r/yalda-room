@@ -56,7 +56,9 @@ export function furnish(scene,solid){
   })
   solid(0,0,2.38,1.67)
   for(const s of [-1,1]){
-    build(group(scene,s*3.52,0,.1,-s*Math.PI/2),sofa)
+    const couch=build(group(scene,s*3.52,0,.1,-s*Math.PI/2),sofa)
+    couch.userData.action='sit'
+    couch.userData.facing=-s
     const shelf=group(scene,s*3,0,-2.95)
     shelf.userData.action='shelf'
     build(shelf,b=>{

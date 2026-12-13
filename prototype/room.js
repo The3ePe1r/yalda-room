@@ -1,4 +1,4 @@
-import {details,paint} from './winter.js'
+import {details,paint,teaTime} from './winter.js'
 import {controls,paused,prefs,touch} from './controls.js'
 import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
@@ -57,6 +57,7 @@ const interior=group(0,0,0)
 furnish(interior,solid)
 export const life=details(scene)
 solid(-1.8,-.71,1,.62)
+const tea=teaTime(scene,camera)
 const lots=[0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60,-70,70]
 let weather,offset=0,market=20
 const built=new Map()
@@ -147,6 +148,16 @@ function hit(x,y){
     for(let o=h.object;o;o=o.parent){
       if(o.userData.action){
         const action=o.userData.action
+        if(action==='sit'){
+          if(camera.userData.seat || h.distance>3.7)return
+          const target=o.getWorldPosition(new T.Vector3())
+          const outside=target.z>4
+          target.y=outside?1.39:1.24
+          target.x+=.12*o.userData.facing
+          camera.userData.seat={origin:camera.position.clone(),target}
+          camera.rotation.set(outside?-.09:-.18,-o.userData.facing*Math.PI/2,0,'YXZ')
+        }
+        if(action==='tea' && (h.distance>3.4||!tea.drink(o)))return
         if((action==='shop'||action==='post') && camera.position.z<4)return
         if(action==='shelf' && h.point.x<0){canvas.dispatchEvent(new CustomEvent('use',{detail:'left'}));return}
         if(h.distance<5.7)canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
@@ -157,6 +168,7 @@ function hit(x,y){
   }
 }
 canvas.onpointerleave=()=>delivery.aim(-500,-500)
+export function seated(){return !!camera.userData.seat}
 export function near(){
   const {x,z}=camera.position
   if(z>15 && Math.abs(x-market)<7.6)return x<market-2.5?'shop':x>market+2.5?'theme':'post'
@@ -194,6 +206,7 @@ renderer.setAnimationLoop(now=>{
   const ms=elapsed
   advance(dt)
   life.tick(ms*.001,still)
+  tea.tick(ms*.001,still)
   const ease=(a,b)=>still?b:T.MathUtils.damp(a,b,9,dt)
   door.rotation.y=ease(door.rotation.y,doorOpen?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))

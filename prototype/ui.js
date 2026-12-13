@@ -1,6 +1,6 @@
 import {prefs,lock,touch} from './controls.js'
 import {colors} from './winter.js'
-import {update,toggle,near,life,delivery} from './room.js'
+import {seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -161,6 +161,8 @@ async function use(kind){
     return
   }
   if(held && id && id!==active && kind==='gift')return note('اول هدیهٔ توی دستت رو بذار')
+  if(kind==='sit'){play(165,196);return note('برای بلند شدن حرکت کن')}
+  if(kind==='tea'){play(440,554,659);return note('چای داغ، نوش جان!')}
   if(kind==='cat'){life.wake();play(366,482,427);return}
   if(kind==='inventory')return bag()
   if(kind==='box')return mailbox()
@@ -240,6 +242,7 @@ async function use(kind){
   }
   if(kind==='shelf'||kind==='left'){
     if(!r)return note('هنوز هدیه‌ای نرسیده')
+    if(seated())return note('اول از روی مبل بلند شو')
     if(!['shelf','left'].includes(near()))return note('به طاقچه نزدیک‌تر شو')
     if(!held)return note('اول هدیه‌ات رو بردار')
     placing(true)

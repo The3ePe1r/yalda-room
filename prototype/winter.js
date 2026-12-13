@@ -64,8 +64,13 @@ export function courtyard(p){
         if(i%4===0)lamp(b,i*.35,y-.39,s*4,.17)
         else b(i*.35,y-.14,s*4,.19,.26,.055,i%2?red:blue)
       }
-      for(let j=-2;j<=2;j++)b(s*6,.52,j*.18,1.98,.12,.17,wood)
-      for(const x of [-.79,.79])b(s*6+x,.28,0,.14,.53,.88,dark)
+      const bench=group(p,s*6,0,0)
+      bench.userData.action='sit'
+      bench.userData.facing=-s
+      build(bench,board=>{
+        for(let j=-2;j<=2;j++)board(0,.52,j*.18,1.98,.12,.17,wood)
+        for(const x of [-.79,.79])board(x,.28,0,.14,.53,.88,dark)
+      })
       vase(b,s*5.2,.07,2,.4)
     }
   })
@@ -165,4 +170,76 @@ export function details(scene){
       f.scale.y=still?1:1+.17*Math.sin(t*9+i)+.12*Math.cos(17*t+i*3)
     })
   }}
+}
+
+// Two cups share a single batch of translucent, rising voxels with cold breath.
+export function teaTime(scene,camera){
+  const cups=[-1,1].map(s=>{
+    const cup=group(scene,s*.7,.79,.27)
+    cup.userData.home=cup.position.clone()
+    cup.userData.action='tea'
+    build(cup,b=>{
+      b(0,.087,0,.154,.17,.154,'#a13918')
+      for(const y of [.012,.147,.175])b(0,y,0,.176,.014,.176,y===.147?gold:cream)
+      b(0,.184,0,.146,.008,.146,'#812b16')
+      for(const y of [.05,.142])b(.105*s,y,0,.065,.016,.03,cream)
+      b(.133*s,.096,0,.014,.105,.03,cream)
+      b(.054,.09,.08,.014,.106,.009,cream)
+    })
+    return cup
+  })
+  let active,start,time=0
+  const vapor=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({
+    color:0xfff5e1,transparent:true,opacity:.18,depthWrite:false
+  }),32)
+  vapor.raycast=()=>{}
+  vapor.frustumCulled=false
+  scene.add(vapor)
+  const puff=new T.Object3D(),mouth=new T.Vector3()
+  return {
+    drink(cup){
+      if(active)return false
+      active=cup;start=time
+      return true
+    },
+    tick(t,still){
+      time=t
+      if(active){
+        const u=Math.min(1,(t-start)/1.55)
+        const lift=still?0:Math.sin(Math.PI*u)**2
+        mouth.set(.055,-.205,-.355).applyQuaternion(camera.quaternion).add(camera.position)
+        active.position.copy(active.userData.home).lerp(mouth,lift)
+        active.quaternion.copy(camera.quaternion).slerp(new T.Quaternion(),1-lift)
+        active.rotateX(.48*lift**3)
+        if(u===1)active=null
+      }
+      let n=0
+      const out=camera.position.z>3.35
+      vapor.visible=!still && (out||camera.position.distanceToSquared(cups[0].position)<40)
+      if(!vapor.visible)return
+      for(let i=0;i<32;i++){
+        const f=i/32
+        let scale
+        if(out){
+          const u=(t%3.8-f*.76)/1.58
+          if(u<0||u>1)continue
+          puff.position.set(.085*u*Math.sin(i*12),-.155+u*(.21+.11*Math.cos(i*5)),-.36-u*.93)
+          puff.position.applyQuaternion(camera.quaternion).add(camera.position)
+          scale=.048*Math.sin(Math.PI*u)
+        }else{
+          const cup=cups[i%2]
+          if(cup===active)continue
+          const u=(t*.7+f*1.5+i*.12)%1
+          puff.position.set(.04*Math.sin(10*u-3*t+i%2)+.012*Math.cos(i),.19+.38*u,.026*Math.cos(8*u+i))
+          puff.position.add(cup.position)
+          scale=.024*Math.sin(Math.PI*u)
+        }
+        puff.scale.set(scale,scale*1.5,scale)
+        puff.updateMatrix()
+        vapor.setMatrixAt(n++,puff.matrix)
+      }
+      vapor.count=n
+      vapor.instanceMatrix.needsUpdate=true
+    }
+  }
 }
