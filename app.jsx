@@ -1,3 +1,4 @@
+import {Hafez,Countdown} from './rituals.jsx'
 import React,{useEffect,useRef,useState as state} from 'react'
 import {createRoot} from 'react-dom/client'
 import {constellation} from './constellation.js'
@@ -72,6 +73,7 @@ function App(){
  async function act(fn){if(busy)return;B(true);try{await fn()}catch(e){note(e.status?e.message:'اتصال برقرار نشد، دوباره امتحان کن')}finally{B(false)}}
  async function refresh(){
  const v=await api('room')
+ v.deadline=Date.now()+v.unlock-v.now
  // Remember arrivals between visits, without replaying the entire room on first load.
  if(last.current&&last.current.gifts.length>v.gifts.length)return last.current
  if(v.owner){
@@ -95,9 +97,18 @@ function App(){
  if(id){act(async()=>{const v=await refresh();if(v.owner&&location.hash==='#new'){M('share');history.replaceState(null,'',location.search)}})
  const interval=setInterval(()=>refresh().catch(()=>{}),15000);return()=>clearInterval(interval)}
  },[])
+ useEffect(()=>{
+ if(!room.deadline||room.open)return
+ const timer=setTimeout(()=>refresh().catch(()=>{}),Math.max(500,Math.min(2147483000,room.deadline-Date.now()+100)))
+ return ()=>clearTimeout(timer)
+ },[room.deadline,room.open])
+ const [preview,paint]=state(null),[book,markBook]=state(null)
+ function fal(n=null){markBook(n);M('hafez')}
+ const quiet=useRef(quietMotion())
  const [stop,setStop]=state(0),engine=useRef(),current=useRef()
- current.current={landing,creak:()=>audio.current?.window(),onStop:setStop,gifts,extra,placing,slot,kind,modal,sky,show:()=>Y(true),select(n){
+ current.current={quiet:quiet.current,theme:modal==='theme'?preview:room.theme,landing,creak:()=>audio.current?.window(),onStop:setStop,gifts,extra,placing,slot,kind,modal,sky,show:()=>Y(true),select(n){
  if(n==null){if(!placing)enter();return}
+ if(!placing&&gifts.find(g=>g.slot===n)?.kind===5)return fal(n)
  if(gifts.some(g=>g.slot===n)){if(!placing)enter(n)}else if(placing)S(n)
  }}
  useEffect(()=>{engine.current=play(scene.current,()=>current.current,n=>current.current.select(n));return()=>engine.current.destroy()},[])
@@ -146,6 +157,10 @@ function App(){
  ])
  if(!id)return M('create')
  if(!owner||!open)return M('locked')
+ if(!quietMotion()){
+ fly({...pos,unseal:true})
+ await new Promise(resolve=>setTimeout(resolve,820))
+ }
  D(letter);storage[id+'seen'+n]=1;M('letter')
  }finally{fly(null)}
  })
@@ -169,24 +184,31 @@ function App(){
  return <main>
  <canvas className="world" aria-label="اتاق یلدا، حرکت با کشیدن یا کلیدهای جهت‌دار" ref={scene}/>
  {!sky&&<><div className="shade"/>
- <header><a href="/"><Gift n={22}/>یلدونه</a><div className="tools"><button aria-label="راهنما" onClick={()=>M('help')}><Icon n="help"/></button><button className={music?'on':''} aria-label="موسیقی و صدای محیط" aria-pressed={music} onClick={sound}><Icon n="music"/></button></div></header>
+ <header><a href="/"><Gift n={22}/>یلدونه</a><div className="tools"><button className="falIcon" aria-label="فال حافظ" title="فال حافظ" onClick={()=>fal()}><Gift n={5}/></button><button aria-label="راهنما" onClick={()=>M('help')}><Icon n="help"/></button><button className={music?'on':''} aria-label="موسیقی و صدای محیط" aria-pressed={music} onClick={sound}><Icon n="music"/></button></div></header>
  {[-1,1].map(d=><button key={d} disabled={d>0?stop===1:stop===-1-extra} aria-label={d>0?'راست':'چپ'} className={'arrow '+(d>0?'right':'left')} onClick={()=>engine.current.walk(d)}><span className="step"/></button>)}
  <button className="look" onClick={()=>enter()} disabled={placing}><Gift n={11}/>آسمون نامه‌ها</button>
  <footer>
- {!id?<><button className="primary" onClick={()=>M('create')}><Gift n={6}/>اتاق منو بساز</button><button className="link" onClick={()=>M('recover')}>ورود به اتاقم</button></>:placing?<><button className="primary" disabled={slot==null} onClick={()=>M('write')}>{slot==null?'یه جای خالی انتخاب کن':'نامه‌مو بنویسم'}</button><button className="link" onClick={()=>{K(null);S(null);M('choose')}}>تغییر هدیه</button></>:<><strong>{name?'یلدای '+name+' · '+fa(gifts.length)+' هدیه':'در حال دریافت اتاق…'}</strong><button className="primary" disabled={!name} onClick={()=>M(owner?'share':'choose')}>{owner?'دعوت و کد ورود':'یه یادگاری بذار'}</button><button className="link" onClick={()=>owner?enter():M('create')}>{owner?'آسمون نامه‌ها':'اتاق خودمو بسازم'}</button></>}
+ {!id?<><button className="primary" onClick={()=>M('create')}><Gift n={6}/>اتاق منو بساز</button><button className="link" onClick={()=>M('recover')}>ورود به اتاقم</button></>:placing?<><button className="primary" disabled={slot==null} onClick={()=>M('write')}>{slot==null?'یه جای خالی انتخاب کن':'نامه‌مو بنویسم'}</button><button className="link" onClick={()=>{K(null);S(null);M('choose')}}>تغییر هدیه</button></>:<><strong>{name?'یلدای '+name+' · '+fa(gifts.length)+' هدیه':'در حال دریافت اتاق…'}</strong><button className="primary" disabled={!name} onClick={()=>M(owner?'share':'choose')}>{owner?'دعوت و کد ورود':'یه یادگاری بذار'}</button><button className="link" onClick={()=>owner?(paint(room.theme??0),M('theme')):M('create')}>{owner?'رنگ اتاق':'اتاق خودمو بسازم'}</button></>}
  </footer></>}
  {sky&&<section className="sky" inert={!!flight}>
  <div className="caption"><h1>آسمون {name||'یلدونه'}</h1>
- <p>{!gifts.length?'اولین ستاره با یه هدیه روشن می‌شه':!id?'هر ستاره یه نامه‌ست':open?'هر ستاره یه نامه‌ست':'نامه‌ها ۳۰ آذر، ساعت ۱۸ به وقت ایران باز می‌شن'}</p></div>
+ <p>{id&&!open&&room.deadline?<Countdown deadline={room.deadline}/>:!gifts.length?'اولین ستاره با یه هدیه روشن می‌شه':'هر ستاره یه نامه‌ست'}</p></div>
  <Letters letters={gifts.slice(page*24,page*24+24)} page={page} slot={slot} star={star} pending={pending} born={born}/>
  <div className="tools skySound"><button aria-label="صدای محیط" aria-pressed={music} className={music?"on":""} onClick={sound}><Icon n="music"/></button></div>
  <footer>{gifts.length>24&&<div><button disabled={!page} onClick={()=>P(page-1)}>قبلی</button> {fa(page+1)} <button disabled={(page+1)*24>=gifts.length} onClick={()=>P(page+1)}>بعدی</button></div>}<button className="primary" onClick={()=>Y(false)}>برگشت به اتاق</button></footer>
  
  </section>}
  {flight&&<div className="flight" aria-hidden="true" style={{'--x':flight.x+'px','--y':flight.y+'px'}}>
- <span className="pixelStar"/><div className="envelope"><i/></div></div>}
- {modal&&<div className="veil" onClick={e=>e.target===e.currentTarget&&M('')}><article role="dialog" aria-modal="true">
+ <span className="pixelStar"/><div className={'envelope'+(flight.unseal?' unseal':'')}><span/><i/></div></div>}
+ {modal&&<div className={"veil "+modal} onClick={e=>e.target===e.currentTarget&&M('')}><article role="dialog" aria-modal="true">
  <button className="close" aria-label="بستن" onClick={()=>M('')}><Icon n="close"/></button>
+ {modal==='hafez'&&<Hafez Gift={Gift} onLetter={book==null?null:()=>{M('');enter(book)}}/>}
+ {modal==='theme'&&owner&&<><h2>رنگ اتاق</h2><div className="samples">
+ {['اناری','فیروزه‌ای','نیلی','دارچینی'].map((title,i)=><button key={i} aria-pressed={preview===i} onClick={()=>paint(i)} disabled={busy}><i/>{title}</button>)}</div>
+ <button className="primary" disabled={busy} onClick={()=>act(async()=>{
+ const {theme}=await api('theme',{theme:preview})
+ R(old=>({...old,theme}));M('');note('رنگ اتاق ذخیره شد')
+ })}>ذخیرهٔ رنگ</button></>}
  {modal==='help'&&<><h2>شب یلدا چطور می‌گذره؟</h2><p>با هر بار کشیدن به چپ یا راست، به بخش کناری می‌ری. با فلش‌های چپ و راست هم می‌تونی بین طاقچه‌ها و پنجره جابه‌جا بشی. با اسکرول رو به جلو به طاقچهٔ سمت نشانگر می‌ری و با اسکرول رو به عقب به پنجره برمی‌گردی. اتاقت رو بساز و لینک دعوت رو برای دوستات بفرست. هر مهمون یه هدیه روی طاقچه یا لبهٔ پنجره می‌ذاره و یه نامه برات می‌نویسه.</p><p>روی پنجره بزن تا ستاره‌ها رو ببینی. فقط خودت می‌تونی از ساعت ۱۸ شب یلدا به وقت ایران نامه‌ها رو بخونی.</p><button className="primary" onClick={()=>M('')}>فهمیدم</button></>}
  {modal==='create'&&<form onSubmit={e=>{e.preventDefault();let name=e.target.person.value.trim();if(name)act(async()=>{let v=await api('create',{name});remember(v,'#new')})}}><Gift n={0}/><h2>اتاق یلدای تو</h2><input name="person" required autoFocus maxLength="30" placeholder="اسمت چیه؟"/><button className="primary" disabled={busy}>اتاق منو بساز</button></form>}
  {modal==='recover'&&<form onSubmit={e=>{e.preventDefault();const raw=e.currentTarget.elements.login.value;act(()=>login(raw))}}>
@@ -197,6 +219,7 @@ function App(){
  {storage.last&&<a className="link" href={'/?r='+storage.last}>باز کردن آخرین اتاق من</a>}
  </form>}
  {modal==='share'&&owner&&<><h2>یلدای {name}</h2>
+ <button className="link" onClick={()=>{paint(room.theme??0);M('theme')}}>تغییر رنگ اتاق</button>
  <section className="accessBox">
  <strong>ورود خصوصی به اتاقم</strong>
  <b dir="ltr">{room.code}</b>
@@ -208,7 +231,7 @@ function App(){
  <button className="primary" onClick={()=>copy(location.origin+'/?r='+id)}>کپی لینک دعوت</button></>}
  {modal==='choose'&&<><h2>یه هدیه انتخاب کن</h2><div className="grid">{kinds.map((k,n)=><button key={n} title={k} onClick={()=>pick(n)}><Gift n={n}/><small>{k}</small></button>)}</div></>}
  {modal==='write'&&<form onSubmit={e=>{e.preventDefault();if(letter.current.trim())send()}}><Gift n={kind}/><h2>نامه برای {name}</h2><textarea required maxLength={1000} defaultValue={letter.current} onChange={e=>letter.current=e.target.value} placeholder="حرف دلت رو بنویس…"/><input maxLength={30} defaultValue={sender.current} onChange={e=>sender.current=e.target.value} placeholder="اسم تو، برای ناشناس موندن خالی بذار"/><button disabled={busy} className="primary">فرستادن نامه و هدیه</button><button type="button" className="link" onClick={()=>M('')}>تغییر جای هدیه</button></form>}
- {modal==='locked'&&<><h2>نامهٔ مهر و موم شده</h2><p>{owner?'۳۰ آذر، ساعت ۱۸ به وقت ایران بیا و نامه‌ت رو بخون.':'فقط صاحب اتاق می‌تونه این نامه رو بخونه.'}</p><button className="primary" onClick={locate}>دیدن یادگاری</button></>}
+ {modal==='locked'&&<><h2>نامهٔ مهر و موم شده</h2>{!open&&room.deadline&&<Countdown deadline={room.deadline}/>}<p>{owner?(open?'وقتشه نامه‌ت رو بخونی.':'۳۰ آذر، ساعت ۱۸ به وقت ایران بیا و نامه‌ت رو بخون.'):'فقط صاحب اتاق می‌تونه این نامه رو بخونه.'}</p><button className="primary" onClick={locate}>دیدن یادگاری</button></>}
  {modal==='letter'&&<><h2>از طرف {read.sender||'ناشناس'}</h2><p className="paper">{read.letter}</p><button className="link" onClick={()=>{let k=id+'fav'+slot;if(storage[k])storage.removeItem(k);else storage[k]=1;V(fav+1)}}>{storage[id+'fav'+slot]?'حذف از علاقه‌مندی‌ها':'افزودن به علاقه‌مندی‌ها'}</button><button className="primary" onClick={locate}>دیدن یادگاری</button></>}
  </article></div>}
  {msg&&<output>{msg}</output>}

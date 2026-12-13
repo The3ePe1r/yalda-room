@@ -115,8 +115,8 @@ function sleepingCat(wakeAt){
  }
  c.restore()
 }
-function korsi(wakeAt){
- const cloth=cachedTile('cloth',-120,-23,240,91,()=>quilt(c),1)
+function korsi(wakeAt,theme){
+ const cloth=cachedTile('cloth'+theme,-120,-23,240,91,()=>quilt(c,theme),1)
  // The recessed space behind the cat receives little direct light.
  rect(-39,30,78,35,grad(30,35,'#221023e0','#2b1023ac','#310e2100'))
  quiltShade(cloth)
@@ -253,6 +253,7 @@ export function render(ctx,W,H,a,game,time){
  y:mix(Y+89*u,Math.floor(sh*.242)*H/sh),
  radius:mix(10*u,Math.floor(Math.min(sh*.074,sw*.089))*Math.min(W/sw,H/sh))
  }:null
+ const theme=game.theme??0
  const hits=[]
  function hit(n,x,y,r){hits.push({n,x:X+x*u,y:Y+y*u,r:r*u})}
  c.save();c.translate(X,Y);c.scale(u,u)
@@ -262,8 +263,8 @@ export function render(ctx,W,H,a,game,time){
  rect(-width,-500,width*2,1200,grad(0,320,'#211832','#4d2a41','#2a142c'))
  for(let j=-1-game.extra;j<=1;j++)if(visible(j)){
  at(j*bay,0,1,()=>{
- layer(j===0?'center':'shelf',-129,-95,258,345,()=>wall(c,j===0),1)
- layer('floor',-129,250,258,235,()=>at(0,250,1,()=>floorBoards(c)),1)
+ layer((j===0?'center':'shelf')+theme,-129,-95,258,345,()=>wall(c,j===0,theme),1)
+ layer('floor'+theme,-129,250,258,235,()=>at(0,250,1,()=>floorBoards(c,theme)),1)
  if(j===0){
  for(const side of [-1,1])glow(side*123,108,109,'#ff802524')
  glow(51,235,105,'#f77a2524')
@@ -297,7 +298,11 @@ export function render(ctx,W,H,a,game,time){
  const p=game.landing?.slot===n?clamp((time-game.landing.start)/.6,0,1):1
  const lift=p<.65?17*(1-(p/.65)**2):2.1*sin(pi*(p-.65)/.35)
  if(p<1)c.globalAlpha=Math.min(1,p*6)
- gift(k,pos,col,lift)
+ const hover=g?a.hover?.get(n)??0:0
+ if(hover){
+ c.save();c.globalAlpha*=hover;glow(0,-16,24,'#ffb05268');c.restore()
+ }
+ gift(k,pos,col,lift+hover*2.5)
  })
  else{rect(x-5,y-18,10,2,cream);rect(x-1,y-22,2,10,cream)}
  hit(n,x,y-17,18)
@@ -320,7 +325,7 @@ export function render(ctx,W,H,a,game,time){
  })
  }
  const ty=240,scale=table
- at(0,ty,scale,()=>korsi(a.wakeAt??-Infinity))
+ at(0,ty,scale,()=>korsi(a.wakeAt??-Infinity,theme))
  // Match the visible body in the lower half of the padded cat sprite.
  const cat={x:X,y:Y+(ty+47*scale)*u,rx:28*scale*u,ry:17*scale*u}
  c.restore()
@@ -378,6 +383,25 @@ export function play(canvas,get,select){
  if(['KeyW','KeyS','Home','ArrowUp','ArrowDown'].includes(e.code)&&!opening)go(0)
  }
  window.addEventListener('keydown',down)
+ const hover=pose.hover=new Map()
+ let pointer=null
+ canvas.onpointermove=e=>{pointer=e.pointerType==='touch'?null:{x:e.clientX,y:e.clientY}}
+ canvas.onpointerleave=()=>{pointer=null}
+ function updateHover(game,dt){
+ let slot
+ if(pointer&&layout&&!drag&&!game.modal&&!game.placing&&!opening&&!transition&&returnAt===null){
+ const b=canvas.getBoundingClientRect()
+ const x=(pointer.x-b.left)*canvas.width/b.width,y=(pointer.y-b.top)*canvas.height/b.height
+ slot=layout.hits.find(h=>Math.abs(h.x-x)<h.r&&Math.abs(h.y-y)<h.r)?.n
+ }
+ if(canvas.style)canvas.style.cursor=slot==null?'':'pointer'
+ if(slot!=null&&!hover.has(slot))hover.set(slot,0)
+ const step=game.quiet?1:Math.min(1,dt/150)
+ for(const [n,v] of hover){
+ const next=clamp(v+(n===slot?step:-step),0,1)
+ if(next)hover.set(n,next);else hover.delete(n)
+ }
+ }
  canvas.onpointerdown=e=>{
  if(opening||returnAt!==null||drag||e.button>0)return
  canvas.setPointerCapture(e.pointerId)
@@ -461,6 +485,7 @@ export function play(canvas,get,select){
  pose.leaves=openedAt.leaves+(1-openedAt.leaves)*motion.leaves
  pose.open=openedAt.open+(1-openedAt.open)*motion.open
  }
+ updateHover(game,ms-prev)
  prev=ms
  layout=render(ctx,W,H,pose,game,ms/1000)
  if(opening&&openedAt&&ms-openedAt.time>=1700){opening=false;openedAt=null;game.show()}

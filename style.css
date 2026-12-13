@@ -143,3 +143,45 @@ main{width:100%;height:100%;inset:0;margin:auto;max-width:210dvh}
 .accessBox div{display:flex;justify-content:center;gap:14px}
 .accessBox p{font-size:14px;color:#edcfb6;margin:8px 0 0;line-height:1.75}
 #access{text-align:center}
+
+/* The small book remains available even before the first gift arrives. */
+.falIcon canvas{width:30px;height:30px}
+.divanBook canvas{width:112px;height:112px;filter:drop-shadow(0 6px 0 #1c1027)}
+.divanBook:hover{transform:translateY(-3px)}
+.fal .link{display:flex;margin:14px auto 0}
+.verse blockquote{margin:16px 0 24px;padding:24px 6px;background:#ffe7b0;color:#53182c;clip-path:var(--cut);font:clamp(17px,4vw,23px)/2 t;border:5px double #b36a3a}
+.verse p{margin:16px auto;max-width:31ch}
+.countdown{display:inline-block;font-variant-numeric:tabular-nums;color:#ffdf92}
+.countdown bdi{display:inline-block;min-width:5.4em;font-weight:700}
+.veil.theme{background:#140d211a;backdrop-filter:none;align-items:end;padding-bottom:2vh}
+.theme article{padding:10px 12px 14px}
+.theme h2{font-size:23px}
+.samples{display:flex;gap:4px;justify-content:center;margin:10px 0 14px}
+.samples button{flex:1;flex-direction:column;font-size:13px;border:2px solid transparent;gap:5px;padding:5px;clip-path:var(--cut)}
+.samples button[aria-pressed=true]{background:#ffe3a2;color:#331528}
+.samples i{width:100%;height:24px;background:linear-gradient(125deg,#584168 50%,#b61f32 50%)}
+.samples :nth-child(2) i{background:linear-gradient(125deg,#427e73 50%,#165368 50%)}
+.samples :nth-child(3) i{background:linear-gradient(125deg,#68639a 50%,#302a64 50%)}
+.samples :nth-child(4) i{background:linear-gradient(125deg,#b96c40 50%,#7a2430 50%)}
+.envelope span{position:absolute;inset:7px;background:repeating-linear-gradient(#fff0cc 0 14px,#dbad73 14px 15px);border:3px double #d38b43}
+.envelope:before{z-index:1}
+.envelope:after{z-index:2;transform-origin:top}
+.envelope i{z-index:3;clip-path:var(--cut)}
+.envelope i:after{content:'';position:absolute;inset:7px;background:#ffb44d;box-shadow:inset 0 0 0 3px #8e1831}
+@media(prefers-reduced-motion:no-preference){
+ .unseal i{animation:wax .3s ease-in both}
+ .unseal:after{animation:flap .38s .17s ease-out both}
+ .unseal span{animation:extract .4s .39s ease-out both}
+ .letter article,.verse{animation:readIn .32s ease-out both}
+ @keyframes wax{from{transform:translate(-50%,-50%) rotate(45deg)}to{transform:translate(-100%,110%) rotate(110deg);opacity:0}}
+ @keyframes flap{from{transform:perspective(400px) rotateX(0)}to{transform:perspective(400px) rotateX(180deg);z-index:0}}
+ @keyframes extract{from{transform:translateY(0)}to{transform:translateY(-90%) scale(1.15);z-index:3}}
+ @keyframes readIn{from{opacity:0;transform:translateY(14px) scale(.93)}}
+}
+@media(max-width:520px){.look{top:calc(2.4% + 50px)}main>footer strong{top:calc(2.4% + 95px)}}
+@media(max-height:500px){.theme article{max-width:350px}.samples{margin:4px}.samples i{height:15px}}
+.envelope span{z-index:1}
+.envelope:before{z-index:2}
+.envelope:after{z-index:3}
+.envelope i{z-index:4}
+@media(min-width:521px) and (max-width:620px){.look{font-size:12px;padding:4px 10px}}

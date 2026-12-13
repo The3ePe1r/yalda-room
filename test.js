@@ -165,3 +165,15 @@ console.log('Smooth independent lantern swings OK')
  assert.deepEqual(stops,[1,0,-1,1,0,-3,0])
  console.log('Wheel targets, repeated ticks, return, modal and sky guards OK')
 }
+{
+ const {id,key}=await api('create',{name:'رنگ'})
+ await api('theme',{id,theme:1},403)
+ await api('theme',{id,key,theme:4},400)
+ for(const theme of [1,2,3,0]){
+  await api('theme',{id,key,theme})
+  const room=await api('room',{id})
+  assert.equal(room.theme,theme)
+  assert.equal(room.unlock-room.now,Date.parse('2026-12-21T14:30Z')-Date.now())
+ }
+ console.log('Owner-only themes, persistence and server countdown OK')
+}

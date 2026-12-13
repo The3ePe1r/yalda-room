@@ -44,10 +44,16 @@ function pen(c){
  }
  return {box,jewel,beam,post,stripe}
 }
-export function wall(c,isWindow){
+const palettes=[
+ {wall:['#1b183c','#393466','#584168','#9b5659','#583047'],rug:['#752237','#92293b','#5e1c38'],folds:['#771331','#ae1f3a','#d7383f','#b61f32','#761535','#94152e']},
+ {wall:['#101f36','#194652','#246566','#427e73','#294452'],rug:['#164452','#207078','#173448'],folds:['#103347','#165368','#278281','#1b676e','#103847','#194659']},
+ {wall:['#161838','#303369','#424c92','#68639a','#363054'],rug:['#302a64','#514191','#261e51'],folds:['#29205a','#443886','#6861b2','#494293','#251c53','#392967']},
+ {wall:['#2d1933','#683338','#914638','#b96c40','#763b33'],rug:['#833926','#b45430','#652438'],folds:['#7a2430','#b44b25','#d97b32','#b8542c','#80232b','#943122']}
+]
+export function wall(c,isWindow,theme=0){
  const {box,beam,post,stripe,jewel}=pen(c)
  const g=c.createLinearGradient(0,0,0,250)
- ;['#1b183c','#393466','#584168','#9b5659','#583047'].forEach((k,i)=>g.addColorStop(i/4,k))
+ palettes[theme].wall.forEach((k,i)=>g.addColorStop(i/4,k))
  box(-129,-95,258,345,g)
  let s=19
  function rnd(){s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}
@@ -216,7 +222,8 @@ export function casement(c,x,t,open,lunar){
  box(-91,203,182,1,'#a04c35')
  box(-88,205,176,2,'#351c2a')
 }
-export function floorBoards(c){
+export function floorBoards(c,theme=0){
+ const rug=palettes[theme].rug
  const {box,jewel}=pen(c)
  for(let y=0;y<240;y+=14){
  box(-129,y,258,14,ink);box(-129,y,258,12,y%4?'#693242':'#592940')
@@ -225,17 +232,17 @@ export function floorBoards(c){
  box(x,y,2,12,'#351a32');box(x+5,y+4,19,1,'#853e40');box(x+26,y+7,17,1,'#351a3255')
  }
  }
- box(-129,23,258,108,'#752237')
+ box(-129,23,258,108,rug[0])
  for(let y of [23,116]){
  box(-129,y,258,14,'#351834')
  for(let j of [0,3,11,13])box(-129,y+j,258,1,j%2?'#b24a3b':'#d69954')
  for(let x=-122;x<129;x+=13){jewel(x,y+7,3,'#ce693e');jewel(x,y+7,1,'#692137')}
  }
  for(let y=47;y<116;y+=24)for(let x=-123+(y%16===7?12:0);x<129;x+=24){
- jewel(x,y,5,'#92293b');jewel(x,y,3,'#5e1c38');jewel(x,y,1,'#c96942')
+ jewel(x,y,5,rug[1]);jewel(x,y,3,rug[2]);jewel(x,y,1,'#c96942')
  }
 }
-export function quilt(c){
+export function quilt(c,theme=0){
  const {box,jewel,beam}=pen(c)
  // Stepped weave, weighted folds and an opening in the hem.
  for(let y=0;y<63;y++){
@@ -244,7 +251,7 @@ export function quilt(c){
  const d=abs(x),u=f(d*87/w)
  const hem=62-f(2*sin(d*.18))-f(30*Math.max(0,1-(d/39)**2)**.63)
  if(y>hem)continue
- let color=['#771331','#ae1f3a','#d7383f','#b61f32','#761535','#94152e'][f((u+2*sin(y*.08))/5+6)%6]
+ let color=palettes[theme].folds[f((u+2*sin(y*.08))/5+6)%6]
  const j=abs(y-21)+abs(u%30-15)
  if(j<=11)color=j>9?'#f19549':j>7?'#702335':j>4?'#195169':j>2?'#f7b755':'#ca4030'
  if(j===0)color='#ffe0a2'

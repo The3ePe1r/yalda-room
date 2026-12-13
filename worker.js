@@ -32,9 +32,10 @@ export default {async fetch(req,{DB}){
  try{
  const q=(sql,...args)=>DB.prepare(sql).bind(...args)
  await DB.batch([DB.prepare('CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT,secret TEXT)'),DB.prepare('CREATE TABLE IF NOT EXISTS gifts(room TEXT,slot INTEGER,kind INTEGER,sender TEXT,letter TEXT,PRIMARY KEY(room,slot))'),
+ DB.prepare('CREATE TABLE IF NOT EXISTS room_colors(room TEXT PRIMARY KEY,theme INTEGER NOT NULL)'),
  DB.prepare('CREATE TABLE IF NOT EXISTS access_codes(room TEXT PRIMARY KEY,code TEXT UNIQUE NOT NULL,salt TEXT NOT NULL)'),
  DB.prepare('CREATE TABLE IF NOT EXISTS login_limits(scope TEXT PRIMARY KEY,expires INTEGER,tries INTEGER)')])
- let {id,key,name,slot,kind,sender,letter,code}=await req.json()
+ let {id,key,name,slot,kind,sender,letter,code,theme}=await req.json()
  if(path==='/api/login'){
  const denied=()=>json({error:'کد ورود درست نیست'},401)
  if(typeof code!=='string'||!/^\d{6}$/.test(code))return denied()
@@ -54,11 +55,17 @@ export default {async fetch(req,{DB}){
  await q('INSERT INTO rooms VALUES(?,?,?)',id,name.trim(),await hash(key)).run()
  return json({id,key,code:await roomCode(q,id)})
  }
- const room=await q('SELECT rooms.*,access_codes.code,access_codes.salt FROM rooms LEFT JOIN access_codes ON rooms.id=access_codes.room WHERE rooms.id=?',id).first()
+ const room=await q('SELECT rooms.*,COALESCE(room_colors.theme,0) AS theme,access_codes.code,access_codes.salt FROM rooms LEFT JOIN room_colors ON rooms.id=room_colors.room LEFT JOIN access_codes ON rooms.id=access_codes.room WHERE rooms.id=?',id).first()
  if(!room)return json({error:'اتاق پیدا نشد'},404)
  const owner=typeof key==='string'&&(room.secret===await hash(key)||!!room.salt&&key===await accessKey(room)),open=Date.now()>=unlock
+ if(path==='/api/theme'){
+ if(!owner)return json({error:'فقط صاحب اتاق می‌تونه رنگ رو تغییر بده'},403)
+ if(!Number.isInteger(theme)||theme<0||theme>3)return json({error:'رنگ نامعتبره'},400)
+ await q('INSERT INTO room_colors(room,theme) VALUES(?,?) ON CONFLICT(room) DO UPDATE SET theme=excluded.theme',id,theme).run()
+ return json({theme})
+ }
  const {results:gifts}=await q('SELECT slot,kind FROM gifts WHERE room=? ORDER BY rowid',id).all()
- if(path==='/api/room')return json({name:room.name,gifts,owner,open,...(owner?{code:room.code??await roomCode(q,id)}:{})})
+ if(path==='/api/room')return json({name:room.name,gifts,owner,open,theme:room.theme,unlock,now:Date.now(),...(owner?{code:room.code??await roomCode(q,id)}:{})})
  if(path==='/api/read'&&owner&&open)return json(await q('SELECT sender,letter FROM gifts WHERE room=? AND slot=?',id,slot).first())
  if(path==='/api/gift'&&Number.isInteger(slot)&&slot>=0&&slot<28+12*Math.floor(Math.max(0,gifts.length-16)/12)&&Number.isInteger(kind)&&kind>=0&&kind<20&&valid(letter,1000)&&typeof sender==='string'&&sender.length<=30){
  let result=await q('INSERT OR IGNORE INTO gifts VALUES(?,?,?,?,?)',id,slot,kind,sender.trim(),letter.trim()).run()
