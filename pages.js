@@ -12,6 +12,7 @@ function page(index,css,body){
  return `<!doctype html>
 <html lang="fa" dir="rtl"><head>
 <meta charset="utf-8">
+${index?"":'<meta name="google-site-verification" content="54rV2d4STe7dG1b0cmwKHbWN8bBa-vXKMfeCxZXHwUY" />'}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${description}">
