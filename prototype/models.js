@@ -95,7 +95,7 @@ function orb(b,x,y,z,r,c){
   b(x,y,z,r*1.42,r*1.32,r*1.94,c)
   b(x,y,z,r*1.35,r*1.91,r*1.35,c)
 }
-export function present(b,n,x,y,z){
+function classic(b,n,x,y,z){
   if(n===2)return vase(b,x,y,z,.167,'#245699')
   if(n===15){
     vase(b,x,y,z,.097)
@@ -180,4 +180,150 @@ export function sofa(b){
     for(let i=-3;i<=3;i++)b(s*1.03,.49,i*.115,.33,.34,.115,i%2?wood:red)
     for(const y of [.12,.27,.9])b(0,y,y>.5?-.145:.47,2.04,.024,.025,gold)
   }
+}
+export const titles='ساعت|صندوقچه|گلدان|فانوس|قاب منظره|دیوان حافظ|کادو|شمع|خرگوش|گل رز|رادیو|نامه|کرهٔ زمین|کشتی|خرس|شمعدانی|گوی برفی|پرنده|ماه|خانه'.split('|')
+export function present(draw,n,x,y,z){
+  const b=(a,h,d,...args)=>draw(x+a,y+h,z+d,...args)
+  const sides=[-1,1], jade='#19a493', pink='#ff8095', navy='#20386d'
+  function ring(r,h,c,count=24){
+    for(let i=0;i<count;i++){
+      const a=i*6.283/count
+      b(r*Math.sin(a),h+r*Math.cos(a),0,.035,.038,.045,c,-a)
+    }
+  }
+  function foot(){
+    b(0,.026,0,.29,.052,.19,wood)
+    b(0,.058,0,.25,.018,.17,gold)
+  }
+  function cottage(scale,h){
+    const block=(a,t,d,w,v,l,c)=>b(a*scale,h+t*scale,d*scale,w*scale,v*scale,l*scale,c)
+    block(0,.11,0,.3,.22,.24,cream)
+    for(let i=0;i<6;i++)block(0,.225+i*.022,0,.364-i*.055,.024,.29,i%2?red:wood)
+    block(0,.066,.127,.067,.132,.024,blue)
+    for(const s of sides)block(.098*s,.13,.13,.06,.067,.022,'!#ffad38')
+    block(.092,.285,-.062,.047,.13,.063,wood)
+  }
+  if(n===0){
+    foot()
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/12
+      b(0,.197,0,.288,.091,.13,wood,a)
+      b(0,.197,.07,.244,.079,.014,cream,a)
+      b(.098*Math.sin(2*a),.197+.098*Math.cos(2*a),.087,.012,.024,.014,dark,-2*a)
+    }
+    b(-.032,.22,.1,.015,.092,.02,dark,.91);b(.02,.231,.1,.014,.078,.02,dark,-.5)
+    b(0,.197,.115,.023,.023,.015,red)
+  }
+  if(n===1){
+    b(0,.097,0,.36,.19,.236,wood)
+    for(let i=0;i<6;i++)b(0,.198+i*.015,0,.36,.016,.238-.006*i*i,wood)
+    for(const a of [-.132,.132])b(a,.134,0,.032,.27,.25,gold)
+    b(0,.166,.127,.07,.078,.02,gold);b(0,.16,.14,.02,.031,.01,dark)
+    for(let j=0;j<3;j++)b(0,.036+j*.054,.121,.34,.007,.006,dark)
+  }
+  if(n===3){
+    foot()
+    b(0,.18,0,.18,.22,.18,'!#ffbd4f')
+    b(0,.163,0,.19,.133,.19,'!#fff5b4')
+    for(const s of sides)for(const t of sides)b(s*.094,.18,t*.094,.024,.235,.024,dark)
+    for(let i=0;i<5;i++)b(0,.296+.019*i,0,.259-i*.05,.022,.259-i*.05,i%2?wood:gold)
+  }
+  if(n===4){
+    b(0,.16,0,.365,.29,.064,wood);b(0,.16,.036,.334,.26,.02,gold)
+    b(0,.16,.05,.304,.23,.015,navy)
+    b(.078,.223,.066,.055,.055,.009,cream,.32)
+    for(let i=-6;i<=6;i++){
+      const h=.058+.09*Math.abs(Math.sin(i*.48))
+      b(i*.023,.049+h/2,.067,.024,h,.009,blue)
+      b(i*.023,.048+h,.068,.024,.02,.012,'#daeeff')
+    }
+    b(0,.067,.08,.297,.04,.019,jade)
+    b(0,.089,-.057,.05,.204,.039,wood,0,0,.42)
+  }
+  if(n===5){
+    b(0,.17,0,.245,.324,.08,cream)
+    for(const s of sides)b(0,.17,s*.047,.262,.342,.019,'#107064')
+    b(-.127,.17,0,.025,.342,.12,dark)
+    for(const s of sides){
+      b(s*.107,.17,.061,.009,.31,.009,gold)
+      b(0,.17+s*.147,.062,.22,.009,.01,gold)
+      b(0,.17,.07,.029,.185,.015,gold,s*.785)
+    }
+    jewel(b,0,.17,.063,.078,red)
+    b(.064,.029,.068,.024,.058,.018,red)
+  }
+  if(n===6)parcel(b,0,.161,0)
+  if(n===7){
+    foot()
+    for(const i of [-1,0,1]){
+      const h=i?.135:.218
+      b(.085*i,.067+h/2,0,.071,h,.07,cream)
+      b(.085*i,.104+h,0,.027,.059,.03,'!#ff9b27',-.23)
+      b(.085*i,.091+h,.016,.02,.036,.014,'!#fff5a0')
+    }
+  }
+  if(n===8){
+    orb(b,0,.103,0,.095,cream);orb(b,0,.225,.025,.093,'#ffeece')
+    for(const s of sides){
+      b(s*.048,.323,.01,.054,.14,.052,cream,-s*.13)
+      b(s*.048,.332,.039,.025,.101,.01,pink,-s*.13)
+      b(s*.044,.234,.118,.016,.027,.012,dark)
+      orb(b,.068*s,.037,.062,.037,cream)
+    }
+    b(0,.205,.126,.024,.016,.014,pink)
+    b(0,.151,0,.173,.035,.175,jade)
+  }
+  if(n===9){
+    vase(b,0,0,0,.085,red)
+    for(let i=0;i<5;i++){
+      const a=i*2.4,x=.1*Math.sin(a),z=.086*Math.cos(a),h=.25+.036*(i%3)
+      b(x/2,.204,z/2,.014,.156,.016,blue,-x*6,0,z*5)
+      orb(b,x,h-.049,z,.049,'#399456')
+      for(let j=0;j<5;j++)orb(b,x+.031*Math.sin(j*1.257),h,z+.031*Math.cos(j*1.257),.032,j%2?red:'#f13650')
+      orb(b,x,h+.023,z,.024,gold)
+    }
+  }
+  if(n===10){
+    b(0,.132,0,.36,.25,.174,wood)
+    b(0,.135,.093,.316,.196,.021,dark)
+    for(let i=0;i<7;i++)b(-.072,.068+i*.02,.116,.13,.009,.022,gold)
+    b(.075,.178,.114,.125,.055,.017,jade)
+    for(const s of sides)b(.075+.038*s,.099,.125,.043,.043,.046,cream,.37)
+    b(0,.3,0,.23,.024,.032,dark)
+    for(const s of sides)b(.107*s,.273,0,.02,.063,.034,gold)
+  }
+  if(n===11)envelope((a,h,d,w,v,l,...args)=>b(a*.58,.12+h*.58,d*.58,w*.58,v*.58,l*.58,...args),red)
+  if(n===12){
+    foot();ring(.145,.222,gold)
+    orb(b,0,.222,0,.117,'#2464ad')
+    for(let i=0;i<12;i++)b(.084*Math.sin(i*1.8),.22+.068*Math.cos(i),.103,.049,.043,.038,i%2?jade:'#70c965',i)
+  }
+  if(n===13){
+    for(let i=0;i<4;i++)b(0,.018+i*.026,0,.23+i*.047,.028,.14,i===2?gold:wood)
+    b(0,.22,0,.017,.26,.017,dark)
+    for(let i=0;i<8;i++)for(const s of sides){
+      const w=(8-i)*.019
+      b(s*(.012+w/2),.126+i*.025,0,w,.026,.032,s===1?cream:jade)
+    }
+    b(.046,.343,0,.092,.044,.024,red)
+  }
+  if(n===16){
+    foot();cottage(.51,.068);ring(.153,.222,'#9eceec',32)
+    for(let i=0;i<12;i++)b(.106*Math.cos(i*2.4),.219+.08*Math.sin(i),.061*Math.cos(i),.015,.015,.016,'!#ffffff')
+  }
+  if(n===17){
+    foot();orb(b,0,.159,0,.097,jade);orb(b,.071,.26,0,.067,blue)
+    b(.108,.272,.062,.021,.023,.012,dark)
+    b(.155,.245,0,.052,.028,.043,gold)
+    b(-.107,.162,0,.15,.043,.052,blue,-.49)
+    for(const s of sides)b(-.024,.173,s*.086,.142,.077,.034,navy,.42)
+  }
+  if(n===18){
+    foot()
+    for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++)
+      if(i*i+j*j<=64&&(i-3)**2+(j-2)**2>51)b(i*.019,.221+j*.019,0,.02,.02,.063,gold)
+    jewel(b,.07,.245,.016,.061,blue)
+  }
+  if(n===19)cottage(1,0)
+  if([2,14,15].includes(n))classic(draw,n,x,y,z)
 }

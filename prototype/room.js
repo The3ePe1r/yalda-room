@@ -1,3 +1,4 @@
+import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
@@ -96,29 +97,12 @@ build(door,b=>{
     for(const y of [.5,1.22,1.94])jewel(b,.18+i*.36,y,s*.102,.148,i%2?blue:dark)
   }
 })
-export function carry(value){
-  if(gift)gift.visible=!value
-}
-let doorOpen=false,windowOpen=true,letter,gift,state,drop=0,wrap=0
+export const delivery=mail(scene,camera,canvas)
+const sky=heavens(scene)
+let doorOpen=false,windowOpen=true
 export function update(data){
   neighborhood(data)
-  const item=data.received
-  if(item && !gift){
-    letter=group(0,2,-4)
-    letter.userData.action='letter'
-    build(letter,b=>envelope(b,item.design?blue:red))
-    gift=group(0,0,0)
-    gift.userData.action='gift'
-    build(group(0,0,0,gift),b=>present(b,item.gift,0,-.18,0))
-    build(group(0,0,0,gift),b=>parcel(b,0,0,0))
-  }
-  if(item){
-    if(data.ready && !state?.ready && state?.received)drop=performance.now()
-    if(item.opened && state?.received && !state.received.opened)wrap=performance.now()
-    const n=item.slot
-    gift.position.set(...(n==null?[.53,.912,-2.76]:[2.34+n%4*.44,2.147-Math.floor(n/4)*.672,-2.78]))
-  }
-  state=data
+  delivery.update(data)
 }
 export function toggle(which){
   if(which==='window')return windowOpen=!windowOpen
@@ -130,6 +114,14 @@ let pointer
 window.onkeydown=e=>{
   if(document.querySelector('dialog[open]'))return
   if(e.code==='KeyH' && !e.repeat) document.body.classList.toggle('photo')
+  if(delivery.placing){
+    keys.clear()
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.code]
+    if(delta)delivery.move(delta)
+    if(e.code==='Escape')canvas.dispatchEvent(new CustomEvent('use',{detail:'cancel'}))
+    if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();canvas.dispatchEvent(new CustomEvent('use',{detail:'slot'}))}
+    return
+  }
   keys.add(e.code)
   if(e.code==='KeyE'&&!e.repeat)hit(innerWidth/2,innerHeight/2)
 }
@@ -141,6 +133,11 @@ function look(dx,dy){
 }
 const ray=new T.Raycaster()
 function hit(x,y){
+  const action=delivery.aim(x,y)
+  if(delivery.placing || (windowOpen && action)){
+    if(action)canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
+    return
+  }
   ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
   for(const h of ray.intersectObjects(scene.children)){
     if(!h.object.visible || h.object.parent.visible===false || h.object.parent.parent?.visible===false)continue
@@ -156,12 +153,16 @@ function hit(x,y){
     return
   }
 }
+canvas.onpointerleave=()=>delivery.aim(-500,-500)
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   pointer={x:e.clientX,y:e.clientY,d:0}
 }
 canvas.onpointermove=e=>{
-  if(!pointer)return
+  if(!pointer||delivery.placing){
+    canvas.style.cursor=delivery.aim(e.clientX,e.clientY)?'pointer':'grab'
+    return
+  }
   const x=e.clientX-pointer.x,y=e.clientY-pointer.y
   pointer={x:e.clientX,y:e.clientY,d:pointer.d+Math.abs(x)+Math.abs(y)}
   look(x*.005,y*.005)
@@ -185,7 +186,7 @@ export function near(){
 }
 export function face(target){
 
-  const points={door:[0,1.42,3],window:[0,1.8,-3],market:[market,1.6,13],shop:[market-2.52,1.6,15],post:[market+2.52,1.6,15],shelf:[3,1.48,-3]}
+  const points={gift:[1.65,.18,2.25],door:[0,1.42,3],window:[0,1.8,-3],market:[market,1.6,13],shop:[market-2.52,1.6,15],post:[market+2.52,1.6,15],shelf:[3,1.48,-3]}
   if(target==='market' && Math.abs(camera.position.x-market)>6)points.market=[market,1.6,8.7]
   if(target==='door' && camera.position.z>5.3 && Math.abs(camera.position.x)>2)points.door=[0,1.6,7.5]
   camera.lookAt(...points[target])
@@ -212,7 +213,7 @@ const pressed=k=>Number(keys.has(k))
 renderer.setAnimationLoop(ms=>{
   const dt=Math.min(.14,(ms-last)/1000), still=reduced.matches
   last=ms
-  if(!document.querySelector('dialog[open]')){
+  if(!delivery.placing && !document.querySelector('dialog[open]')){
     look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*2,(pressed('ArrowDown')-pressed('ArrowUp'))*dt)
     const v=new T.Vector3(pressed('KeyD')-pressed('KeyA'),0,pressed('KeyS')-pressed('KeyW'))
     v.normalize().multiplyScalar(dt*(camera.position.z>5?4.65:2.7)).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
@@ -225,17 +226,9 @@ renderer.setAnimationLoop(ms=>{
   const ease=(a,b)=>still?b:T.MathUtils.damp(a,b,9,dt)
   door.rotation.y=ease(door.rotation.y,doorOpen?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
-  const item=state?.received
-  if(item){
-    const u=state.ready?(still||!drop?1:Math.min(1,(ms-drop)/2400)):0
-    letter.position.set(-.42+.5*Math.sin(Math.PI*u),2.37-1.42*u+(still?0:.07*Math.sin(ms*.002)*(1-u)),-4.8+2.04*u)
-    letter.rotation.z=still?0:.09*Math.sin(ms*.002)*(1-u)
-    const progress=item.opened?(still||!wrap?1:Math.min(1,(ms-wrap)/550)):0
-    gift.children[0].visible=item.opened
-    gift.children[1].visible=progress<1
-    gift.children[1].rotation.z=progress*1.3
-    gift.children[1].scale.setScalar(1-progress)
-  }
+  sky(camera.position,still?0:ms*.001)
+  delivery.animate(ms,still,windowOpen)
   weather?.(camera.position,still?0:ms*.001)
   renderer.render(scene,camera)
+  delivery.overlay(renderer)
 })

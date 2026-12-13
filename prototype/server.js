@@ -8,7 +8,7 @@ export const release = Date.parse('2026-12-21T18:00:00+03:30')
 
 const assets = {
   '/':'index.html', '/room.js':'room.js', '/ui.js':'ui.js',
-  '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
+  '/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
   '/three.module.js':'node_modules/three/build/three.module.js',
   '/three.core.js':'node_modules/three/build/three.core.js',
   '/items.webp':'../public/items.webp', '/font.woff2':'../public/body.woff2',
@@ -28,8 +28,9 @@ export function instance(file, now) {
   function request(actor, action, input) {
     const ready = now() >= release
     const mine = db.prepare('SELECT id,recipient,design,gift,posted FROM packages WHERE sender=?').get(actor)
-    const received = db.prepare('SELECT id,sender,design,gift,opened,slot,seen FROM packages WHERE recipient=? AND posted=1').get(actor)
-    if(action==='state') return {actor, homes, ready, mine, received}
+    const inbox = db.prepare('SELECT id,sender,design,gift,opened,slot,seen FROM packages WHERE recipient=? AND posted=1 ORDER BY rowid').all(actor)
+    if(action==='state') return {actor, homes, ready, mine, inbox, received:inbox[0]}
+    const received=inbox.find(item=>item.id===input.id)
     if(action==='create'){
       const name=input.name?.trim()
       if(!name || name.length>18 || Object.keys(homes).length>=9)return
@@ -44,7 +45,7 @@ export function instance(file, now) {
       const {id,design,gift,body} = input
       if(mine?.id===id && mine) return {id}
       if(ready || mine || typeof id!=='string' || !/^[a-f0-9-]{36}$/.test(id)
-        || ![0,1].includes(design) || ![2,14,15].includes(gift)
+        || ![0,1].includes(design) || !Number.isInteger(gift) || gift<0 || gift>=20
         || typeof body!=='string' || !body.trim() || body.length>1000) return
       const result=db.prepare('INSERT OR IGNORE INTO packages(id,sender,design,gift,body) VALUES(?,?,?,?,?)')
         .run(id,actor,design,gift,body)
@@ -54,7 +55,7 @@ export function instance(file, now) {
       const to=input.to
       if(!Number.isInteger(to) || !homes[to] || to===actor) return
       if(mine.posted) return mine.recipient===to ? {ok:true} : undefined
-      if(ready || db.prepare('SELECT 1 FROM packages WHERE recipient=?').get(to)) return
+      if(ready) return
       db.prepare('UPDATE packages SET recipient=?,posted=1 WHERE id=?').run(to,mine.id)
       return {ok:true}
     }
@@ -66,7 +67,7 @@ export function instance(file, now) {
     }
     if(action==='open') db.prepare('UPDATE packages SET opened=1 WHERE id=?').run(id)
     else if(action==='place' && Number.isInteger(input.slot) && input.slot>=0 && input.slot<12)
-      db.prepare('UPDATE packages SET slot=? WHERE id=?').run(input.slot,id)
+      {if(!db.prepare('UPDATE packages SET slot=? WHERE id=? AND NOT EXISTS (SELECT 1 FROM packages WHERE recipient=? AND slot=? AND id<>?)').run(input.slot,id,actor,input.slot,id).changes)return}
     else return
     return {ok:true}
   }
@@ -74,7 +75,7 @@ export function instance(file, now) {
     res.setHeader('Cache-Control','no-store')
     if(req.method==='GET' && Object.hasOwn(assets,req.url)){
       const path=assets[req.url]
-      res.setHeader('Content-Type',({js:'text/javascript',html:'text/html; charset=utf-8',woff2:'font/woff2',webp:'image/webp'})[path.split('.').pop()])
+      res.setHeader('Content-Type',({css:'text/css',js:'text/javascript',html:'text/html; charset=utf-8',woff2:'font/woff2',webp:'image/webp'})[path.split('.').pop()])
       return res.end(readFileSync(new URL(path,import.meta.url)))
     }
     try {

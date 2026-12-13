@@ -36,8 +36,13 @@ after restart. Only enter synthetic text. The demo has one furnished interior la
 Use H to hide or restore the HUD. «خانهٔ تازه» allocates the next free lot
 and opens a fresh test identity. There are nine lots (including 17 and 42).
 Other clients see the facade update on their next state refresh. The opposite
-row is decorative. Only your own interior is playable. One incoming package
-per household; a full inbox rejects the post without clearing the sender's package.
+row is decorative. Only your own interior is playable. Multiple senders can each post one gift to the same household.
+Use the sender button to cycle through the inbox. Parcels land inside by the
+door. The star through the window highlights under the pointer. The server
+withholds all letter bodies until the clock advances. Pick up a parcel or
+its contents and approach the right alcove. Click or tap a position to place
+it, or use arrows and Enter. Escape returns to carrying. Occupied slots are
+protected on the server. All 20 models share the original gift indices.
 Local keys are intentionally printed to the terminal on restart, never shared
 through the address directory. Restore a backup only with the server stopped.
 

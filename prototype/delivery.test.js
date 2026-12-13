@@ -44,6 +44,14 @@ test('two isolated houses, retry, release and offline restart',async t=>{
   assert.equal((await call(b,'state')).received.opened,0)
   for(let i=0;i<2;i++)await call(b,'open',item)
   await call(b,'place',{...item,slot:11})
+  const second={id:randomUUID()}
+  for(const gift of [-1,20,1.3])await call(resident.key,'prepare',{...draft,...second,gift},403)
+  await call(resident.key,'prepare',{...draft,...second,gift:19})
+  await call(resident.key,'post',{...second,to:42})
+  assert.equal((await call(b,'state')).inbox.length,2)
+  await call(b,'place',{...second,slot:11},403)
+  await call(b,'place',{...second,slot:2})
+  await call(b,'read',second,403)
   await call(b,'read',item,403)
   server.close()
   await once(server,'close')
@@ -54,6 +62,8 @@ test('two isolated houses, retry, release and offline restart',async t=>{
   await call(resident.key,'state',{},403)
   for(const key of [b,next.a,'42','visitor'])await call(key,'read',item,403)
   for(let i=0;i<2;i++)assert.equal((await call(next.b,'read',item)).body,draft.body)
+  assert.equal((await call(next.b,'state')).inbox[1].slot,2)
+  await call(next.a,'read',second,403)
   time++
   assert.deepEqual((await call(next.b,'state')).received,{
     ...item,design:1,gift:2,slot:11,opened:1,seen:1,sender:17})
