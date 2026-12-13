@@ -184,14 +184,14 @@ function App(){
  return <main>
  <canvas className="world" aria-label="اتاق یلدا، حرکت با کشیدن یا کلیدهای جهت‌دار" ref={scene}/>
  {!sky&&<><div className="shade"/>
- <header><a href="/"><Gift n={22}/>یلدونه</a><div className="tools"><button className="falIcon" aria-label="فال حافظ" title="فال حافظ" onClick={()=>fal()}><Gift n={5}/></button><button aria-label="راهنما" onClick={()=>M('help')}><Icon n="help"/></button><button className={music?'on':''} aria-label="موسیقی و صدای محیط" aria-pressed={music} onClick={sound}><Icon n="music"/></button></div></header>
+ <header><h1><a href="/"><Gift n={22}/>یلدانه<span className="accessible">، اتاق شب یلدا و نامه‌های دوستان</span></a></h1><div className="tools"><button className="falIcon" aria-label="فال حافظ" title="فال حافظ" onClick={()=>fal()}><Gift n={5}/></button><button aria-label="راهنما" onClick={()=>M('help')}><Icon n="help"/></button><button className={music?'on':''} aria-label="موسیقی و صدای محیط" aria-pressed={music} onClick={sound}><Icon n="music"/></button></div></header>
  {[-1,1].map(d=><button key={d} disabled={d>0?stop===1:stop===-1-extra} aria-label={d>0?'راست':'چپ'} className={'arrow '+(d>0?'right':'left')} onClick={()=>engine.current.walk(d)}><span className="step"/></button>)}
  <button className="look" onClick={()=>enter()} disabled={placing}><Gift n={11}/>آسمون نامه‌ها</button>
  <footer>
  {!id?<><button className="primary" onClick={()=>M('create')}><Gift n={6}/>اتاق منو بساز</button><button className="link" onClick={()=>M('recover')}>ورود به اتاقم</button></>:placing?<><button className="primary" disabled={slot==null} onClick={()=>M('write')}>{slot==null?'یه جای خالی انتخاب کن':'نامه‌مو بنویسم'}</button><button className="link" onClick={()=>{K(null);S(null);M('choose')}}>تغییر هدیه</button></>:<><strong>{name?'یلدای '+name+' · '+fa(gifts.length)+' هدیه':'در حال دریافت اتاق…'}</strong><button className="primary" disabled={!name} onClick={()=>M(owner?'share':'choose')}>{owner?'دعوت و کد ورود':'یه یادگاری بذار'}</button><button className="link" onClick={()=>owner?(paint(room.theme??0),M('theme')):M('create')}>{owner?'رنگ اتاق':'اتاق خودمو بسازم'}</button></>}
  </footer></>}
  {sky&&<section className="sky" inert={!!flight}>
- <div className="caption"><h1>آسمون {name||'یلدونه'}</h1>
+ <div className="caption"><h1>آسمون {name||'یلدانه'}</h1>
  <p>{id&&!open&&room.deadline?<Countdown deadline={room.deadline}/>:!gifts.length?'اولین ستاره با یه هدیه روشن می‌شه':'هر ستاره یه نامه‌ست'}</p></div>
  <Letters letters={gifts.slice(page*24,page*24+24)} page={page} slot={slot} star={star} pending={pending} born={born}/>
  <div className="tools skySound"><button aria-label="صدای محیط" aria-pressed={music} className={music?"on":""} onClick={sound}><Icon n="music"/></button></div>
@@ -209,7 +209,7 @@ function App(){
  const {theme}=await api('theme',{theme:preview})
  R(old=>({...old,theme}));M('');note('رنگ اتاق ذخیره شد')
  })}>ذخیرهٔ رنگ</button></>}
- {modal==='help'&&<><h2>شب یلدا چطور می‌گذره؟</h2><p>با هر بار کشیدن به چپ یا راست، به بخش کناری می‌ری. با فلش‌های چپ و راست هم می‌تونی بین طاقچه‌ها و پنجره جابه‌جا بشی. با اسکرول رو به جلو به طاقچهٔ سمت نشانگر می‌ری و با اسکرول رو به عقب به پنجره برمی‌گردی. اتاقت رو بساز و لینک دعوت رو برای دوستات بفرست. هر مهمون یه هدیه روی طاقچه یا لبهٔ پنجره می‌ذاره و یه نامه برات می‌نویسه.</p><p>روی پنجره بزن تا ستاره‌ها رو ببینی. فقط خودت می‌تونی از ساعت ۱۸ شب یلدا به وقت ایران نامه‌ها رو بخونی.</p><button className="primary" onClick={()=>M('')}>فهمیدم</button></>}
+ {modal==='help'&&<><h2>شب یلدا چطور می‌گذره؟</h2><p>با هر بار کشیدن به چپ یا راست، به بخش کناری می‌ری. با فلش‌های چپ و راست هم می‌تونی بین طاقچه‌ها و پنجره جابه‌جا بشی. با اسکرول رو به جلو به طاقچهٔ سمت نشانگر می‌ری و با اسکرول رو به عقب به پنجره برمی‌گردی. اتاقت رو بساز و لینک دعوت رو برای دوستات بفرست. هر مهمون یه هدیه روی طاقچه یا لبهٔ پنجره می‌ذاره و یه نامه برات می‌نویسه.</p><p>روی پنجره بزن تا ستاره‌ها رو ببینی. فقط خودت می‌تونی از ساعت ۱۸ شب یلدا به وقت ایران نامه‌ها رو بخونی.</p><button className="primary" onClick={()=>M('')}>فهمیدم</button><p><a className="link" href="/guide.html" target="_blank" rel="noopener">راهنمای ساخت اتاق و ارسال هدیه</a></p></>}
  {modal==='create'&&<form onSubmit={e=>{e.preventDefault();let name=e.target.person.value.trim();if(name)act(async()=>{let v=await api('create',{name});remember(v,'#new')})}}><Gift n={0}/><h2>اتاق یلدای تو</h2><input name="person" required autoFocus maxLength="30" placeholder="اسمت چیه؟"/><button className="primary" disabled={busy}>اتاق منو بساز</button></form>}
  {modal==='recover'&&<form onSubmit={e=>{e.preventDefault();const raw=e.currentTarget.elements.login.value;act(()=>login(raw))}}>
  <h2>ورود به اتاقم</h2>

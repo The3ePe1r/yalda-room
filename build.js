@@ -1,10 +1,14 @@
+import {documents} from './pages.js'
 import fs from 'node:fs'
 import {build} from 'esbuild'
 const assets={}
 function add(path,type,data){assets[path]=[type,Buffer.from(data).toString('base64')]}
-for(let file of fs.readdirSync('public'))add('/'+file,file.endsWith('woff2')?'font/woff2':'image/webp',fs.readFileSync('public/'+file))
+for(let file of fs.readdirSync('public'))add('/'+file,({woff2:'font/woff2',webp:'image/webp',jpg:'image/jpeg',png:'image/png'})[file.split('.').pop()],fs.readFileSync('public/'+file))
 add('/app.js','application/javascript',(await build({entryPoints:['app.jsx'],bundle:true,minify:true,write:false,define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].contents)
-add('/','text/html;charset=utf-8','<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>یلدونه | اتاق شب یلدا</title><style>'+fs.readFileSync('style.css')+'</style><div id="root"></div><script src="/app.js"></script></html>')
+for(const [url,body] of Object.entries(documents(fs.readFileSync('style.css','utf8')))){
+ const type=url.endsWith('.txt')?'text/plain':url.endsWith('.xml')?'application/xml':'text/html'
+ add(url,type+';charset=utf-8',body)
+}
 fs.mkdirSync('dist/server',{recursive:true})
 fs.mkdirSync('dist/client',{recursive:true})
 for(const [url,[,body]] of Object.entries(assets)){
