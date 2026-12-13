@@ -36,17 +36,19 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 @media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
 </style><link rel="stylesheet" href="/style.css">
 <canvas></canvas><i></i>
-<header><span><b>یلدانه</b>　<strong id="name"></strong></span><span id="time"></span><button id="bag">کیف</button><button id="pause" aria-label="مکث">مکث</button></header>
+<header><span><b>یلدانه</b>　<strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag">کیف</button><button id="pause" aria-label="مکث">مکث</button></header>
 <aside></aside>
 <span id="note" role="status"></span>
 <div id="pad" aria-label="حرکت"><div id="stick"></div></div>
 <footer><button class="primary" id="act">گذاشتن هدیه</button></footer>
+<div id="rotate" role="status">برای بازی گوشی رو افقی کن</div>
 <main id="menu">
   <article>
     <div class="crest">✦　 کـوچـهٔ انـار　 ✦</div>
     <h1 id="headline">یلدانه</h1>
     <div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div>
     <button class="primary" id="start" disabled>ورود به خانه</button>
+    <button id="copyPlate" disabled>کپی آدرس عمومی خانه</button>
     <details><summary>تنظیمات بازی</summary>
       <label>حساسیت نگاه<input type="range" min=".35" max="2" step=".05" name="speed"></label>
       <label>کیفیت تصویر<input type="range" min=".45" max="1" step=".05" name="quality"></label>

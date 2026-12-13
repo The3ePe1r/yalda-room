@@ -24,13 +24,13 @@ export function paint(root,theme){
 }
 export function courtyard(p){
   build(p,b=>{
-    for(let i=-9;i<=9;i++)for(let j=-5;j<=6;j++){
+    for(let i=-9;i<=9;i++)for(let j=-3;j<=6;j++){
       const r=Math.hypot(i,j)
-      b(i,.025,j,.99,.085,.99,r<4.4?'#6a566e':(i+j)%2?'#a9969b':'#988a9b')
+      b(i,.0005,j,.99,.085,.99,r<4.4?'#6a566e':(i+j)%2?'#a9969b':'#988a9b')
     }
     for(let i=0;i<40;i++){
       const a=i*Math.PI/20
-      for(const r of [2.4,4.2])b(Math.sin(a)*r,.075,Math.cos(a)*r,.156*r,.019,.19,i%2?blue:gold,0,a)
+      for(const r of [2.4,3.32])b(Math.sin(a)*r,.05,Math.cos(a)*r,.156*r,.019,.19,i%2?blue:gold,0,a)
     }
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4
@@ -41,7 +41,12 @@ export function courtyard(p){
         b(Math.sin(d)*1.78,.31,Math.cos(d)*1.78,.18,.18,.066,gold,.785,d)
       }
     }
-    for(const a of [0,.785])b(0,.45,0,2.95,.08,2.95,'#76bacc',0,a)
+    // Clip each water strip to the inside of the eight stone walls.
+    for(let i=-15;i<=15;i++){
+      const z=i*.1
+      const half=Math.min(1.55,1.55*Math.SQRT2-Math.abs(z)-.05)
+      b(0,.45,z,half*2,.08,.1,i%4?'#61b4c8':'#72bfd2')
+    }
     b(0,1.06,0,.49,1.22,.49,wood)
     for(let j=0;j<7;j++)for(const a of [0,.785]){
       const w=[.75,1,1.26,1.32,1.28,1.06,.7][j]

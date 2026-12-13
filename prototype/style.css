@@ -101,3 +101,22 @@ body:not(.placing) footer{display:none}
 #inventory{display:grid;gap:8px;max-height:48dvh;overflow:auto}
 #inventory button{min-height:46px}
 body.photo #pad{display:none}
+#plate,.addresses small{display:block;color:#86daca;font-size:12px;text-align:left}
+#copyPlate{margin:8px 0;color:#9be2d9}
+#findHome{width:100%;padding:10px;border:1px solid #d5a261;border-radius:10px;background:#1f1426;color:#ffebc1;font:inherit}
+.addresses .card[hidden],#rotate{display:none}
+.addresses .card:has(:disabled),button:disabled{opacity:.55;cursor:default}
+.addresses .card{padding:10px 14px}
+@media(pointer:coarse) and (orientation:portrait){
+  #rotate{display:grid;place-items:center;position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse,#572538,#170f24);color:#ffd697;font-size:20px}
+  dialog[open]{visibility:hidden}
+  dialog::backdrop{background:none;backdrop-filter:none}
+}
+@media(max-height:500px){
+  #menu{padding:6px;align-items:start}
+  #menu article{padding:12px 20px}
+  #menu article:before,.crest{display:none}
+  #headline{font-size:34px;margin:0}
+  #welcome,#start,#copyPlate{margin:4px 0}
+  #pad{bottom:12px;left:14px}
+}

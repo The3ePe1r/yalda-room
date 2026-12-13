@@ -163,13 +163,15 @@ export function landscape(scene,offset,solid){
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
     }
     for(let i=-84;i<=84;i++){
-      const curve=8+.94*Math.sin(i*.18)
+      const distance=Math.abs(i*.87-20)
+      const curve=8+.94*Math.sin(i*.18)*Math.max(0,Math.min(1,(distance-10)/6))
       for(let j=-4;j<=4;j++){
         const z=curve+j*.55
         b(i*.87,.018,z,.84,.05,.53,['#797fa1','#8990ae','#919abb'][Math.floor(rnd()*3)])
         if(rnd()<.42)b(i*.87,.051,z,.83*rnd(),.025,.47,snow)
       }
       for(const s of [-1,1]){
+        if(s===1 && distance<9.9)continue
         b(i*.87,.01,curve+s*2.8,.85,.155,.31,snow)
         b(i*.87,.005,curve+s*3.08,.87,.014,.29,'#8e9dc0')
         if(i%11!==0)b(i*.87,.03,8+s*4.44,.95,rnd()*.38,.76,snow)

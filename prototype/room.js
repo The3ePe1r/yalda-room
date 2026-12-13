@@ -32,11 +32,15 @@ function box(x,y,z,w,h,d,color,p){
   return put(new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color})),x,y,z,p)
 }
 
-function sign(x,y,z,label,p){
+function sign(x,y,z,label,p,number){
   const map=texture(240,64,c=>{
     c.fillStyle='#30182a';c.fillRect(0,0,240,64)
     c.strokeStyle='#edb366';c.lineWidth=3;c.strokeRect(4,4,232,56)
-    c.fillStyle='#ffe2a1';c.font='34px title';c.textAlign='center';c.fillText(label,120,43)
+    c.fillStyle='#ffe2a1';c.font='34px title';c.textAlign='center';c.fillText(label,120,number?37:43,205)
+    if(number){
+      c.font='17px title';c.textAlign='left';c.fillStyle='#8fe2cc'
+      c.fillText('پلاک '+Number(number).toLocaleString('fa'),12,53)
+    }
   })
   const edge=new T.MeshLambertMaterial({color:dark})
   const front=new T.MeshBasicMaterial({map})
@@ -90,12 +94,11 @@ function neighborhood(data){
     paint(house,theme)
     built.set(id,{house,theme})
     if(own)paint(interior,theme)
-    const label=name+' • '+id
-    sign(x,2.78,3.53,label)
+    sign(x,2.78,3.53,name,scene,id)
     if(own){
       const plaque=group(0,2.74,2.74)
       plaque.rotation.y=Math.PI
-      sign(0,0,0,label,plaque)
+      sign(0,0,0,name,plaque,id)
     }
   })
 }

@@ -48,17 +48,30 @@ test('two isolated houses, retry, release and offline restart',async t=>{
   const second={id:randomUUID()}
   for(const gift of [-1,20,1.3])await call(a,'prepare',{...draft,...second,gift},403)
   await call(a,'prepare',{...draft,...second,gift:19})
-  await call(a,'post',{...second,to:42})
+  await call(a,'post',{...second,to:42},403)
+  await call(a,'post',{...second,to:17},403)
+  assert.equal((await call(b,'state')).inbox.length,1)
+  const third=(await call(resident.key,'state')).actor
+  await call(a,'post',{...second,to:third})
+  assert.deepEqual((await call(a,'state')).sent,[42,third])
+  assert.deepEqual((await call(b,'state')).sent,[])
+  const incoming={id:randomUUID()}
+  await call(resident.key,'prepare',{...draft,...incoming})
+  await call(resident.key,'post',{...incoming,to:42})
   assert.equal((await call(b,'state')).inbox.length,2)
-  await call(b,'collect',second)
-  await call(b,'place',{...second,slot:11},403)
-  await call(b,'place',{...second,slot:22})
-  await call(b,'read',second,403)
+  await call(b,'collect',incoming)
+  await call(b,'place',{...incoming,slot:11},403)
+  await call(b,'place',{...incoming,slot:22})
+  await call(b,'read',incoming,403)
   await call(b,'read',item,403)
   server.close()
   await once(server,'close')
-  time=release
   const next=await start()
+  assert.deepEqual((await next.call(next.a,'state')).sent,[42,third])
+  const retry={...draft,id:randomUUID()}
+  await next.call(next.a,'prepare',retry)
+  await next.call(next.a,'post',{id:retry.id,to:42},403)
+  time=release
   call=next.call
   assert.equal((await call(next.b,'state')).themes[17],2)
   await call(resident.key,'state',{},403)

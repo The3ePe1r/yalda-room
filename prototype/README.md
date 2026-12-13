@@ -18,12 +18,12 @@ They grant fixture access only and rotate on restart. Refresh with the new links
 after restart. Only enter synthetic text. The demo has one furnished interior layout reused across different numbered houses. Addresses 17 and 42 are public fixture numbers, never login codes.
 
 1. Choose ورود به خانه in 17. On desktop use mouse look (drag if pointer lock is unavailable),
-   WASD, click or E. I opens the bag and Esc or P pauses. On touch use the left pad
+   WASD, click or E. I opens the bag and Esc or P pauses. On touch rotate to landscape and use the left pad
    while swiping the scene with your other thumb. Tap objects directly.
    Turn around, open the door, walk out and follow the lights toward the square
    (to your left from 17). Walk around the fountain to the three counters.
    Try خانهٔ رنگ for facade and interior themes, choose a gift and write a letter
-   at هدیه‌سرا, then address it to 42 at the post office. Repeat for more gifts.
+   at هدیه‌سرا, then address it to 42 at the post office. Repeat for other friends. Search by name or public plate (Persian or Latin digits). The start and pause menu can copy this address without the login link.
 2. In 42 look through the window at the distant star. Use the red mailbox inside
    by the door, collect a parcel, then open and pick it up. Walk around the korsi
    to either shelf. Tap a position or use arrows and Enter. Escape cancels placement.
@@ -49,7 +49,7 @@ on restart and never shared through the address directory.
 Three.js is a sandbox experiment for perspective geometry, picking and hinged
 objects, with instanced solid geometry, including the sky objects. Text is painted on sign faces.
 No production imports of this directory. The two block characters are stand-ins.
-This slice allows repeated sends with one unposted parcel at a time, two
+This slice allows one letter and gift per sender–recipient pair (historical duplicates remain) with one unposted parcel at a time, two
 12-slot alcoves, up to 24 deliveries per recipient and a pre-release posting
 window. These capacity limits, controls and gestures
 are demo choices. No decision on late mail, future scheduling, multiplayer,

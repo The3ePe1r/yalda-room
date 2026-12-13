@@ -3,7 +3,8 @@ export const touch=matchMedia('(pointer:coarse)').matches
 export const prefs={speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,quality:touch?.74:1,sound:true}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('winter-prefs')))}catch{}
 const panel=document.querySelector('#menu')
-export function paused(){return !panel.hidden}
+const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')
+export function paused(){return portrait.matches||!panel.hidden}
 export function lock(){
   if(!touch && !paused() && !document.querySelector('dialog[open]')){
     try{document.querySelector('canvas').requestPointerLock()?.catch(()=>{})}catch{}
@@ -18,6 +19,12 @@ export function controls(canvas,camera,delivery,hit,free){
     stick.style.transform=''
     keys.clear();velocity.setScalar(0)
   }
+  function orient(){
+    panel.inert=portrait.matches
+    if(portrait.matches)clear()
+  }
+  portrait.addEventListener('change',orient)
+  orient()
   function pause(){
     if(modal()||paused())return
     clear();document.body.classList.remove('photo')

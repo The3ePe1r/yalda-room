@@ -34,6 +34,7 @@ function show(title,html,button,save){
   $('h2').textContent=title
   $('section').innerHTML=html
   $('[role=alert]').textContent=''
+  $('#submit').disabled=false
   $('#submit').hidden=!button
   $('#submit').textContent=button||''
   form.onsubmit=async e=>{
@@ -118,12 +119,22 @@ async function sync(){
     if(JSON.stringify(next)===JSON.stringify(state))return
     if(!state){
       $('#start').disabled=false
+      const copy=$('#copyPlate')
+      const plate='پلاک '+next.actor.toLocaleString('fa')
+      const address='آدرس من در یلدانه، '+next.homes[next.actor]+'، '+plate+' — توی ادارهٔ پست شمارهٔ پلاک رو جست‌وجو کن.'
+      copy.disabled=false
+      copy.textContent='کپی آدرس خانه • '+plate
+      copy.onclick=async()=>{
+        try{await navigator.clipboard.writeText(address);copy.textContent='آدرس کپی شد • '+plate}
+        catch{window.prompt('آدرس عمومی خانه رو کپی کن',address)}
+      }
       $('#welcome').textContent='خانهٔ '+next.homes[next.actor]+' • پلاک '+next.actor+' — '+(touch?'با شست چپ راه برو و با انگشت راست نگاه کن':'حرکت با WASD، نگاه با موس و مکث با Esc')
     }
     else if(next.ready&&!state.ready){play(990,784,659,523);note('یلدا رسید!')}
     else if(next.inbox.length>state.inbox.length){play(523,784);note('بسته توی صندوقه و نامه داره ستاره می‌شه!')}
     state=next
-    $('#name').textContent=state.homes[state.actor]+' • '+state.actor
+    $('#name').textContent=state.homes[state.actor]
+    $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
     $('#time').textContent=state.ready?'شب یلدا':'آزمایشی • ۱۷:۵۹'
     update(state);inventory()
   }catch(err){console.error(err.message);$('#welcome').textContent='با لینک کامل ترمینال وارد شو'}
@@ -167,6 +178,7 @@ async function use(kind){
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
   if(kind==='shop'){
+    if(state.sent.length>=Object.keys(homes).length-1)return note('برای همهٔ همسایه‌ها نامه فرستادی')
     if(ready||(mine&&!mine.posted))return note(ready?'ارسال آزمایشی به پایان رسید':mine.posted?'بسته ارسال شده':'بسته آماده است، به پست برو')
     const id=crypto.randomUUID()
     show('هدیه‌سرا',shop(),'ببند و کادو کن',async f=>{
@@ -184,14 +196,30 @@ async function use(kind){
   if(kind==='post'){
     if(!mine||mine.posted||ready)return note(!mine?'اول در هدیه‌سرا بسته بساز':mine.posted?'قبلاً ارسال شده':'زمان ارسال تمام شده')
     const addresses=Object.keys(homes).filter(n=>+n!==actor)
-    show('بسته برای کیه؟','<div class="addresses">'+addresses.map((n,i)=>
-      '<label class="card"><input required type="radio" name="to" value="'+n+'"><b>⌂ '+Number(n).toLocaleString('fa')+'</b><strong></strong></label>').join('')+'</div>','تحویل به پست',async f=>{
+    show('بسته برای کیه؟','<input id="findHome" placeholder="نام یا شمارهٔ پلاک" aria-label="جست‌وجوی خانه" autocomplete="off"><p id="matches">برای هر دوست یک نامه و یک هدیه می‌تونی بفرستی.</p><div class="addresses">'+addresses.map(n=>
+      '<label class="card"><input required type="radio" name="to" value="'+n+'" '+(state.sent.includes(+n)?'disabled':'')+'><strong></strong><small>پلاک '+Number(n).toLocaleString('fa')+(state.sent.includes(+n)?' • ارسال شده':'')+'</small></label>').join('')+'</div>','تحویل به پست',async f=>{
       const address=Number(f.get('to').replace(/[۰-۹]/g,n=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(n)))
       if(!homes[address] || address===actor)throw Error('این آدرس معتبر نیست. بسته پیش توست.')
       await api('post',{id:mine.id,to:address})
       play(150,520,784);note('نامه به آسمان '+homes[address]+' رسید')
     })
-    document.querySelectorAll('.addresses strong').forEach((el,i)=>el.textContent=homes[addresses[i]])
+    const cards=[...document.querySelectorAll('.addresses .card')]
+    cards.forEach((card,i)=>card.querySelector('strong').textContent=homes[addresses[i]])
+    const normalize=s=>s.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/ي/g,'ی').replace(/ك/g,'ک')
+    const refresh=()=>{
+      const q=normalize($('#findHome').value).replace(/^پلاک */,'')
+      const visible=cards.filter((card,i)=>{
+        const id=addresses[i]
+        card.hidden=!!q && id!==q && !normalize(homes[id]).includes(q)
+        if(card.hidden)card.querySelector('input').checked=false
+        return !card.hidden
+      })
+      $('#matches').textContent=visible.length?'برای هر دوست یک نامه و یک هدیه می‌تونی بفرستی.':'خانه‌ای پیدا نشد. پلاک رو از دوستت بپرس.'
+      $('#submit').disabled=!$('.addresses input:checked')
+    }
+    $('#findHome').oninput=refresh
+    $('.addresses').onchange=refresh
+    refresh()
   }
   if(kind==='letter'&&r){
     if(!ready){play(784,1175);return note('ستارهٔ '+homes[r.sender]+' • شب یلدا باز می‌شه')}

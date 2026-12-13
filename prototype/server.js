@@ -46,7 +46,8 @@ export function instance(file, now) {
     const inbox = db.prepare('SELECT id,sender,design,gift,opened,slot,seen,collected FROM deliveries WHERE recipient=? AND posted=1 ORDER BY rowid').all(actor)
     if(action==='state'){
       const themes=Object.fromEntries(db.prepare('SELECT * FROM themes').all().map(row=>[row.owner,row.theme]))
-      return {actor,homes,themes,ready,mine,inbox,received:inbox[0]}
+      const sent=db.prepare('SELECT DISTINCT recipient FROM deliveries WHERE sender=? AND posted=1 ORDER BY recipient').all(actor).map(row=>row.recipient)
+      return {actor,homes,themes,ready,sent,mine,inbox,received:inbox[0]}
     }
     const received=inbox.find(item=>item.id===input.id)
     if(action==='theme' && [0,1,2,3].includes(input.theme)){
@@ -68,8 +69,12 @@ export function instance(file, now) {
       if(!Number.isInteger(to) || !homes[to] || to===actor) return
       if(mine.posted) return mine.recipient===to ? {ok:true} : undefined
       if(ready || db.prepare('SELECT count(*) AS n FROM deliveries WHERE recipient=?').get(to).n>=24)return
-      db.prepare('UPDATE deliveries SET recipient=?,posted=1 WHERE id=?').run(to,mine.id)
-      return {ok:true}
+      // Preserve historical duplicates. Only allow the first new delivery per pair.
+      const result=db.prepare(`UPDATE deliveries SET recipient=?,posted=1
+        WHERE id=? AND sender=? AND posted=0 AND NOT EXISTS (
+          SELECT 1 FROM deliveries WHERE sender=? AND recipient=? AND posted=1
+        )`).run(to,mine.id,actor,actor,to)
+      return result.changes ? {ok:true} : undefined
     }
     if(!received || input.id!==received.id) return
     const id=received.id
