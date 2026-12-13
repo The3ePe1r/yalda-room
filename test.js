@@ -143,3 +143,25 @@ console.log('Smooth independent lantern swings OK')
  assert.equal((await api('login',{code:restored.code})).id,id)
  console.log('Private links, reusable codes, existing rooms, guest privacy and throttling OK')
 }
+
+{
+ const {play}=await import('./world.js')
+ const surface=new EventTarget(),stops=[],game={extra:2,onStop:n=>stops.push(n)}
+ globalThis.window=new EventTarget()
+ globalThis.requestAnimationFrame=()=>1
+ globalThis.cancelAnimationFrame=()=>{}
+ const canvas={parentElement:surface,width:1000,height:600,getContext:()=>({}),getBoundingClientRect:()=>({left:50,width:1000})}
+ const engine=play(canvas,()=>game,()=>{})
+ function wheel(clientX,deltaY,ctrlKey=false){
+ surface.dispatchEvent(Object.assign(new Event('wheel'),{clientX,deltaY,deltaX:0,ctrlKey}))
+ }
+ wheel(800,-100);wheel(800,-100);wheel(100,100)
+ wheel(520,-3);wheel(520,-3);wheel(900,-3);wheel(900,1)
+ wheel(100,-3,true)
+ game.modal=true;wheel(900,-3);game.modal=false
+ game.sky=true;wheel(100,-3);game.sky=false
+ engine.go(-3);wheel(100,100)
+ engine.destroy();wheel(100,-3)
+ assert.deepEqual(stops,[1,0,-1,1,0,-3,0])
+ console.log('Wheel targets, repeated ticks, return, modal and sky guards OK')
+}

@@ -24,6 +24,12 @@ export function divan(c){
  (t,b,x)=>b<2||t<2||x===128?ink:b<4?'#552032':b===4?'#a95334':b===5?amber:b<8?'#73302c':ink)
  // Rolled crest, shaded return and inset peacock velvet.
  const crown=[1,29,3,23,8,19,17,16,24,11,30,5,36,2,43,2,48,5,51,11,57,38]
+ // A slim walnut return two pixels above and three behind the front rim.
+ const rear=crown.map((v,i)=>v-(i%2?2:3))
+ strip(rear,[-2,31,4,62,12,70,54,39],(t,b,x,y)=>{
+ const edge=Math.min(t,b,x+2+Math.floor((31-y)*.16))
+ return edge<1?ink:edge<2?'#773337':edge<3?'#9c4938':'#4a1d30'
+ })
  strip(crown,[1,31,7,64,16,72,57,41],(t,b,x,y)=>{
  const edge=Math.min(t,b,x-1+Math.floor((31-y)*.16),56-x)
  if(edge<2)return ink

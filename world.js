@@ -358,7 +358,7 @@ export function windowMotion(ms){
 export function play(canvas,get,select){
  let openedAt=null,returnAt=null,queuedStop=null
  const ctx=canvas.getContext('2d',{alpha:false})
- let pose={x:0,z:0,open:0},index=0,drag=null,frame,layout,prev=0,opening=false,transition=null,swipeAt=0
+ let pose={x:0,z:0,open:0},index=0,drag=null,frame,layout,prev=0,opening=false,transition=null,swipeAt=-Infinity
  function go(pos){
  if(pose.open>0&&!opening){queuedStop=pos;return}
  const target=stopPose(pos,get().extra,canvas.width,canvas.height)
@@ -402,11 +402,22 @@ export function play(canvas,get,select){
  const [l,h,r,b]=layout.window
  if(px>l&&px<r&&py>h&&py<b)select(null)
  }
- canvas.onwheel=e=>{
- const now=performance.now(),delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY
- if(Math.abs(delta)>6&&now-swipeAt>220)walk(Math.sign(delta))
+ // Use absolute destinations so repeated wheel ticks cannot overshoot.
+ const surface=canvas.parentElement||canvas
+ function wheel(e){
+ if(e.ctrlKey||e.metaKey||drag||opening||returnAt!==null||get().modal||get().sky)return
+ if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){
+ const now=performance.now()
+ if(Math.abs(e.deltaX)>6&&now-swipeAt>220)walk(Math.sign(e.deltaX))
  swipeAt=now
+ return
  }
+ if(!e.deltaY)return
+ const {left,width}=canvas.getBoundingClientRect()
+ const target=e.deltaY>0?0:e.clientX<left+width/2?-1:1
+ if(target!==index)go(target)
+ }
+ surface.addEventListener('wheel',wheel,{passive:true})
  function tick(ms){
  frame=requestAnimationFrame(tick)
  if(ms-prev<31)return
@@ -455,5 +466,5 @@ export function play(canvas,get,select){
  if(opening&&openedAt&&ms-openedAt.time>=1700){opening=false;openedAt=null;game.show()}
  }
  frame=requestAnimationFrame(tick)
- return {go,walk,open(){if(opening||returnAt!==null)return;canvas.classList?.add("departing");opening=true;drag=null;if(index!==0||transition)go(0)},destroy(){cancelAnimationFrame(frame);window.removeEventListener('keydown',down)}}
+ return {go,walk,open(){if(opening||returnAt!==null)return;canvas.classList?.add("departing");opening=true;drag=null;if(index!==0||transition)go(0)},destroy(){surface.removeEventListener('wheel',wheel);cancelAnimationFrame(frame);window.removeEventListener('keydown',down)}}
 }
