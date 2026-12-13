@@ -26,7 +26,8 @@ async function allowAttempt(q,scope,limit,seconds){
 export default {async fetch(req,{DB}){
  const path=new URL(req.url).pathname
  if(!path.startsWith('/api/')){
- const [mime,body]=assets[path]||assets['/']
+ if(path==='/guide.html')return Response.redirect(new URL('/guide'+new URL(req.url).search,req.url),308)
+ const [mime,body]=assets[path==='/guide'?'/guide.html':path]||assets['/']
  return new Response(Uint8Array.from(atob(body),c=>c.charCodeAt(0)),{headers:{'content-type':mime,'referrer-policy':'no-referrer'}})
  }
  try{

@@ -3,7 +3,7 @@ const homeTitle='یلدانه | ساخت اتاق شب یلدا، نامه و ه
 const intro='اتاق شب یلدای خودت رو بساز و دوستات رو دعوت کن. هر دوست یه هدیه روی طاقچه می‌ذاره و برات نامه می‌نویسه. شب یلدا ستاره‌ها رو باز کن و نامه‌ها رو بخون.'
 const pages=[
  ['/',homeTitle,intro],
- ['/guide.html','راهنمای یلدانه | چطور برای شب یلدا نامه و هدیه بفرستیم؟','از ساخت اتاق و دعوت دوست‌ها تا انتخاب هدیه، نوشتن نامه، ورود با کد و گرفتن فال حافظ در یلدانه.']
+ ['/guide','راهنمای یلدانه | چطور برای شب یلدا نامه و هدیه بفرستیم؟','از ساخت اتاق و دعوت دوست‌ها تا انتخاب هدیه، نوشتن نامه، ورود با کد و گرفتن فال حافظ در یلدانه.']
 ]
 function page(index,css,body){
  const [path,title,description]=pages[index],url=origin+path
@@ -60,7 +60,7 @@ export function documents(style){
  h1,h2{font:clamp(25px,4vw,36px)/1.6 t;color:#ffcc7c}h2{font-size:26px;margin:26px 0 0}p{margin:4px 0 18px}
  a{display:inline-block;background:#861d38;color:#fff4ce;padding:6px 18px;border:2px solid #efab63;border-radius:8px;text-decoration:none}`
  return {
- '/':page(0,style,`<div id="root"><main class="intro"><h1>${homeTitle}</h1><p>${intro}</p><a href="/guide.html">راهنمای ساخت اتاق و فرستادن نامه</a><noscript><p>برای ورود به اتاق، جاوااسکریپت مرورگرت رو فعال کن.</p></noscript></main></div>`),
+ '/':page(0,style,`<div id="root"><main class="intro"><h1>${homeTitle}</h1><p>${intro}</p><a href="/guide">راهنمای ساخت اتاق و فرستادن نامه</a><noscript><p>برای ورود به اتاق، جاوااسکریپت مرورگرت رو فعال کن.</p></noscript></main></div>`),
  '/guide.html':page(1,guideCSS,guide),
  '/robots.txt':'User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n',
  '/sitemap.xml':'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+pages.map(([path])=>'<url><loc>'+origin+path+'</loc></url>').join('')+'</urlset>'
