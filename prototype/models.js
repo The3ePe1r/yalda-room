@@ -1,0 +1,183 @@
+import * as T from './three.module.js'
+export const dark='#3b2030',wood='#874035',gold='#e49548',red='#aa2138',blue='#116477',cream='#ffda91',snow='#dce7ff'
+export function group(p,x=0,y=0,z=0,angle=0){
+  const g=new T.Group()
+  p.add(g);g.position.set(x,y,z);g.rotation.y=angle
+  return g
+}
+const cube=new T.BoxGeometry()
+// Vertex lighting keeps the cost of the lamp falloff independent of screen size.
+const stone=new T.MeshBasicMaterial()
+export const plaza={value:20}
+stone.onBeforeCompile=shader=>{
+  shader.uniforms.plaza=plaza
+  shader.vertexShader='uniform float plaza;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+    #include <color_vertex>
+    vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
+    vec3 p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+    float moon=max(dot(n,normalize(vec3(-.6,.9,.42))),0.);
+    vec3 light=vec3(.39,.45,.69)+vec3(.34,.38,.48)*moon;
+    vec3 v=vec3(0.,2.52,0.)-p;
+    light+=vec3(1.,.52,.23)*max(.0,.48+dot(n,normalize(v)))*5./(2.+dot(v,v));
+    vec3 l=vec3(sign(p.x)*1.48,2.52,-2.16)-p;
+    light+=vec3(1.,.44,.12)*1.12/(.48+dot(l,l));
+    vec3 a=vec3(plaza+sign(p.x-plaza)*2.52,2.2,13.55)-p;
+    light+=vec3(1.,.53,.19)*3./(1.+dot(a,a));
+    vec3 f=vec3(sign(p.x)*1.48,2.38,3.54)-p;
+    light+=vec3(1.,.46,.13)*1.85/(.65+dot(f,f));
+    vColor.rgb*=light;
+  `)
+}
+const materials=[stone,new T.MeshBasicMaterial()]
+// Compose in local coordinates and batch repeated solids per movable object.
+export function build(p,draw){
+  const batches=[[],[]]
+  const m=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler()
+  function b(x,y,z,w,h,d,c,roll=0,yaw=0,pitch=0){
+    const glow=c.startsWith('!')
+    q.setFromEuler(e.set(pitch,yaw,roll))
+    m.compose(v.set(x,y,z),q,v.clone().set(w,h,d))
+    batches[+glow].push([m.clone(),new T.Color(glow?c.slice(1):c)])
+  }
+  draw(b)
+  batches.forEach((batch,j)=>{
+    if(!batch.length)return
+    const mesh=new T.InstancedMesh(cube,materials[j],batch.length)
+    batch.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
+    p.add(mesh)
+  })
+  return p
+}
+export function jewel(b,x,y,z,r,c){
+  b(x,y,z,r,r,.035,c,.785)
+  b(x,y,z+.022,r*.55,r*.55,.03,cream,.785)
+  b(x,y,z+.04,r*.25,r*.25,.025,red,.785)
+}
+export function arch(b,x,y,z,width,height,c){
+  for(const s of [-1,1]){
+    for(let i=0;i<12;i++){
+      const u=i/12, h=height*(1-Math.sqrt(1-u))+.035
+      b(x+s*width*(i+.5)/24,y-h/2,z,width/24+.002,h,.23,c)
+      b(x+s*width*(i+.5)/24,y-h,z+.025,width/24+.006,.06,.265,i%3?wood:gold)
+    }
+    const a=x+s*(width/2+.083)
+    b(a,y/2,z,.17,y,.28,wood)
+    b(a,y/2,z+.148,.045,y,.028,gold)
+    for(const t of [.18,.29,y-height,y-height-.12])b(a,t,z,.24,.084,.34,dark)
+  }
+}
+export function lamp(b,x,y,z,h=.6){
+  b(x,y+.22+h/2,z,.026,h,.026,dark)
+  b(x,y,z,.22,.38,.22,'!#ffb341')
+  b(x,y,z,.23,.23,.23,'!#ffe999')
+  for(const s of [-1,1]){
+    for(const t of [-1,1])b(x+s*.12,y,z+t*.12,.028,.4,.028,dark)
+    b(x,y+s*.2,z,.33,.06,.33,dark)
+    b(x,y+s*.155,z,.29,.03,.29,gold)
+    b(x,y+s*.26,z,.18,.08,.18,wood)
+    b(x,y+s*.32,z,.07,.07,.07,gold)
+  }
+}
+// Layered octagonal pottery, with a raised band of enamel.
+export function vase(b,x,y,z,r,c=blue){
+  const shape=[.65,.78,.94,1,1,.91,.73,.47,.39,.39,.52]
+  shape.forEach((w,i)=>{
+    const shade=[0,5,10].includes(i)?gold:i===6?cream:c
+    for(const angle of [0,Math.PI/4])b(x,y+(i+.5)*r*.193,z,w*r*1.83,r*.197,w*r*1.83,shade,0,angle)
+  })
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    b(x+Math.sin(a)*r*.98,y+r*.73,z+Math.cos(a)*r*.98,r*.26,r*.26,r*.13,i%2?gold:cream,.78,a)
+  }
+}
+function orb(b,x,y,z,r,c){
+  b(x,y,z,r*1.94,r*1.3,r*1.4,c)
+  b(x,y,z,r*1.42,r*1.32,r*1.94,c)
+  b(x,y,z,r*1.35,r*1.91,r*1.35,c)
+}
+export function present(b,n,x,y,z){
+  if(n===2)return vase(b,x,y,z,.167,'#245699')
+  if(n===15){
+    vase(b,x,y,z,.097)
+    for(let i=0;i<9;i++){
+      const a=i*2.4
+      orb(b,x+Math.sin(a)*.1,y+.25+i%3*.04,z+Math.cos(a)*.1,.063,['#579443','#b5b532','#247355'][i%3])
+    }
+    return
+  }
+  const fur='#b76a3b'
+  orb(b,x,y+.12,z,.108,fur);orb(b,x,y+.262,z,.105,fur)
+  orb(b,x,y+.24,z+.09,.048,cream)
+  b(x,y+.26,z+.14,.034,.023,.02,dark)
+  b(x,y+.179,z,.21,.031,.2,red)
+  for(const s of [-1,1]){
+    orb(b,x+s*.09,y+.344,z,.044,fur)
+    orb(b,x+s*.12,y+.14,z,.045,fur)
+    orb(b,x+s*.067,y+.05,z+.073,.049,fur)
+    b(x+s*.05,y+.284,z+.102,.023,.029,.022,dark)
+  }
+}
+export function parcel(b,x,y,z){
+  b(x,y,z,.34,.29,.34,red);b(x,y+.12,z,.37,.075,.37,'#e34337')
+  b(x,y,z,.054,.32,.38,gold);b(x,y,z,.38,.32,.054,gold)
+  for(const s of [-1,1])b(x+s*.065,y+.189,z,.135,.045,.073,cream,s*.4)
+}
+export function envelope(b,c){
+  b(0,0,0,.62,.4,.068,c)
+  b(0,0,.04,.57,.35,.035,'#ffe7b0')
+  for(const s of [-1,1])b(.142*s,.085,.064,.33,.023,.02,wood,s*.49)
+  b(0,0,.08,.093,.093,.04,red,.785)
+  b(0,0,.106,.045,.045,.018,gold,.785)
+}
+export function korsi(b){
+  // Separate folded fabric layers leave a hearth opening on both sides.
+  b(0,.27,0,1.52,.52,.9,dark)
+  for(const s of [-1,1]){
+    b(0,.16,s*.485,.46,.25,.06,'!#ff8b23')
+    for(let k=-3;k<=3;k++)b(k*.064,.16,s*.52,.028,.27,.03,wood)
+    for(let i=-16;i<=16;i++)for(let j=0;j<10;j++){
+      if(Math.abs(i)<5 && j<5-Math.floor(Math.abs(i)*.7))continue
+      const u=Math.abs(i),a=Math.abs(u%8-4)+Math.abs(j-5)
+      const c=j===1?gold:a===3?cream:a===2?blue:a<2?gold:['#89182d','#bd2b38','#d0403d','#991532'][u%4]
+      b(i*(.073-.0016*j),.057+j*.062,s*(.785-.021*j+.025*Math.cos(i*1.6)),.085,.069,.086,c)
+    }
+    for(let j=0;j<10;j++)b(s*(1.15-.021*j),.055+j*.062,0,.11,.069,1.55-j*.04,j===1?gold:red)
+  }
+  b(0,.675,0,2.1,.11,1.34,wood)
+  b(0,.73,0,2.07,.03,1.32,'#bc6742')
+  b(0,.76,0,.86,.036,.61,blue)
+  for(let i=0;i<8;i++){
+    const x=(i%3-1)*.22,z=(Math.floor(i/3)-1)*.17,y=.89+(i===7?.19:0)
+    orb(b,x,y,z,.111,i%3?'#b91331':'#ef762a')
+    b(x,y+.12,z,.067,.056,.067,'#632034',.45)
+    b(x-.045,y+.036,z+.101,.043,.043,.023,'#ff8362')
+  }
+  for(const s of [-1,1]){
+    b(s*.7,.765,.27,.34,.03,.3,cream)
+    b(s*.7,.862,.27,.154,.18,.154,'#a13918')
+    for(const dy of [.79,.94,.97])b(s*.7,dy,.27,.18,.018,.18,dy===.94?gold:cream)
+    b(s*.754,.87,.354,.018,.114,.01,cream)
+    for(let i=-5;i<=5;i++){
+      const x=s*.698+i*.043,h=.21-Math.abs(i)*.032
+      b(x,.78,-.18,.044,.069,.16,'#246341')
+      b(x,.829,-.18,.044,.03,.16,cream)
+      b(x,.845+h/2,-.18,.044,h,.15,'#ed3840')
+      if(i%2===0)b(x,.85+h*.42,-.098,.018,.024,.016,dark)
+    }
+    for(let i=0;i<3;i++){
+      const x=s*(.48+i*.117),h=.32+i*.075
+      b(x,.75+h/2,-.48,.085,h,.084,cream)
+      b(x,.77+h,-.48,.04,.105,.04,'!#ffbb40',.12)
+    }
+  }
+}
+export function sofa(b){
+  b(0,.16,0,2.36,.3,.92,'#651d32')
+  b(0,.345,0,2.23,.14,.91,'#b73739')
+  b(0,.64,-.33,2.28,.75,.32,red,0,0,-.1)
+  for(let i=-4;i<=4;i++)jewel(b,i*.22,.72,-.132,.15,i%2?blue:gold)
+  for(const s of [-1,1]){
+    for(let i=-3;i<=3;i++)b(s*1.03,.49,i*.115,.33,.34,.115,i%2?wood:red)
+    for(const y of [.12,.27,.9])b(0,y,y>.5?-.145:.47,2.04,.024,.025,gold)
+  }
+}

@@ -1,6 +1,6 @@
 import {update,toggle,near,face,carry} from './room.js'
 const $=s=>document.querySelector(s)
-const names={door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
+const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('dialog'),form=$('form')
 let state, sound, silent=false, timer, busy=false, loading=false, held=false
 function note(msg){
@@ -42,8 +42,8 @@ function show(title,html,button,save){
   dialog.showModal()
 }
 $('#close').onclick=()=>dialog.close()
-$('#help').onclick=()=>show('کوچهٔ انار',`<p>با کشیدن روی تصویر یا کلیدهای جهت نگاه کن. با WASD یا فلش‌های پایین راه برو. روی شیء بزن یا با E انتخابش کن.</p>
-<p>رو به در بچرخ، در رو باز کن و مستقیم بیرون برو. سمت راست هدیه‌سراست. بسته رو آماده کن و سمت چپ در ادارهٔ پست تحویل بده.</p>
+$('#help').onclick=()=>show('کوچهٔ انار',`<p>برای مخفی‌کردن و برگردوندن دکمه‌ها H رو بزن. با کشیدن روی تصویر یا کلیدهای جهت نگاه کن. با WASD یا فلش‌های پایین راه برو. روی شیء بزن یا با E انتخابش کن.</p>
+<p>رو به در بچرخ، در رو باز کن و مستقیم تا سنگ‌فرش برو و «رو به بازار» رو بزن. تا میدان پیش برو. سمت راست هدیه‌سراست. بسته رو آماده کن و سمت چپ در ادارهٔ پست تحویل بده.</p>
 <p>با لینک دوم وارد خونهٔ دوستت شو. هدیه رو بردار، به طاقچهٔ سمت راست پنجره نزدیک شو و جاش رو انتخاب کن. برای رسیدن یلدا توی ترمینال نمونه Enter بزن.</p>`)
 function action(label,fn){
   const b=document.createElement('button')
@@ -78,7 +78,8 @@ async function sync(){
 async function use(kind){
   if(!state||dialog.open)return
   const {mine,received:r,ready,actor,homes}=state
-  const to=actor===17?42:17
+
+  if(kind==='market'){face(kind);return note('مسیر رو تا دو پیشخوان میدان ادامه بده')}
   if(kind==='door'||kind==='window'){
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
@@ -97,11 +98,11 @@ async function use(kind){
   }
   if(kind==='post'){
     if(!mine||mine.posted||ready)return note(!mine?'اول در هدیه‌سرا بسته بساز':mine.posted?'قبلاً ارسال شده':'زمان ارسال تمام شده')
-    show('ادارهٔ پست',`<label>شمارهٔ خانهٔ گیرنده • ${homes[to]}، خانهٔ ${to}<input required inputmode="numeric" name="to"></label>`,'تحویل به پست',async f=>{
+    show('ادارهٔ پست',`<label>شمارهٔ خانهٔ گیرنده • ${Object.keys(homes).filter(n=>+n!==actor).join('، ')}<input required inputmode="numeric" name="to"></label>`,'تحویل به پست',async f=>{
       const address=Number(f.get('to').replace(/[۰-۹]/g,n=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(n)))
-      if(address!==to)throw Error('این آدرس معتبر نیست. بسته پیش توست.')
+      if(!homes[address] || address===actor)throw Error('این آدرس معتبر نیست. بسته پیش توست.')
       await api('post',{id:mine.id,to:address})
-      play(150,520,784);note('نامه به آسمان '+homes[to]+' رسید')
+      play(150,520,784);note('نامه به آسمان '+homes[address]+' رسید')
     })
   }
   if(kind==='letter'&&r){
@@ -140,6 +141,10 @@ $('canvas').addEventListener('use',e=>use(e.detail))
 $('#turn').onclick=()=>face('door')
 $('#act').onclick=()=>{const target=near();face(target);use(target)}
 setInterval(()=>$('#act').textContent=names[near()],150)
+$('#new').onclick=()=>Object.keys(state?.homes||{}).length>=9?note('تمام پلاک‌های این کوچه پر شده'):show('خانهٔ آزمایشی تازه','<label>نام نمایشی<input required maxlength="18" name="name"></label>','ساکن شو',async f=>{
+  const {key}=await api('create',{name:f.get('name')})
+  location.hash=key
+})
 window.addEventListener('hashchange',()=>location.reload())
 await sync()
 setInterval(sync,1100)

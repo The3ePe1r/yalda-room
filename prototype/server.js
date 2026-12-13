@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 
 export const release = Date.parse('2026-12-21T18:00:00+03:30')
-const homes = { 17:'ترمه', 42:'آرش' }
+
 const assets = {
   '/':'index.html', '/room.js':'room.js', '/ui.js':'ui.js',
-  '/night.js':'../night.js', '/interior.js':'../interior.js',
+  '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
   '/three.module.js':'node_modules/three/build/three.module.js',
   '/three.core.js':'node_modules/three/build/three.core.js',
   '/items.webp':'../public/items.webp', '/font.woff2':'../public/body.woff2',
@@ -21,12 +21,25 @@ export function instance(file, now) {
     id TEXT PRIMARY KEY, sender INTEGER UNIQUE, recipient INTEGER, design INTEGER,
     gift INTEGER, body TEXT, posted INTEGER DEFAULT 0, opened INTEGER DEFAULT 0,
     slot INTEGER, seen INTEGER DEFAULT 0)`)
+  db.exec('CREATE TABLE IF NOT EXISTS residents(number INTEGER PRIMARY KEY, name TEXT NOT NULL)')
+  const homes={17:'ترمه',42:'آرش'}
+  for(const row of db.prepare('SELECT * FROM residents ORDER BY number').all())homes[row.number]=row.name
   const keys = new Map(Object.keys(homes).map(n=>[randomUUID(), Number(n)]))
   function request(actor, action, input) {
     const ready = now() >= release
     const mine = db.prepare('SELECT id,recipient,design,gift,posted FROM packages WHERE sender=?').get(actor)
     const received = db.prepare('SELECT id,sender,design,gift,opened,slot,seen FROM packages WHERE recipient=? AND posted=1').get(actor)
     if(action==='state') return {actor, homes, ready, mine, received}
+    if(action==='create'){
+      const name=input.name?.trim()
+      if(!name || name.length>18 || Object.keys(homes).length>=9)return
+      const number=50+Object.keys(homes).length
+      db.prepare('INSERT INTO residents VALUES(?,?)').run(number,name)
+      homes[number]=name
+      const key=randomUUID()
+      keys.set(key,number)
+      return {key,number}
+    }
     if(action==='prepare'){
       const {id,design,gift,body} = input
       if(mine?.id===id && mine) return {id}
@@ -41,7 +54,7 @@ export function instance(file, now) {
       const to=input.to
       if(!Number.isInteger(to) || !homes[to] || to===actor) return
       if(mine.posted) return mine.recipient===to ? {ok:true} : undefined
-      if(ready) return
+      if(ready || db.prepare('SELECT 1 FROM packages WHERE recipient=?').get(to)) return
       db.prepare('UPDATE packages SET recipient=?,posted=1 WHERE id=?').run(to,mine.id)
       return {ok:true}
     }
@@ -77,7 +90,7 @@ export function instance(file, now) {
     res.writeHead(403).end('{}')
   })
   server.on('close',()=>db.close())
-  return {keys,server}
+  return {keys,server,homes}
 }
 
 if(import.meta.main){
@@ -85,7 +98,7 @@ if(import.meta.main){
   const clock=new DatabaseSync(file)
   clock.exec('CREATE TABLE IF NOT EXISTS event(time INTEGER)')
   let time=clock.prepare('SELECT time FROM event').get()?.time ?? release-60000
-  const {keys,server}=instance(file,()=>time)
+  const {keys,server,homes}=instance(file,()=>time)
   server.listen(5188,'127.0.0.1',()=>{
     for(const [key,n] of keys) console.log(n,homes[n], 'http://127.0.0.1:5188/#'+key)
     console.log(time>=release?'Yalda':'Press Enter here to advance to Yalda')

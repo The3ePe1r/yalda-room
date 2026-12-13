@@ -25,6 +25,12 @@ test('two isolated houses, retry, release and offline restart',async t=>{
     }}
   }
   let {a,b,server,call}=await start()
+  const resident=await call(a,'create',{name:'مینا'})
+  const created=await call(resident.key,'state')
+  assert.equal(created.actor,52)
+  assert.equal((await call(b,'state')).homes[52],'مینا')
+  await call('52','state',{},403)
+  await call(a,'create',{name:'  '},403)
   const item={id:randomUUID()}, draft={...item,design:1,gift:2,body:'secret یلدا'}
   for(let i=0;i<2;i++)await call(a,'prepare',draft)
   await call(a,'post',{...item,to:404},403)
@@ -44,6 +50,8 @@ test('two isolated houses, retry, release and offline restart',async t=>{
   time=release
   const next=await start()
   call=next.call
+  assert.equal((await call(next.b,'state')).homes[52],'مینا')
+  await call(resident.key,'state',{},403)
   for(const key of [b,next.a,'42','visitor'])await call(key,'read',item,403)
   for(let i=0;i<2;i++)assert.equal((await call(next.b,'read',item)).body,draft.body)
   time++

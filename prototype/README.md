@@ -15,12 +15,11 @@ npm --prefix prototype run dev
 
 Open each of the two loopback links printed by the server in its own tab.
 They grant fixture access only and rotate on restart. Refresh with the new links
-after restart. Only enter synthetic text. The demo has one mirrored house layout
-per role. Addresses 17 and 42 are public fixture numbers, never login codes.
+after restart. Only enter synthetic text. The demo has one furnished interior layout reused across different numbered houses. Addresses 17 and 42 are public fixture numbers, never login codes.
 
 1. In 17 turn to the door, press E, walk forward with W until outside.
    Drag to look or use arrows. WASD or the four lower buttons move.
-   Click the gift shop counter on the right, choose a design and gift,
+   Follow the cobbles and use «رو به بازار» to face the market, then use it again near the plaza. Click the gift shop counter on the right, choose a design and gift,
    enter text and wrap. Click the left postal counter and address 42.
 2. In 42 look through the window. Try the letter and open the box.
    Pick up the gift, sidestep right with D past the korsi and walk forward.
@@ -34,15 +33,23 @@ per role. Addresses 17 and 42 are public fixture numbers, never login codes.
    Stop the process before copying that file for backup. To replay from scratch
    move the stopped fixture database aside. Restore by moving it back while stopped.
 
+Use H to hide or restore the HUD. «خانهٔ تازه» allocates the next free lot
+and opens a fresh test identity. There are nine lots (including 17 and 42).
+Other clients see the facade update on their next state refresh. The opposite
+row is decorative. Only your own interior is playable. One incoming package
+per household; a full inbox rejects the post without clearing the sender's package.
+Local keys are intentionally printed to the terminal on restart, never shared
+through the address directory. Restore a backup only with the server stopped.
+
 ## Scope and rollback
 
 Three.js is a sandbox experiment for perspective geometry, picking and hinged
-objects, with pixel textures drawn by the existing interior and night modules.
+objects, with instanced solid geometry, including the sky objects. Text is painted on sign faces.
 No production imports of this directory. The two block characters are stand-ins.
 This slice is limited to one outgoing package per role, one active 12-slot
 alcove and a pre-release posting window. These limits, controls and gestures
 are demo choices. No decision on late mail, future scheduling, multiplayer,
 commerce, transport, engine adoption, or real identity integration.
-No migration. Stop both servers and switch back to the prior branch after
+The isolated fixture DB gains a residents table. Production has no migration. Stop both servers and switch back to the prior branch after
 saving work. Prior to any integration, agree on a tested backup/restore and
 additive ownership and placement mapping. Do not copy fixture data into D1.

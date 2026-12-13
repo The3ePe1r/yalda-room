@@ -28,10 +28,15 @@ p{white-space:pre-wrap;overflow-wrap:any}
 #note:empty,aside:empty{display:none}
 #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0;direction:ltr}
 i{position:fixed;left:50%;top:50%;width:5px;height:5px;background:#ffeac1;box-shadow:0 0 2px black;pointer-events:none}
+.photo>:not(canvas,dialog){display:none}
+@media(pointer:fine){nav{display:none}#note{bottom:72px}}
+header{gap:8px;justify-content:flex-start}
+#time{margin-left:auto}
+header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
 </style>
 <canvas></canvas><i></i>
-<header><span><b>یلدانه</b>　<strong id="name"></strong></span><span id="time"></span><button id="mute">صدا روشن</button></header>
+<header><span><b>یلدانه</b>　<strong id="name"></strong></span><span id="time"></span><button id="new">خانهٔ تازه</button><button id="mute">صدا روشن</button></header>
 <aside></aside>
 <span id="note" role="status">در حال ورود به کوچه…</span>
 <nav dir="ltr"><button data-key="KeyA">←</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></nav>
