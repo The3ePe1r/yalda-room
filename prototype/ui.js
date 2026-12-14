@@ -22,14 +22,30 @@ dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})
 $('#bag').onclick=()=>use('inventory')
 const hosted=false
 let token
-if(hosted){
-  token=localStorage.getItem('alley-key')||crypto.randomUUID()
-  localStorage.setItem('alley-key',token)
+async function deviceToken(){
+  if(token)return token
+  const getOrCreate=()=>{
+    let key=localStorage.getItem('alley-key')
+    if(!key||!(/^[a-f0-9-]{36}$/).test(key)){
+      key=crypto.randomUUID()
+      localStorage.setItem('alley-key',key)
+    }
+    return key
+  }
+  // Serialize the initial key creation across tabs of the same browser.
+  token=navigator.locks?await navigator.locks.request('alley-device-key',getOrCreate):getOrCreate()
+  return token
 }
 async function api(action,data={}){
   if(hosted){
-    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
-    if(!r.ok)throw Error('ارتباط با کوچه برقرار نشد')
+    let key
+    try{key=await deviceToken()}catch{throw Error('برای ورود، ذخیره‌سازی مرورگر را فعال کن.')}
+    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
+    if(!r.ok){
+      const detail=await r.json().catch(()=>({}))
+      if(detail.code==='NO_TEST_ACCOUNT')throw Error('همهٔ حساب‌های آزمایشی کوچه پر شده‌اند.')
+      throw Error('ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
+    }
     return r.json()
   }
   const r=await fetch('/'+action,{method:'POST',headers:{Authorization:location.hash.slice(1)},body:JSON.stringify(data)})
@@ -143,7 +159,7 @@ async function sync(){
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
     $('#time').textContent=state.ready?'شب یلدا':hosted?'تا شب یلدا':'آزمایشی • ۱۷:۵۹'
     update(state);inventory()
-  }catch(err){console.error(err.message);if(!state)$('#welcome').textContent=hosted?'در حال اتصال دوباره به کوچه…':'با لینک کامل ترمینال وارد شو'}
+  }catch(err){console.error(err.message);if(!state)$('#welcome').textContent=hosted?err.message:'با لینک کامل ترمینال وارد شو'}
   finally{loading=false}
 }
 async function use(kind){
