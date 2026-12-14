@@ -28,11 +28,12 @@ export function controls(canvas,camera,delivery,hit,free){
   }
   function orient(){
     panel.inert=portrait.matches
-    if(portrait.matches)clear()
+    if(portrait.matches){clear();document.dispatchEvent(new Event('quiet'))}
   }
   portrait.addEventListener('change',orient)
   orient()
   function pause(){
+    document.dispatchEvent(new Event('quiet'))
     if(modal()||paused())return
     clear();document.body.classList.remove('photo')
     panel.hidden=false
@@ -54,6 +55,7 @@ export function controls(canvas,camera,delivery,hit,free){
     field[flag?'checked':'value']=prefs[name]
     field.oninput=()=>{
       prefs[name]=flag?field.checked:Number(field.value)
+      if(name==='sound'&&!prefs.sound)document.dispatchEvent(new Event('quiet'))
       describeQuality()
       try{localStorage.setItem('winter-prefs',JSON.stringify(prefs))}catch{}
       window.dispatchEvent(new Event('resize'))
@@ -147,12 +149,18 @@ export function controls(canvas,camera,delivery,hit,free){
     v.clampLength(0,1).multiplyScalar(p.z>4.5?5:2.6).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
     velocity.lerp(v,1-Math.exp(-dt*(v.lengthSq()?10:16)))
     const stride=velocity.length()*dt
-    phase+=stride*3.1
+    const startX=p.x,startZ=p.z,previous=phase
     const steps=Math.ceil(stride/.07)||1
     for(let i=0;i<steps;i++){
       const x=p.x+velocity.x*dt/steps,z=p.z+velocity.z*dt/steps
       if(free(x,p.z))p.x=x
       if(free(p.x,z))p.z=z
+    }
+    // Count actual travel so walking against a wall is silent.
+    phase+=Math.hypot(p.x-startX,p.z-startZ)*3.1
+    if(Math.floor(previous/Math.PI)!==Math.floor(phase/Math.PI)){
+      const surface=p.z<3.32?'rug':p.z<5.55?'snow':'stone'
+      document.dispatchEvent(new CustomEvent('gameSound',{detail:surface}))
     }
     p.y=1.59+(prefs.motion?.009*Math.min(3,velocity.length())*Math.sin(phase*2):0)
     if(document.pointerLockElement)delivery.aim(innerWidth/2,innerHeight/2)

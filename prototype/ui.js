@@ -1,4 +1,5 @@
-import {prefs,lock,unlockForUI,touch} from './controls.js'
+import {createPlayer} from './sounds.js'
+import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
 import {table,seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
@@ -6,23 +7,17 @@ import {titles} from './models.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('dialog'),form=$('form')
-let state, sound, silent=false, timer, busy=false, loading=false, held=false
+let state, timer, busy=false, loading=false, held=false
 function note(msg){
   clearTimeout(timer)
   $('#note').textContent=msg
   timer=setTimeout(()=>$('#note').textContent='',4700)
 }
-document.addEventListener('pointerdown',()=>{sound??=new AudioContext()})
-function play(...notes){
-  if(!sound||!prefs.sound)return
-  notes.forEach((f,i)=>{
-    const o=sound.createOscillator(),g=sound.createGain(),t=sound.currentTime+i*.1
-    o.type=f<200?'triangle':'sine'
-    o.frequency.value=f
-    g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.32)
-    o.connect(g).connect(sound.destination);o.start(t);o.stop(t+.34)
-  })
-}
+const audio=createPlayer(()=>prefs.sound&&!document.hidden)
+const play=name=>{if(!paused())audio.play(name)}
+for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,audio.unlock,true)
+document.addEventListener('gameSound',e=>play(e.detail))
+document.addEventListener('quiet',audio.stop)
 dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})
 $('#bag').onclick=()=>use('inventory')
 async function api(action,data={}){
@@ -86,7 +81,7 @@ function mailbox(){
       busy=true
       try{
         await api('collect',{id:r.id})
-        dialog.close();life.release();play(164,247,330)
+        dialog.close();life.release();play('parcel')
         await sync();note('بسته کنار در افتاد. روش بزن')
       }catch{note('بسته دریافت نشد')}
       finally{busy=false}
@@ -130,8 +125,8 @@ async function sync(){
       }
       $('#welcome').textContent='خانهٔ '+next.homes[next.actor]+' • پلاک '+next.actor+' — '+(touch?'با شست چپ راه برو و با انگشت راست نگاه کن':'حرکت با WASD، نگاه با موس و مکث با Esc')
     }
-    else if(next.ready&&!state.ready){play(990,784,659,523);note('یلدا رسید!')}
-    else if(next.inbox.length>state.inbox.length){play(523,784);note('بسته توی صندوقه و نامه داره ستاره می‌شه!')}
+    else if(next.ready&&!state.ready){play('yalda');note('یلدا رسید!')}
+    else if(next.inbox.length>state.inbox.length){play('arrival');note('بسته توی صندوقه و نامه داره ستاره می‌شه!')}
     state=next
     $('#name').textContent=state.homes[state.actor]
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
@@ -155,42 +150,43 @@ async function use(kind){
     busy=true
     try{
       await api('place',{id:r.id,slot})
-      placing(false);held=false;delivery.carry(null);play(247,370,494);await sync();inventory()
+      placing(false);held=false;delivery.carry(null);play('place');await sync();inventory()
     }catch{note('جای دیگه‌ای انتخاب کن')}
     finally{busy=false}
     return
   }
   if(held && id && id!==active && kind==='gift')return note('اول هدیهٔ توی دستت رو بذار')
-  if(kind==='sit'){play(165,196);return note('برای بلند شدن حرکت کن')}
-  if(kind==='sugar'){play(640);return note('یه حبه قند برای چای')}
-  if(kind==='seeds'){play(392,523);return note(table.pouring?'دارم پیاله رو پر می‌کنم…':'انار دون‌شده، نوش جان!')}
-  if(kind==='tea'){play(440,554,659);return note('چای داغ، نوش جان!')}
+  if(kind==='sit'){play('sit');return note('برای بلند شدن حرکت کن')}
+  if(kind==='sugar'){play('sugar');return note('یه حبه قند برای چای')}
+  if(kind==='seeds'){play('bowl');return note(table.pouring?'دارم پیاله رو پر می‌کنم…':'انار دون‌شده، نوش جان!')}
+  if(kind==='tea'){play('glass');return note('چای داغ، نوش جان!')}
+  if(kind==='bakery'||kind==='roaster')play('pick')
   if(kind==='bakery')return note('شیرینی پسته‌ای، مهمون شیرینی‌سرا!')
   if(kind==='roaster')return note('یه مشت آجیل تازه، مهمون مغازه!')
-  if(kind==='hafez'){play(392,523);return}
+  if(kind==='hafez'){play('book');return}
   if(['melon','anar','orange','nuts'].includes(kind)){
-    play(...({melon:[208,147],anar:[254,180],orange:[294,220],nuts:[129,162,117]})[kind])
+    play('pick')
     return note('نوش جان!')
   }
   if(kind==='stove'){
     const on=table.fire.toggle()
-    play(...(on?[165,247,330]:[196,130]))
+    play(on?'heaterOn':'heaterOff')
     return note(on?'بخاری روشن شد':'بخاری خاموش شد')
   }
-  if(kind==='cat'){life.wake();play(366,482,427);return}
-  if(kind==='inventory')return bag()
-  if(kind==='box')return mailbox()
+  if(kind==='cat'){life.wake();play('cat');return}
+  if(kind==='inventory'){play('bag');return bag()}
+  if(kind==='box'){play('mailbox');return mailbox()}
   if(kind==='theme'){
     show('خانهٔ رنگ','<div class="addresses">'+colors.map((palette,i)=>
       '<label class="card"><input type="radio" name="theme" value="'+i+'" '+((state.themes[actor]||0)===i?'checked':'')+'><div class="swatches">'+palette.map(c=>'<em style="background:'+c+'"></em>').join('')+'</div>'+['اناری','فیروزه‌ای','شب نیلی','دارچینی'][i]+'</label>').join('')+'</div>','رنگ خانه‌ام رو عوض کن',async f=>{
-        await api('theme',{theme:+f.get('theme')});play(330,440,554);note('رنگ خانه عوض شد')
+        await api('theme',{theme:+f.get('theme')});play('theme');note('رنگ خانه عوض شد')
     })
     return
   }
   if(kind==='door'||kind==='window'){
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
-    play(...(kind==='door'?[96,132,81]:[390,520]))
+    play(kind+(open?'Open':'Close'))
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
   if(kind==='shop'){
@@ -199,7 +195,7 @@ async function use(kind){
     const id=crypto.randomUUID()
     show('هدیه‌سرا',shop(),'ببند و کادو کن',async f=>{
       await api('prepare',{id,body:f.get('body'),design:+f.get('design'),gift:+f.get('gift')})
-      play(330,494,660);note('حالا بسته رو به پست ببر')
+      play('wrap');note('حالا بسته رو به پست ببر')
     })
     const preview=()=>{
       const n=+form.elements.gift.value
@@ -217,7 +213,7 @@ async function use(kind){
       const address=Number(f.get('to').replace(/[۰-۹]/g,n=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(n)))
       if(!homes[address] || address===actor)throw Error('این آدرس معتبر نیست. بسته پیش توست.')
       await api('post',{id:mine.id,to:address})
-      play(150,520,784);note('نامه به آسمان '+homes[address]+' رسید')
+      play('stamp');note('نامه به آسمان '+homes[address]+' رسید')
     })
     const cards=[...document.querySelectorAll('.addresses .card')]
     cards.forEach((card,i)=>card.querySelector('strong').textContent=homes[addresses[i]])
@@ -238,10 +234,10 @@ async function use(kind){
     refresh()
   }
   if(kind==='letter'&&r){
-    if(!ready){play(784,1175);return note('ستارهٔ '+homes[r.sender]+' • شب یلدا باز می‌شه')}
+    if(!ready){play('star');return note('ستارهٔ '+homes[r.sender]+' • شب یلدا باز می‌شه')}
     try{
       const data=await api('read',{id:r.id})
-      play(440,554,659)
+      play('letter')
       show('نامه‌ای از '+homes[r.sender],'<p class="paper"></p>')
       $('section p').textContent=data.body
     }catch{note('نامه فعلاً در دسترس نیست')}
@@ -249,10 +245,10 @@ async function use(kind){
   if((kind==='gift'||kind==='pickup')&&r){
     if(!r.collected)return note('اول بسته رو از صندوق کنار در بگیر')
     if(!r.opened && kind==='gift'){
-      try{await api('open',{id:r.id});play(660,880,1320);await sync();return note(titles[r.gift]+' از طرف '+homes[r.sender])}
+      try{await api('open',{id:r.id});play('unwrap');await sync();return note(titles[r.gift]+' از طرف '+homes[r.sender])}
       catch{return note('بسته باز نشد')}
     }
-    active=r.id;held=true;delivery.carry(r.id);inventory();note('به یکی از دو طاقچه نزدیک شو و روش بزن')
+    play('pick');active=r.id;held=true;delivery.carry(r.id);inventory();note('به یکی از دو طاقچه نزدیک شو و روش بزن')
   }
   if(kind==='shelf'||kind==='left'){
     if(!r)return note('هنوز هدیه‌ای نرسیده')
@@ -285,7 +281,7 @@ function fortune(){
     lastVerse=i
     const [a,b,meaning]=verses[i]
     $('.fal').innerHTML='<div>❖</div><strong>'+a+'<br>'+b+'</strong><p>برداشت از فال</p>'+meaning
-    play(330,494,660,784)
+    play('pages')
   }
 }
 document.addEventListener('fortune',()=>{
@@ -293,7 +289,7 @@ document.addEventListener('fortune',()=>{
   else fortune()
 })
 
-document.addEventListener('bowlReady',()=>{play(523,659);note('پیاله پر شد! برای خوردن روش بزن')})
-document.addEventListener('bite',e=>play(140+e.detail*17,105))
+document.addEventListener('bowlReady',()=>{play('bowl');note('پیاله پر شد! برای خوردن روش بزن')})
+document.addEventListener('bite',e=>play(e.detail))
 
-document.addEventListener('teaDrop',()=>play(340,565,825))
+document.addEventListener('teaDrop',()=>play('drop'))

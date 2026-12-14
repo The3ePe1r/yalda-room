@@ -191,7 +191,54 @@ function cornerShop(p,s){
   })
 }
 
+// Join the backs of the corner stalls to the neighboring houses on the street.
+function sideWing(b,s){
+  const x=20+s*13.23, trim=s<0?'#8f3442':'#166568'
+  b(x,1.94,15.91,4.76,3.98,5.84,'#995747')
+  b(x,.28,12.925,4.78,.59,.14,wood)
+  for(const d of [-2.15,0,2.15]){
+    b(x+d,1.99,12.89,.2,3.97,.23,dark)
+    for(const y of [.48,3.16,3.44])b(x+d,y,12.87,.28,.12,.28,gold)
+  }
+  for(const d of [-1.08,1.08]){
+    const u=x+d
+    b(u,1.83,12.91,1.63,2.23,.22,trim)
+    b(u,1.85,12.76,1.32,1.85,.1,'!#fca75c')
+    for(let i=-3;i<=3;i++)b(u+i*.21,1.85,12.69,.048,1.88,.08,wood)
+    for(const y of [1,1.65,2.38,2.74])b(u,y,12.66,1.37,.063,.1,dark)
+    for(let i=-2;i<=2;i++)b(u+i*.246,2.56,12.62,.147,.147,.06,i%2?blue:red,.785)
+    b(u,.84,12.69,1.81,.16,.51,dark)
+    b(u,.953,12.53,1.83,.078,.24,snow)
+  }
+  for(const y of [3.18,3.63])b(x,y,12.86,4.77,.146,.29,wood)
+  b(x,3.407,12.88,4.72,.35,.19,trim)
+  for(let j=-7;j<=7;j++)b(x+j*.306,3.4,12.765,.147,.147,.073,j%2?gold:cream,.785)
+  b(x,3.87,15.84,4.95,.22,6.42,dark)
+  b(x,4.026,15.84,4.99,.127,6.47,snow)
+  // Recessed street-facing shutter at the end of each striped counter.
+  const end=20+s*9.74
+  b(end,2.13,12.524,1.93,1.56,.078,dark)
+  for(let i=-4;i<=4;i++){
+    const u=end+i*.196
+    b(u,2.13,12.465,.182,1.38,.07,i%2?wood:'#9f5134')
+    b(u,2.13,12.413,.155,.066,.044,gold)
+    for(const y of [1.57,2.69])b(u,y,12.402,.078,.078,.048,cream,.785)
+  }
+  for(const d of [-1,1]){
+    b(end+d*.97,2.1,12.441,.104,1.87,.17,wood)
+    b(end,2.12+d*.824,12.44,2.12,.104,.23,gold)
+    for(const y of [.64,3.38])for(let i=-2;i<=2;i++)
+      b(end+i*.422,y,12.51,.188,.188,.09,i%2?cream:gold,.785)
+  }
+  b(end,3.01,12.403,2.27,.112,.44,dark)
+  b(end,3.094,12.403,2.3,.063,.46,snow)
+  // A return wall overlaps the junction of the rear arcade and side counter.
+  b(20+s*10,2,20.84,2.36,4,2.7,wood)
+  b(20+s*10,4.09,20.84,2.44,.2,2.76,snow)
+}
+
 function bazaarRoof(b){
+  for(const s of [-1,1])sideWing(b,s)
   // Continuous brick arcade closes the gaps between the three rear counters.
   b(20,1.98,22.35,21.4,4,.58,'#673544')
   for(const x of [11.77,17.5,22.5,28.23]){

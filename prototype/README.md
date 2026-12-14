@@ -77,6 +77,19 @@ a pistachio sweet or nuts. These are free local interactions. The tower
 follows the same two test times as the HUD. The houses seen through the
 window are scenery and do not allocate additional public addresses.
 
+The two-sided sign hangs from the entrance garland. The two street-facing
+wings fill the gaps at the ends of the stalls without placing new obstacles
+on the street.
+
+## Sound
+
+The prototype generates short mono effects locally with Web Audio after a
+user gesture. Sounds are cached per session and stop on mute or pause.
+Steps use actual displacement and approximate floor regions (home, snowy
+doorstep, street). Drinking and eating cues follow animation events.
+Run `npm --prefix prototype test` from the repository root to check the
+waveforms as well as delivery behavior.
+
 ## Lantern lighting
 
 The quality slider adjusts resolution and labels the active range. Below 70%

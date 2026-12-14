@@ -277,6 +277,10 @@ export function feast(scene,camera,solid){
       if(!current)return
       if(current.pour){
         const u=still?1:Math.min(1,(t-current.start)/1.85)
+        if(!current.poured&&u>=.33){
+          current.poured=true
+          if(!still)document.dispatchEvent(new CustomEvent('gameSound',{detail:'pour'}))
+        }
         fruitDish.pour(u,still)
         if(u===1){
           current=null
@@ -298,7 +302,8 @@ export function feast(scene,camera,solid){
         const contents=g===seeds?fruitDish.grains:g.children[0]
         contents.count=portions[2-eaten]||0
         if(eaten!==current.eaten){
-          if(eaten)document.dispatchEvent(new CustomEvent('bite',{detail:eaten}))
+          const food=g===handful?'nuts':g===cake?'cake':name
+          if(eaten)document.dispatchEvent(new CustomEvent('bite',{detail:food}))
           current.eaten=eaten
         }
       }
@@ -313,6 +318,7 @@ export function feast(scene,camera,solid){
       if(u===1){
         g.position.copy(home);g.quaternion.copy(current.rotation)
         if(g===seeds){
+          document.dispatchEvent(new CustomEvent('gameSound',{detail:'bowl'}))
           fruitDish.grains.count=0
           fruitDish.heap.position.y=0
           current=null

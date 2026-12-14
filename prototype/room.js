@@ -83,11 +83,19 @@ function neighborhood(data){
       marker.rotation.y=-s*Math.PI/2
       sign(0,0,0,s<0?'شیرینی‌سرا':'آجیل‌فروشی',marker).userData.action=s<0?'bakery':'roaster'
     }
-    const route=group(market-4.1,2.42,9.82)
-    route.rotation.y=Math.PI
-    sign(0,0,0,'میدان انار',route)
-    for(const x of [-.79,.79])box(market-4.1+x,1.22,9.82,.08,2.45,.08,wood)
-    solid(market-4.1,9.82,1.7,.11)
+    // Suspend the plaque from the existing garland, readable in both directions.
+    const route=group(market-4.2,3.524,10)
+    build(route,b=>{
+      b(0,0,0,2.14,.6,.102,wood)
+      for(const x of [-.88,.88])b(x,.34,0,.044,.32,.05,gold)
+      for(const y of [-.303,.303])b(0,y,0,2.2,.045,.155,gold)
+      b(0,.35,0,2.24,.052,.18,'#dce7ff')
+    })
+    for(const side of [-1,1]){
+      const plaque=sign(0,0,side*.075,'میدان انار',route)
+      plaque.rotation.y=side<0?Math.PI:0
+      plaque.scale.set(1.22,1.22,1)
+    }
   }
   Object.entries(data.homes).forEach(([id,name],index)=>{
     const theme=data.themes[id]||0
