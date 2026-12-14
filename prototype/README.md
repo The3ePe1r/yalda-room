@@ -85,3 +85,8 @@ map. At 70–84% (متعادل) it uses a 512px indoor shadow map. At 85% and up
 (بالا) it uses 1024px. These settings are local to the browser. Decorative
 motion controls candle light variation, water shimmer and chimney smoke.
 The gallery, carried gifts and sky remain separate from the indoor shadow pass.
+
+The two handleless tea glasses use a turned profile with a separate liquid
+mesh. A sip lasts 2.85 seconds. In this local demo each glass tops up over
+two seconds after nine idle seconds. Reduced motion keeps the glass on the
+saucer. Neither fill level is persisted.

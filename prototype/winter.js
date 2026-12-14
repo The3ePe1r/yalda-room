@@ -207,30 +207,122 @@ export function details(scene){
   }}
 }
 
+// Faceted spun glass. Radii are measured from the axis, heights from the foot.
+const profile=[[.058,.019],[.068,.032],[.072,.053],[.068,.075],[.058,.097],
+  [.055,.119],[.058,.141],[.069,.17],[.078,.202],[.079,.217]]
+const sides=24
+function turned(points){
+  return new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),sides)
+}
+function china(parent){
+  const dish=turned([[0,0],[.077,0],[.125,.012],[.153,.026],[.157,.034],[.15,.038],
+    [.144,.035],[.139,.034],[.116,.024],[.108,.021],[.099,.02],[.08,.017],[0,.017]])
+  const colors=[]
+  for(let i=0;i<dish.attributes.position.count;i++){
+    const j=i%13
+    const tone=[4,7,10].includes(j)?'#ca8a39':[3,8,9].includes(j)?'#12558b':'#fbe7c0'
+    colors.push(...new T.Color(tone).toArray())
+  }
+  dish.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const porcelain=new T.Mesh(dish,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+  parent.add(porcelain)
+  build(parent,b=>{
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12
+      b(.128*Math.sin(a),.031,.128*Math.cos(a),.014,.004,.014,i%2?blue:red,0,a+.785)
+    }
+  })
+}
+
+function teaGlass(scene,side){
+  const plate=group(scene,side*.7,.746,.27)
+  china(plate)
+  const cup=group(scene,side*.7,.763,.27)
+  cup.userData.home=cup.position.clone()
+  cup.userData.action='tea'
+  const shell=turned([[0,0],[.066,0],[.072,.006],[.07,.014],...profile,
+    [.078,.22],[.074,.22],...profile.slice().reverse().map(([r,y])=>[r-.005,y]),[0,.019]])
+  const glass=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:`
+      varying vec3 n,v;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        v=-p.xyz;
+        n=normalMatrix*normal;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      varying vec3 n,v;
+      void main(){
+        vec3 N=normalize(n),V=normalize(v);
+        float edge=pow(1.-abs(dot(N,V)),3.);
+        vec3 r=reflect(-V,N);
+        float light=smoothstep(.966,.998,dot(normalize(r.xz),normalize(vec2(-.83,.56))))*
+                    (1.-smoothstep(.45,.87,abs(r.y)));
+        float glint=smoothstep(.966,.999,dot(r,normalize(vec3(.72,.41,.58))));
+        vec3 color=mix(vec3(.57,.74,.85),vec3(1.,.86,.57),light);
+        gl_FragColor=vec4(color,(.004+.34*edge+.37*light+.71*glint)*(gl_FrontFacing?1.:.14));
+        #include <colorspace_fragment>
+      }`
+  })
+  const wall=new T.Mesh(shell,glass)
+  wall.renderOrder=3
+  cup.add(wall)
+  const goldTrim=new T.MeshBasicMaterial({color:'#eaa84d',side:T.DoubleSide})
+  cup.add(new T.Mesh(turned([[.0788,.208],[.0797,.213]]),goldTrim))
+  const foot=new T.Mesh(turned([[.071,.006],[.072,.011],[.07,.014]]),
+    new T.MeshBasicMaterial({color:'#ffe5bd',transparent:true,opacity:.65}))
+  cup.add(foot)
+  // Fit each column of liquid to the plane perpendicular to gravity.
+  const shape=turned([[0,.02],...profile.map(([r,y])=>[r-.006,y]),[0,.217]])
+  const pos=shape.attributes.position, bands=profile.length+2
+  const tints=new T.Float32BufferAttribute(new Float32Array(pos.count*3),3)
+  shape.setAttribute('color',tints)
+  const tea=new T.Mesh(shape,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
+  cup.add(tea)
+  const amber=new T.Color(),darkTea=new T.Color('#480601'),lightTea=new T.Color('#c53603')
+  cup.userData.fill=(level,tilt)=>{
+    cup.userData.level=level
+    const slope=Math.tan(tilt)
+    for(let j=0;j<=sides;j++){
+      const angle=j*Math.PI*2/sides,x=Math.sin(angle),z=Math.cos(angle)
+      let radius=0,top=level
+      for(let k=0;k<profile.length;k++){
+        const [r,h]=profile[k]
+        const i=j*bands+k+1
+        const rise=z*slope
+        if(h<=level+(r-.006)*rise){
+          radius=r-.006
+          top=h
+        }else if(k>0 && top===profile[k-1][1]){
+          const dr=r-.006-radius,dh=h-top
+          const t=(level+radius*rise-top)/(dh-dr*rise)
+          radius+=dr*t
+          top+=dh*t
+        }
+        pos.setXYZ(i,radius*x,top,radius*z)
+        amber.copy(darkTea).lerp(lightTea,.09+.48*top/.217+.26*x*x)
+        if(k===profile.length-1)amber.set((j===20||j===21)?'#ffbb5a':'#d96513')
+        tints.setXYZ(i,amber.r,amber.g,amber.b)
+      }
+      const center=(j+1)*bands-1
+      pos.setY(center,level)
+      tints.setXYZ(center,.105,.009,.001)
+    }
+    pos.needsUpdate=tints.needsUpdate=true
+  }
+  cup.userData.fill(.173,0)
+  return cup
+}
+
 // Two cups share a single batch of translucent, rising voxels with cold breath.
 export function teaTime(scene,camera){
   const hand=servingHand(scene,camera)
-  const cups=[-1,1].map(s=>{
-    const cup=group(scene,s*.7,.79,.27)
-    cup.userData.home=cup.position.clone()
-    cup.userData.action='tea'
-    build(cup,b=>{
-      b(0,.087,0,.154,.17,.154,'#a13918')
-      for(const y of [.012,.147,.175])b(0,y,0,.176,.014,.176,y===.147?gold:cream)
-      b(0,.184,0,.146,.008,.146,'#812b16')
-      b(-.038,.189,-.035,.055,.003,.009,'#f99839')
-      for(const t of [-1,1]){
-        b(0,.036,t*.079,.155,.014,.006,'#e78e36')
-        b(t*.077,.09,.076,.01,.156,.012,'#e89344')
-        for(let i=-1;i<=1;i++)b(i*.041,.109,t*.081,.018,.018,.008,gold,.785)
-      }
-      for(const y of [.05,.142])b(.105*s,y,0,.065,.016,.03,cream)
-      b(.133*s,.096,0,.014,.105,.03,cream)
-      b(.054,.09,.08,.014,.106,.009,cream)
-    })
-    return cup
-  })
-  let active,start,time=0
+  const cups=[-1,1].map(s=>teaGlass(scene,s))
+  const yaw=new T.Quaternion(),up=new T.Vector3(0,1,0),pivot=new T.Vector3()
+  const smooth=x=>T.MathUtils.smoothstep(x,0,1)
+  let active,start,initial,time=0
   const vapor=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({
     color:0xfff5e1,transparent:true,opacity:.18,depthWrite:false
   }),32)
@@ -242,20 +334,36 @@ export function teaTime(scene,camera){
     get busy(){return !!active},
     drink(cup){
       if(active)return false
-      active=cup;start=time
+      active=cup;start=time;initial=cup.userData.level;delete cup.userData.refill
       return true
     },
     tick(t,still){
       time=t
+      for(const cup of cups){
+        const age=t-cup.userData.refill
+        if(cup!==active && age>=0){
+          cup.userData.fill(T.MathUtils.lerp(cup.userData.low,.173,smooth(age/2)),0)
+          if(age>=2)delete cup.userData.refill
+        }
+      }
       if(active){
-        const u=Math.min(1,(t-start)/1.55)
-        const lift=still?0:Math.sin(Math.PI*u)**2
-        mouth.set(.055,-.205,-.355).applyQuaternion(camera.quaternion).add(camera.position)
+        const u=Math.min(1,(t-start)/2.85)
+        const lift=still?0:smooth(u/.38)*smooth((1-u)/.34)
+        const sip=still?0:smooth((u-.34)/.19)*smooth((.76-u)/.15)
+        // Aim the centre of the glass, keeping the lip in view on both
+        // seated and standing cameras. Gravity remains in world space.
+        const tilt=lift*T.MathUtils.clamp(camera.rotation.x+.16+.49*sip,-.53,.54)
+        yaw.setFromAxisAngle(up,camera.rotation.y)
+        active.quaternion.identity().slerp(yaw,lift)
+        active.rotateX(tilt)
+        pivot.set(0,.11,0).applyQuaternion(active.quaternion)
+        mouth.set(.083-.06*sip,-.102-.021*sip,-.5+.155*sip).applyQuaternion(camera.quaternion).add(camera.position).sub(pivot)
         active.position.copy(active.userData.home).lerp(mouth,lift)
-        active.quaternion.copy(camera.quaternion).slerp(new T.Quaternion(),1-lift)
-        active.rotateX(.48*lift**3)
-        hand(active,lift,lift,.024)
-        if(u===1)active=null
+        active.position.y+=.105*Math.sin(Math.PI*lift)
+        const remaining=Math.max(.083,initial-.049)
+        active.userData.fill(initial+(remaining-initial)*smooth((u-.4)/.24),tilt)
+        hand(active,lift,lift,.006)
+        if(u===1){active.userData.low=remaining;active.userData.refill=t+9;active=null}
       }
       let n=0
       const out=camera.position.z>3.35
@@ -272,11 +380,11 @@ export function teaTime(scene,camera){
           scale=.048*Math.sin(Math.PI*u)
         }else{
           const cup=cups[i%2]
-          if(cup===active)continue
-          const u=(t*.7+f*1.5+i*.12)%1
-          puff.position.set(.04*Math.sin(10*u-3*t+i%2)+.012*Math.cos(i),.19+.38*u,.026*Math.cos(8*u+i))
+          if(cup===active && t-start>1 && t-start<2.1)continue
+          const u=(t*.52+Math.floor(i/2)/16)%1
+          puff.position.set(.023*Math.sin(9*u-2*t+i%2)+.025*u,.215+.335*u,.016*Math.cos(7*u+t))
           puff.position.add(cup.position)
-          scale=.024*Math.sin(Math.PI*u)
+          scale=(cup===active?.008:.015)*Math.sin(Math.PI*u)
         }
         puff.scale.set(scale,scale*1.5,scale)
         puff.updateMatrix()
