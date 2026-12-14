@@ -87,6 +87,9 @@ motion controls candle light variation, water shimmer and chimney smoke.
 The gallery, carried gifts and sky remain separate from the indoor shadow pass.
 
 The two handleless tea glasses use a turned profile with a separate liquid
-mesh. A sip lasts 2.85 seconds. In this local demo each glass tops up over
+mesh. Tap the sugar cube on either saucer to drop it into that glass.
+A sip lasts 3.65 seconds. In this local demo each glass tops up over
 two seconds after nine idle seconds. Reduced motion keeps the glass on the
-saucer. Neither fill level is persisted.
+saucer and skips the sugar arc and waves. Neither fill level is persisted.
+Tap the split pomegranate to sample the arils separately from the whole fruit.
+The sugar and fruit interactions are local demo choices with no inventory cost.

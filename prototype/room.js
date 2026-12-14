@@ -160,8 +160,8 @@ function hit(x,y){
     for(let o=h.object;o;o=o.parent){
       if(o.userData.action){
         const action=o.userData.action
-        if(['hafez','anar','orange','nuts','melon','stove'].includes(action) && h.distance>3.5)return
-        if(['hafez','anar','orange','nuts','melon'].includes(action) && (tea.busy||!table.take(o)))return
+        if(['hafez','anar','orange','nuts','seeds','melon','stove'].includes(action) && h.distance>3.5)return
+        if(['hafez','anar','orange','nuts','seeds','melon'].includes(action) && (tea.busy||!table.take(o)))return
         if(action==='bakery'||action==='roaster'){
           const side=action==='bakery'?-1:1
           const counter=new T.Vector3(market+side*8.74,1.52,Math.max(13,Math.min(19.2,h.point.z)))
@@ -176,6 +176,7 @@ function hit(x,y){
           camera.userData.seat={origin:camera.position.clone(),target}
           camera.rotation.set(outside?-.09:-.18,-o.userData.facing*Math.PI/2,0,'YXZ')
         }
+        if(action==='sugar' && (h.distance>3.4||table.busy||!tea.sweeten(o)))return
         if(action==='tea' && (h.distance>3.4||table.busy||!tea.drink(o)))return
         if((action==='shop'||action==='post') && camera.position.z<4)return
         if(action==='shelf' && h.point.x<0){canvas.dispatchEvent(new CustomEvent('use',{detail:'left'}));return}

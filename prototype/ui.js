@@ -162,6 +162,8 @@ async function use(kind){
   }
   if(held && id && id!==active && kind==='gift')return note('اول هدیهٔ توی دستت رو بذار')
   if(kind==='sit'){play(165,196);return note('برای بلند شدن حرکت کن')}
+  if(kind==='sugar'){play(640);return note('یه حبه قند برای چای')}
+  if(kind==='seeds'){play(392,523);return note('دونه‌های انار، نوش جان!')}
   if(kind==='tea'){play(440,554,659);return note('چای داغ، نوش جان!')}
   if(kind==='bakery')return note('شیرینی پسته‌ای، مهمون شیرینی‌سرا!')
   if(kind==='roaster')return note('یه مشت آجیل تازه، مهمون مغازه!')
@@ -292,3 +294,5 @@ document.addEventListener('fortune',()=>{
 })
 
 document.addEventListener('bite',e=>play(140+e.detail*17,105))
+
+document.addEventListener('teaDrop',()=>play(340,565,825))

@@ -274,55 +274,91 @@ function teaGlass(scene,side){
   const foot=new T.Mesh(turned([[.071,.006],[.072,.011],[.07,.014]]),
     new T.MeshBasicMaterial({color:'#ffe5bd',transparent:true,opacity:.65}))
   cup.add(foot)
-  // Fit each column of liquid to the plane perpendicular to gravity.
-  const shape=turned([[0,.02],...profile.map(([r,y])=>[r-.006,y]),[0,.217]])
-  const pos=shape.attributes.position, bands=profile.length+2
+  // Follow the walls of the glass, then turn eight concentric rings inward
+  // to make the free surface. The rim and the tea share their outer vertices.
+  const rings=8
+  const shape=turned([[0,.02],...profile.map(([r,y])=>[r-.006,y]),
+    ...Array.from({length:rings},(_,i)=>[.073*(1-(i+1)/rings),.217])])
+  const pos=shape.attributes.position,bands=1+profile.length+rings
   const tints=new T.Float32BufferAttribute(new Float32Array(pos.count*3),3)
   shape.setAttribute('color',tints)
+  shape.computeBoundingSphere()
   const tea=new T.Mesh(shape,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
   cup.add(tea)
   const amber=new T.Color(),darkTea=new T.Color('#480601'),lightTea=new T.Color('#c53603')
-  cup.userData.fill=(level,tilt)=>{
+  let swing=0,speed=0,previous=0
+  cup.userData.fill=(level,tilt,time=0,dt=0,drive=0,impact=10,still=false)=>{
     cup.userData.level=level
-    const slope=Math.tan(tilt)
+    // A damped response to the changing pour angle, integrated in small steps.
+    if(still){swing=speed=0}
+    else{
+      speed+=3.8*(tilt-previous)
+      for(let left=dt;left>0;left-=1/120){
+        const h=Math.min(left,1/120)
+        speed+=(-175*swing-5.3*speed+drive)*h
+        swing+=speed*h
+      }
+    }
+    previous=tilt
+    const slope=Math.tan(tilt)+swing
+    const wobble=still?0:.013*Math.sin(3*time)+.55*swing
+    const splash=still||impact<0?0:Math.exp(-2.2*impact)
     for(let j=0;j<=sides;j++){
       const angle=j*Math.PI*2/sides,x=Math.sin(angle),z=Math.cos(angle)
-      let radius=0,top=level
+      const rise=T.MathUtils.clamp(z*slope+x*wobble,-.8,(.214-level)/.073)
+      let radius=0,top=level,cut=false
       for(let k=0;k<profile.length;k++){
         const [r,h]=profile[k]
         const i=j*bands+k+1
-        const rise=z*slope
-        if(h<=level+(r-.006)*rise){
+        if(!cut && h<=level+(r-.006)*rise){
           radius=r-.006
           top=h
-        }else if(k>0 && top===profile[k-1][1]){
+        }else if(!cut){
           const dr=r-.006-radius,dh=h-top
           const t=(level+radius*rise-top)/(dh-dr*rise)
           radius+=dr*t
           top+=dh*t
+          cut=true
         }
         pos.setXYZ(i,radius*x,top,radius*z)
         amber.copy(darkTea).lerp(lightTea,.09+.48*top/.217+.26*x*x)
-        if(k===profile.length-1)amber.set((j===20||j===21)?'#ffbb5a':'#d96513')
         tints.setXYZ(i,amber.r,amber.g,amber.b)
       }
-      const center=(j+1)*bands-1
-      pos.setY(center,level)
-      tints.setXYZ(center,.105,.009,.001)
+      for(let k=0;k<=rings;k++){
+        const p=1-k/rings,u=x*p,v=z*p
+        const i=j*bands+profile.length+k
+        const ripple=Math.sin(18*p-23*impact)
+        const swell=still?0:Math.sin(9*u+7*v-8*time)
+        const wave=still?0:(1-p*p)*(.013*splash*ripple+.028*swing*swell)
+        const h=level+(top-level)*p+wave+(k===0?.0015:0)
+        pos.setXYZ(i,radius*u,h,radius*v)
+        const sheen=Math.max(0,1-7*Math.abs(v+.41-.19*u-.09*swell-.24*swing-.16*splash*ripple))
+        const flash=sheen*sheen*Math.max(0,.92-1.6*Math.abs(u+.27))
+        const rim=k===0?.36:0
+        tints.setXYZ(i,.14+.23*p*p+rim+.69*flash,.012+.028*p+rim*.39+.5*flash,.001+rim*.08+.21*flash)
+      }
     }
     pos.needsUpdate=tints.needsUpdate=true
   }
   cup.userData.fill(.173,0)
+  const sugar=group(scene,side*.811,.814,.32,.4*side)
+  sugar.userData.action='sugar'
+  sugar.userData.home=sugar.position.clone()
+  build(sugar,b=>{
+    b(0,0,0,.048,.045,.045,'#fffbea')
+    b(.011,.024,-.008,.021,.005,.021,'#ffecdb')
+    b(-.017,.02,.012,.013,.012,.014,'#fffefe')
+  })
+  cup.userData.sugar=sugar
   return cup
 }
-
 // Two cups share a single batch of translucent, rising voxels with cold breath.
 export function teaTime(scene,camera){
   const hand=servingHand(scene,camera)
   const cups=[-1,1].map(s=>teaGlass(scene,s))
   const yaw=new T.Quaternion(),up=new T.Vector3(0,1,0),pivot=new T.Vector3()
   const smooth=x=>T.MathUtils.smoothstep(x,0,1)
-  let active,start,initial,time=0
+  let active,start,initial,dropping,dropStart,time=0
   const vapor=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({
     color:0xfff5e1,transparent:true,opacity:.18,depthWrite:false
   }),32)
@@ -331,25 +367,54 @@ export function teaTime(scene,camera){
   scene.add(vapor)
   const puff=new T.Object3D(),mouth=new T.Vector3()
   return {
-    get busy(){return !!active},
+    get busy(){return !!(active||dropping)},
+    sweeten(cube){
+      if(active||dropping||!cube.visible)return false
+      dropping=cube
+      dropStart=time
+      return true
+    },
     drink(cup){
-      if(active)return false
+      if(active||dropping)return false
       active=cup;start=time;initial=cup.userData.level;delete cup.userData.refill
       return true
     },
     tick(t,still){
+      const dt=Math.min(.12,Math.max(0,t-time))
       time=t
-      for(const cup of cups){
-        const age=t-cup.userData.refill
-        if(cup!==active && age>=0){
-          cup.userData.fill(T.MathUtils.lerp(cup.userData.low,.173,smooth(age/2)),0)
-          if(age>=2)delete cup.userData.refill
+      if(dropping){
+        const cube=dropping,cup=cups.find(c=>c.userData.sugar===cube)
+        const u=still?1:Math.min(1,(t-dropStart)/.92)
+        cube.position.copy(cube.userData.home).lerp(cup.position,smooth(u*1.6))
+        cube.position.y=cup.position.y+.051+.09*u+.23*Math.sin(Math.PI*u)
+        cube.rotation.z=still?0:u*2.7
+        cube.scale.setScalar(1-smooth((u-.9)*10))
+        if(u===1){
+          cube.visible=false;dropping=null
+          cup.userData.impact=t
+          document.dispatchEvent(new Event('teaDrop'))
         }
       }
+      for(const cup of cups){
+        const age=t-cup.userData.refill
+        if(cup===active)continue
+        const data=cup.userData
+        const level=age>=0?T.MathUtils.lerp(data.low,.173,smooth(age/2)):data.level
+        if(age>=2){
+          delete data.refill
+          const sugar=data.sugar
+          if(!sugar.visible){
+            sugar.position.copy(sugar.userData.home);sugar.rotation.z=0
+            sugar.scale.setScalar(1);sugar.visible=true
+          }
+        }
+        if(dt && (camera.position.distanceToSquared(cup.position)<25 || age>=0))
+          data.fill(level,0,t,dt,0,t-(data.impact??-10),still)
+      }
       if(active){
-        const u=Math.min(1,(t-start)/2.85)
+        const u=Math.min(1,(t-start)/3.65)
         const lift=still?0:smooth(u/.38)*smooth((1-u)/.34)
-        const sip=still?0:smooth((u-.34)/.19)*smooth((.76-u)/.15)
+        const sip=still?0:smooth((u-.34)/.17)*smooth((.73-u)/.16)
         // Aim the centre of the glass, keeping the lip in view on both
         // seated and standing cameras. Gravity remains in world space.
         const tilt=lift*T.MathUtils.clamp(camera.rotation.x+.16+.49*sip,-.53,.54)
@@ -361,9 +426,10 @@ export function teaTime(scene,camera){
         active.position.copy(active.userData.home).lerp(mouth,lift)
         active.position.y+=.105*Math.sin(Math.PI*lift)
         const remaining=Math.max(.083,initial-.049)
-        active.userData.fill(initial+(remaining-initial)*smooth((u-.4)/.24),tilt)
+        const acceleration=lift*Math.sin(u*19)*15+Math.sin(u*31)*7
+        active.userData.fill(initial+(remaining-initial)*smooth((u-.4)/.24),tilt,t,dt,acceleration,t-(active.userData.impact??-10),still)
         hand(active,lift,lift,.006)
-        if(u===1){active.userData.low=remaining;active.userData.refill=t+9;active=null}
+        if(u===1){active.userData.impact=t;active.userData.low=remaining;active.userData.refill=t+9;active=null}
       }
       let n=0
       const out=camera.position.z>3.35
@@ -380,10 +446,11 @@ export function teaTime(scene,camera){
           scale=.048*Math.sin(Math.PI*u)
         }else{
           const cup=cups[i%2]
-          if(cup===active && t-start>1 && t-start<2.1)continue
+          if(cup===active && t-start>1.45 && t-start<2.5)continue
           const u=(t*.52+Math.floor(i/2)/16)%1
           puff.position.set(.023*Math.sin(9*u-2*t+i%2)+.025*u,.215+.335*u,.016*Math.cos(7*u+t))
           puff.position.add(cup.position)
+          if(cup===active)puff.position.z+=.2*Math.sin(cup.rotation.x)
           scale=(cup===active?.008:.015)*Math.sin(Math.PI*u)
         }
         puff.scale.set(scale,scale*1.5,scale)

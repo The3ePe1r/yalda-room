@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {build,present,parcel,envelope,blue,red,cream,gold} from './models.js'
+import {servingHand,build,present,parcel,envelope,blue,red,cream,gold} from './models.js'
 
 let atlas
 export function catalog(){
@@ -67,23 +67,9 @@ export function mail(scene,camera,canvas){
   const boxes=new Map(), slots=[],ray=new T.Raycaster()
   let side=0,held,hover,ready=false,focus=false,selection=0,previous,armed=false
   const handScene=new T.Scene(),handCamera=new T.PerspectiveCamera(54,1,.01,4)
-  const hand=build(new T.Group(),b=>{
-    b(.13,-.25,.16,.21,.23,.44,blue,.12,0,-.6)
-    for(let i=0;i<5;i++){
-      b(.006+i*.046,-.186,.194,.03,.03,.018,gold,.785)
-      b(.006+i*.046,-.224,.226,.03,.03,.018,cream,.785)
-    }
-    b(.094,-.177,.06,.22,.11,.23,cream,.13)
-    b(.074,-.15,.048,.22,.036,.235,red,.13)
-    b(.01,-.111,0,.31,.095,.246,'#c46948')
-    for(let i=0;i<4;i++){
-      const h=[.056,.079,.089,.073][i]
-      b(-.131+i*.055,-.095,.109,.053,h,.073,'#db805c',-.09)
-      b(-.131+i*.055,-.09+h*.5,.102,.049,.028,.065,'#f8aa7b',-.09)
-    }
-    b(.13,-.045,.063,.059,.127,.085,'#ef935f',-.28)
-    b(.141,.015,.057,.055,.049,.074,'#ffb584',-.14)
-  })
+  const hand=new T.Group()
+  const carryHand=servingHand(handScene,handCamera)
+  const palm=new T.Object3D()
   handScene.add(hand)
   const center=n=>[(n>=12?-3.66:2.34)+n%4*.44,2.144-Math.floor(n%12/4)*.672,-2.78]
   for(let i=0;i<24;i++){
@@ -225,6 +211,8 @@ export function mail(scene,camera,canvas){
     hand.position.set(Math.min(.34,camera.aspect*.29),-.2+.009*Math.sin(t*2),-1)
     hand.rotation.set(.18,-.34+.055*Math.sin(t),-.08)
     hand.scale.setScalar(Math.min(1,camera.aspect*1.36))
+    palm.position.set(0,-.066,0).applyQuaternion(hand.quaternion).multiplyScalar(hand.scale.x).add(hand.position)
+    carryHand(palm,1,.75,0,1.51*hand.scale.x)
   }
   function overlay(renderer){
     if(!held||focus)return

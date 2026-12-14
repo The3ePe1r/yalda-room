@@ -428,48 +428,83 @@ export function present(draw,n,x,y,z,wick){
   if([2,14,15].includes(n))classic(draw,n,x,y,z)
 }
 
-// A small, jointed right hand for the korsi interactions. The palm follows the
-// object, while the finger curl and sleeve are animated in camera coordinates.
+// The same right hand carries the glass, food and gifts. All joint positions
+// are in palm space. Connect the cuff to the heel of the palm, then extend
+// the sleeve towards the lower right of the view.
 export function servingHand(scene,camera){
-  const wrist=group(scene)
-  wrist.visible=false
-  const skin='#d9885c',shadow='#aa553d'
-  build(wrist,b=>{
-    b(.127,-.127,.126,.159,.18,.37,'#194f63',.21,-.51,-.47)
-    b(.065,-.076,.027,.161,.128,.116,blue,.15,-.43,-.4)
-    for(const z of [.015,.071]){
-      b(.054,-.078,z,.169,.145,.018,gold,.19,-.4,-.4)
-      for(let j=0;j<4;j++)b(.023+.033*j,.004,z-.038,.02,.02,.023,cream,0,.785)
-    }
-    b(.042,-.041,-.028,.138,.074,.134,skin)
-    b(.085,-.007,-.021,.067,.088,.131,skin)
-  })
-  const fingers=[]
-  for(let i=0;i<4;i++){
-    const finger=group(wrist,.02,-.026,-.086+i*.034)
-    build(finger,b=>{
-      b(-.032,0,0,.078,.037,.033,skin)
-      b(-.083,.012,0,.046,.032,.031,'#eb9d70',-.56)
-      b(-.103,.033,0,.026,.03,.03,skin)
-    })
-    fingers.push(finger)
+  const root=group(scene)
+  root.visible=false
+  const mesh=new T.InstancedMesh(cube,stone,40)
+  mesh.frustumCulled=false
+  mesh.raycast=()=>{}
+  root.add(mesh)
+  const skin=new T.Color('#d58458'),warm=new T.Color('#eb9c6a'),tip=new T.Color('#ffc18c')
+  const indigo=new T.Color('#194969'),thread=new T.Color(gold),cuff=new T.Color(blue)
+  const joint=new T.Object3D(),axis=new T.Vector3(0,0,1),delta=new T.Vector3()
+  let index=0
+  function bone(x,y,z,X,Y,Z,w,h,c){
+    delta.set(X-x,Y-y,Z-z)
+    joint.position.set((x+X)/2,(y+Y)/2,(z+Z)/2)
+    joint.scale.set(w,h,delta.length()+.006)
+    joint.quaternion.setFromUnitVectors(axis,delta.normalize())
+    joint.updateMatrix()
+    mesh.setMatrixAt(index,joint.matrix)
+    mesh.setColorAt(index++,c)
   }
-  const thumb=group(wrist,.092,.007,.041)
-  build(thumb,b=>{
-    b(-.021,.023,0,.052,.073,.052,shadow,-.31)
-    b(-.048,.053,.015,.065,.044,.046,skin,-.29)
-    b(-.061,.057,.04,.031,.023,.005,'#ffc397',-.29)
-  })
-  wrist.traverse(o=>{o.raycast=()=>{}})
-  const shift=new T.Vector3()
-  return (object,lift,grip=0,x=0)=>{
-    wrist.visible=lift>.27
-    if(!wrist.visible)return
-    wrist.scale.setScalar(Math.min(1,(lift-.27)*2.65))
-    shift.set(x,-.013,.028).applyQuaternion(camera.quaternion)
-    wrist.position.copy(object.position).add(shift)
-    wrist.quaternion.copy(camera.quaternion)
-    fingers.forEach((f,i)=>f.rotation.z=-.065-i*.021-grip*.23)
-    thumb.rotation.z=.1+grip*.3
+  const shift=new T.Vector3(),relative=new T.Quaternion()
+  return (object,lift,grip=0,x=0,size=1)=>{
+    root.visible=lift>.18
+    if(!root.visible)return
+    const glass=object.userData.action==='tea'
+    const close=T.MathUtils.smoothstep(lift,.2,.9)
+    root.scale.setScalar(size)
+    root.quaternion.copy(camera.quaternion)
+    if(glass){
+      // Follow the waist, allowing the wrist to turn slightly during a sip.
+      shift.set(0,.103,0).applyQuaternion(object.quaternion)
+      relative.copy(object.quaternion)
+      root.quaternion.slerp(relative,.72)
+    }else shift.set(x,-.008,0).applyQuaternion(camera.quaternion)
+    root.position.copy(object.position).add(shift)
+    root.position.addScaledVector(delta.set(.13,-.32,.08).applyQuaternion(camera.quaternion),1-close)
+    index=0
+    const px=glass?.092:.056, py=glass?-.018:-.043
+    // A continuous forearm with the bands perpendicular to its axis.
+    const along=(a,b,w,h,c)=>bone(px+.016+a*.56,py-.017-a*.64,.049+a,
+      px+.016+b*.56,py-.017-b*.64,.049+b,w,h,c)
+    along(-.018,.067,.096,.082,skin)
+    along(.061,.108,.122,.109,cuff)
+    along(.069,.076,.124,.111,thread)
+    along(.099,.106,.124,.111,thread)
+    along(.107,.2,.138,.133,indigo)
+    along(.197,.49,.157,.148,indigo)
+    if(glass){
+      bone(.083,.002,-.044,.097,-.008,.043,.063,.117,skin)
+      // Finger joints wrap behind the glass and return on its left edge.
+      for(let i=0;i<4;i++){
+        const y=.047-i*.032,r=[.076,.067,.071,.081][i]
+        const reach=(.91-.07*i)*close
+        bone(.091,y,-.025,.046,y,-r,.034,.03,skin)
+        bone(.046,y,-r,.046-.069*reach,y+.004,-r-.005,.032,.029,warm)
+        bone(.046-.069*reach,y+.004,-r-.005,.046-.112*reach,y+.008,-r+.031*reach,.028,.026,warm)
+      }
+      bone(.102,.003,.026,.067,.021,.072,.052,.045,skin)
+      bone(.067,.021,.072,.012,.033,.078,.043,.038,warm)
+      bone(.046,.026,.098,.022,.031,.099,.009,.023,tip)
+    }else{
+      bone(.04,-.026,-.058,.04,-.025,.057,.118,.065,skin)
+      for(let i=0;i<4;i++){
+        const z=-.062+.038*i,L=[.085,.106,.103,.089][i]
+        const curl=grip*close
+        bone(-.006,-.028,z,-.052,-.026,z,.032,.034,skin)
+        bone(-.052,-.026,z,-L,-.022+.018*curl,z,.03,.032,warm)
+        bone(-L,-.022+.018*curl,z,-L-.009,.003+.028*curl,z,.029,.03,warm)
+      }
+      bone(.094,-.023,.032,.086,.023,.079,.047,.05,skin)
+      bone(.086,.023,.079,.047,.044,.094,.041,.039,warm)
+      bone(.071,.032,.106,.052,.043,.112,.006,.02,tip)
+    }
+    mesh.count=index
+    mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
   }
 }
