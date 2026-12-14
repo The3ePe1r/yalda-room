@@ -119,3 +119,14 @@ The live build accepts a random per-browser secret, never the public plate.
 Clearing site storage loses access. Names and plates are public. The server
 uses the 2026 Yalda release instant. Local demo links and SQLite remain separate.
 The single conditional JSON snapshot is intended for small audiences only.
+
+### Live test account assignment
+
+The existing live roster (plates 101–115) is a fixed pool: each free identity
+is assigned once to a browser key. Existing saved identities, even legacy
+plates outside this pool, are preserved. Reopening or reloading the same
+browser profile reuses its key; another browser/profile or clearing storage
+is a new identity. No automatic eviction or reset is performed when all 15
+slots are occupied. Concurrent writes retain the ETag precondition; normalize
+the weak prefix returned by Blob SDK 2.9.0 and retry conflicts against a fresh
+snapshot. The original room and its D1 database remain untouched.
