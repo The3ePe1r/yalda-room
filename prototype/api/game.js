@@ -7,9 +7,13 @@ const names=['ترمه','آرش','ماهک','بهار','سرو','سپهر','سه
 export function change(world,hash,action,input,ready){
   let player=world.find(p=>p.hash===hash),fresh=false
   if(!player){
-    if(action!=='join'||world.length>=2000)return
-    const actor=101+world.length
-    player={hash,actor,name:names[world.length%names.length],theme:0,sent:[],inbox:[]}
+    if(action!=='join')return
+    // Reserve each existing live test identity for at most one browser.
+    // Never renumber or evict previously registered players.
+    const index=names.findIndex((_,i)=>!world.some(p=>p.actor===101+i))
+    if(index<0)return
+    const actor=101+index
+    player={hash,actor,name:names[index],theme:0,sent:[],inbox:[]}
     world.push(player)
     fresh=true
   }
@@ -52,28 +56,42 @@ export function change(world,hash,action,input,ready){
   }
 }
 
-export default async function handle(req,res){
+// The private GET can return W/"..." in SDK 2.9.0. Blob's write precondition
+// expects the same opaque version without the weak prefix (vercel/storage#1121).
+export const strongETag=etag=>etag.replace(/^W\//,'')
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const isConflict=error=>['BlobPreconditionFailedError','BlobAlreadyExistsError'].includes(error?.name)||
+  /already exists|precondition failed|etag mismatch/i.test(error?.message||'')
+export function createHandler({read=get,write=put,wait=delay}={}){
+  return async function handle(req,res){
   res.setHeader('Cache-Control','private, no-store')
   const token=req.headers.authorization
   if(req.method!=='POST'||!token||!/^Bearer [a-f0-9-]{36}$/.test(token))return res.status(403).end()
   const hash=createHash('sha256').update(token).digest('hex')
   const input=req.body
   if(!input||typeof input!=='object')return res.status(400).end()
-  for(let n=0;n<4;n++){
-    const file=await get(key,{access:'private',useCache:false})
+  for(let n=0;n<8;n++){
+    const file=await read(key,{access:'private',useCache:false})
     const world=file?await new Response(file.stream).json():[]
     const result=change(world,hash,input.action,input,Date.now()>=release)
-    if(!result)return res.status(409).json({})
+    if(!result){
+      const full=input.action==='join'&&!world.some(p=>p.hash===hash)
+      return res.status(409).json(full?{code:'NO_TEST_ACCOUNT'}:{})
+    }
     if(result.save){
       try{
-        await put(key,JSON.stringify(world),{access:'private',addRandomSuffix:false,
-          ...(file?{allowOverwrite:true,ifMatch:file.blob.etag}:{allowOverwrite:false})})
+        await write(key,JSON.stringify(world),{access:'private',addRandomSuffix:false,
+          ...(file?{allowOverwrite:true,ifMatch:strongETag(file.blob.etag)}:{allowOverwrite:false})})
       }catch(error){
-        if(n===3)throw error
-        await new Promise(resolve=>setTimeout(resolve,130+Math.random()*240))
+        if(!isConflict(error))throw error
+        if(n===7){res.setHeader('Retry-After','2');return res.status(503).json({code:'RETRY_JOIN'})}
+        await wait(Math.min(800,80*2**n)+Math.random()*200)
         continue
       }
     }
     return res.json(result.data)
   }
 }
+}
+
+export default createHandler()
