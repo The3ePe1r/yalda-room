@@ -163,6 +163,8 @@ async function use(kind){
   if(held && id && id!==active && kind==='gift')return note('اول هدیهٔ توی دستت رو بذار')
   if(kind==='sit'){play(165,196);return note('برای بلند شدن حرکت کن')}
   if(kind==='tea'){play(440,554,659);return note('چای داغ، نوش جان!')}
+  if(kind==='bakery')return note('شیرینی پسته‌ای، مهمون شیرینی‌سرا!')
+  if(kind==='roaster')return note('یه مشت آجیل تازه، مهمون مغازه!')
   if(kind==='hafez'){play(392,523);return}
   if(['melon','anar','orange','nuts'].includes(kind)){
     play(...({melon:[208,147],anar:[254,180],orange:[294,220],nuts:[129,162,117]})[kind])
@@ -288,3 +290,5 @@ document.addEventListener('fortune',()=>{
   if(dialog.open)dialog.addEventListener('close',fortune,{once:true})
   else fortune()
 })
+
+document.addEventListener('bite',e=>play(140+e.detail*17,105))

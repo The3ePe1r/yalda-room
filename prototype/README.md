@@ -62,8 +62,17 @@ additive ownership and placement mapping. Do not copy fixture data into D1.
 
 Sit by selecting a couch or bench, move to stand. Select a cup, a piece of
 fruit, a watermelon slice or the nuts on the korsi. For this local prototype,
-consumed fruit refills after 12 seconds of active play. The bowl stays put.
+one selection starts three automatic bites (4.8 s for fruit and pastry,
+3.6 s for nuts). Consumed fruit refills after 12 seconds of active play. The bowl stays put.
 Select the green book and open it to reveal one of six Hafez couplets with
 a separate, original interpretation. Select the heater beside the entrance
 to toggle its fire. These interactions are local, reset on reload and never
 change room ownership, inventory, mail or the release clock.
+
+
+## Winter bazaar
+
+Select the confectionery or nut stall at the sides of the square to sample
+a pistachio sweet or nuts. These are free local interactions. The tower
+follows the same two test times as the HUD. The houses seen through the
+window are scenery and do not allocate additional public addresses.

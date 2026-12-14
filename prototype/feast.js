@@ -50,25 +50,65 @@ function stove(scene,solid){
   }
 }
 
-function melon(b){
-  for(let i=-5;i<=5;i++){
-    const x=i*.042,h=.216-Math.abs(i)*.033
-    b(x,.036,0,.043,.07,.155,i%2?'#217449':'#28583b')
-    b(x,.084,0,.043,.027,.154,cream)
-    b(x,.097+h/2,0,.043,h,.148,'#e73642')
-    if(i%2===0)for(const s of [-1,1])b(x,.105+h*.44,s*.075,.016,.026,.008,dark,.24*i)
+// Each serving is built in bite-sized sections. Hide batches from the end
+// so partly eaten food keeps its scale and exposes the cut surface.
+function servings(g,draw){
+  const ends=[]
+  let count=0
+  build(g,b=>{
+    for(let i=0;i<3;i++){
+      draw((...args)=>{count++;b(...args)},i)
+      ends.push(count)
+    }
+  })
+  g.userData.portions=ends
+}
+
+function melon(b,part){
+  for(let i=part*5-7;i<part*5-2;i++){
+    const x=i*.03,h=.225-Math.abs(i)*.026
+    b(x,.017,0,.03,.034,.151,i%3?'#1a603f':'#32844a')
+    b(x,.044,0,.03,.022,.153,'#a8cd65')
+    b(x,.065,0,.03,.02,.152,'#ffe7ae')
+    b(x,.075+h/2,0,.03,h,.15,i%3?'#e82f46':'#d92840')
+    b(x,.075+h,0,.03,.013,.15,'#ff7460')
+    for(const s of [-1,1]){
+      if(i%2===0)b(x,.09+h*.44,s*.076,.012,.021,.006,dark,.124*i)
+      b(x,.098+h*.6,s*.076,.012,.01,.004,'#ff8870')
+    }
+    if(i%5===2||i===-3)b(x+.015,.075+h*.51,0,.002,h*.68,.094,'#ff6656')
   }
 }
 
-function fruit(b,orange){
-  for(let i=-3;i<=3;i++){
-    const w=[.122,.179,.213,.222,.21,.176,.117][i+3]
-    const c=orange?i<0?'#da6120':'#ff9226':i<0?'#ab112d':'#d61937'
-    for(const a of [0,.785])b(0,.115+i*.032,0,w*.94,.033,w*.94,c,0,a)
+function fruit(b,part,orange){
+  for(let j=part*4-6;j<part*4-2;j++){
+    const x=(j+.5)*.018,r=.108*Math.sqrt(1-(x/.11)**2)
+    for(let k=-4;k<=4;k++){
+      const y=.111+k*r*.21,d=r*Math.sqrt(1-(k/4.75)**2)
+      const c=orange?['#c85413','#ed7215','#ff9c20']:['#87112c','#c11836','#e02c3e']
+      b(x,y,0,.018,r*.214,d*2,c[k<-1?0:k<3?1:2])
+      if((j+6)%4===3 && j<5){
+        b(x+.009,y,0,.001,r*.208,d*1.72,orange?'#ffe9a8':'#f9b992')
+        for(let l=-1;l<=1;l++)b(x+.0096,y,l*d*.47,.001,r*.16,d*.38,orange?'#ffa41b':(k+l)%2?'#9c0823':'#ec3650')
+      }
+      if(k===2&&j<0&&j>-4)b(x,y,d,.015,.014,.006,orange?'#ffdb68':'#ff8681')
+    }
   }
-  for(const s of [-1,1])b(s*.023,.235,0,.031,.047,.034,orange?'#556e28':red,-s*.44)
-  b(-.043,.246,0,.094,.023,.048,'#538040',-.3)
-  b(-.054,.155,.106,.038,.034,.022,orange?'#ffc654':'#ff7161')
+  if(part===1){
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3
+      b(.024*Math.cos(a),.219,.024*Math.sin(a),.018,orange?.019:.043,.016,orange?'#556e28':'#871633',-.34*Math.cos(a),a)
+    }
+    b(-.037,.235,0,.083,.016,.042,'#478145',-.24,0,.2)
+    b(-.041,.245,0,.069,.004,.006,'#9bba64',-.24)
+  }
+}
+
+function sweet(b,part){
+  const x=(part-1)*.067
+  for(const [i,c] of ['#ad4d1f','#e89136','#8e5532','#e59737','#fff0bc'].entries())
+    b(x,.016+i*.027,0,.067,.027,.154,c)
+  for(let j=-1;j<=1;j++)b(x,.15,j*.04,.023,.014,.032,j?'#8aaf42':'#ce2b3c',0,j*.8)
 }
 
 function nuts(b){
@@ -100,31 +140,49 @@ export function feast(scene,camera,solid){
   const fire=stove(scene,solid)
   const snacks=[]
   function add(name,x,y,z,draw,angle=0){
-    const g=build(group(scene,x,y,z,angle),draw)
+    const g=group(scene,x,y,z,angle)
+    if(name==='nuts'||name==='hafez')build(g,draw)
+    else servings(g,draw)
     g.userData.action=name
     snacks.push({g,home:g.position.clone(),rotation:g.quaternion.clone(),until:0})
   }
-  for(let i=0;i<6;i++)add(i%3?'anar':'orange',(i%3-1)*.243,.778,i<3?-.132:.13,b=>fruit(b,i%3===0))
+  for(let i=0;i<6;i++)add(i%3?'anar':'orange',(i%3-1)*.243,.778,i<3?-.132:.13,(b,j)=>fruit(b,j,i%3===0),.18*Math.sin(i*3.8))
   for(const s of [-1,1])add('melon',s*.706,.747,-.165,melon)
   add('nuts',-.227,.747,.472,nuts)
   add('hafez',.204,.747,.474,divan,-.09)
   // The bowl stays on the korsi. Lift only a handful of kernels.
-  const handful=build(group(scene,-.227,.92,.472),b=>{
-    for(let i=-1;i<=1;i++)b(i*.032,0,.015*i,.027,.035,.057,i?cream:'#9eb541',0,i*.7)
+  const handful=group(scene,-.227,.92,.472)
+  servings(handful,(b,j)=>{
+    const x=(j-1)*.046
+    b(x,0,0,.04,.031,.072,j===1?'#bd6837':cream,0,j*.21)
+    b(x,.014,0,.019,.016,.048,j===1?'#e99e51':'#93ad3c',0,j*.21)
   })
-  handful.userData.action='nuts'
-  handful.visible=false
+  const cake=group(scene)
+  servings(cake,sweet)
+  for(const food of [handful,cake]){
+    food.visible=false
+    food.children[0].raycast=()=>{}
+  }
   let current,time=0
   const destination=new T.Vector3(),rotation=new T.Quaternion(),tilt=new T.Quaternion()
   return {
     fire,
     get busy(){return !!current},
+    sample(action,point){
+      if(current)return false
+      const g=action==='bakery'?cake:handful
+      g.visible=true
+      g.position.copy(point)
+      current={g,start:time,home:point.clone(),rotation:g.quaternion.clone(),sample:true}
+      return true
+    },
     take(obj){
       const entry=snacks.find(s=>s.g===obj)
       if(!entry||current||entry.until>time)return false
       if(obj.userData.action==='nuts'){
+        handful.position.set(-.227,.92,.472)
         handful.visible=true
-        current={g:handful,home:handful.position.clone(),rotation:handful.quaternion.clone()}
+        current={g:handful,sample:true,home:handful.position.clone(),rotation:handful.quaternion.clone()}
       }else current=entry
       current.start=time
       return true
@@ -140,20 +198,32 @@ export function feast(scene,camera,solid){
       }
       if(!current)return
       const {g,start,home}=current,name=g.userData.action
-      const book=name==='hafez',back=book||name==='nuts'
-      const u=Math.min(1,(t-start)/(book?1.05:1.26))
-      const lift=still?0:Math.sin(Math.PI/2*Math.min(1,u*2))**2
-      const shrink=still?0:Math.max(0,(u-.57)/.43)
-      destination.set(.04,-.125,book?-.54:-.35).applyQuaternion(camera.quaternion).add(camera.position)
+      const book=name==='hafez'
+      const duration=book?1.05:g===handful?3.6:4.8
+      const u=Math.min(1,(t-start)/duration)
+      const lift=still?0:Math.sin(Math.PI/2*Math.min(1,u*(book?2:5)))**2
+      const phase=Math.max(0,(u-.19)/.27)
+      const bite=book||still?0:Math.sin(Math.PI*(phase%1))**4
+      const portions=g.userData.portions
+      if(portions){
+        const eaten=Math.min(3,Math.floor(phase+.44))
+        g.children[0].count=portions[2-eaten]||0
+        if(eaten!==current.eaten){
+          if(eaten)document.dispatchEvent(new CustomEvent('bite',{detail:eaten}))
+          current.eaten=eaten
+        }
+      }
+      destination.set(book?.04:.082*(1-bite),book?-.125:-.268+.043*bite,book?-.54:-.61+.28*bite)
+        .applyQuaternion(camera.quaternion).add(camera.position)
       g.position.lerpVectors(home,destination,lift)
-      tilt.setFromAxisAngle(new T.Vector3(1,0,0),book?1.23:.25)
+      tilt.setFromEuler(new T.Euler(book?1.23:.25+.2*bite,book?0:-.48,book?0:.1+.12*bite))
       rotation.copy(camera.quaternion).multiply(tilt)
       g.quaternion.slerpQuaternions(current.rotation,rotation,lift)
-      if(!book)g.scale.setScalar(1-shrink)
       if(u===1){
-        g.position.copy(home);g.quaternion.copy(current.rotation);g.scale.setScalar(1)
-        if(name==='nuts')handful.visible=false
-        if(!back){g.visible=false;current.until=t+12}
+        g.position.copy(home);g.quaternion.copy(current.rotation)
+        if(portions)g.children[0].count=portions[2]
+        if(!book)g.visible=false
+        if(!book&&!current.sample)current.until=t+12
         current=null
         if(book)document.dispatchEvent(new Event('fortune'))
       }

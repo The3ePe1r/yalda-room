@@ -61,7 +61,7 @@ solid(-1.8,-.71,1,.62)
 export const table=feast(scene,camera,solid)
 const tea=teaTime(scene,camera)
 const lots=[0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60,-70,70]
-let weather,offset=0,market=20
+let released=false,weather,offset=0,market=20
 const built=new Map()
 function neighborhood(data){
   if(!weather){
@@ -73,6 +73,11 @@ function neighborhood(data){
       const marker=group(x-offset,2.7,19.61)
       marker.rotation.y=Math.PI
       sign(0,0,0,title,marker).userData.action=action
+    }
+    for(const s of [-1,1]){
+      const marker=group(market+s*8.19,2.87,16.56)
+      marker.rotation.y=-s*Math.PI/2
+      sign(0,0,0,s<0?'شیرینی‌سرا':'آجیل‌فروشی',marker).userData.action=s<0?'bakery':'roaster'
     }
     const route=group(market-4.1,2.42,9.82)
     route.rotation.y=Math.PI
@@ -128,6 +133,7 @@ export const delivery=mail(scene,camera,canvas)
 const sky=heavens(scene)
 let doorOpen=false,windowOpen=true
 export function update(data){
+  released=data.ready
   neighborhood(data)
   delivery.update(data)
 }
@@ -152,6 +158,11 @@ function hit(x,y){
         const action=o.userData.action
         if(['hafez','anar','orange','nuts','melon','stove'].includes(action) && h.distance>3.5)return
         if(['hafez','anar','orange','nuts','melon'].includes(action) && (tea.busy||!table.take(o)))return
+        if(action==='bakery'||action==='roaster'){
+          const side=action==='bakery'?-1:1
+          const counter=new T.Vector3(market+side*8.74,1.52,Math.max(13,Math.min(19.2,h.point.z)))
+          if(camera.position.distanceTo(counter)>4.5||tea.busy||!table.sample(action,counter))return
+        }
         if(action==='sit'){
           if(camera.userData.seat || h.distance>3.7)return
           const target=o.getWorldPosition(new T.Vector3())
@@ -217,7 +228,7 @@ renderer.setAnimationLoop(now=>{
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
-  weather?.(camera.position,still?0:ms*.001)
+  weather?.(camera.position,still?0:ms*.001,released)
   renderer.render(scene,camera)
   delivery.overlay(renderer)
 })
