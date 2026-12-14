@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>یلدانه • کوچهٔ انار</title>
+<link rel="icon" href="/logo.svg"><title>یلدانه • کوچهٔ انار</title>
 <style>
 @font-face{font-family:body;src:url(/font.woff2)}
 @font-face{font-family:title;src:url(/title.woff2)}
@@ -36,7 +36,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 @media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
 </style><link rel="stylesheet" href="/style.css">
 <canvas></canvas><i></i>
-<header><span><b>یلدانه</b>　<strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag">کیف</button><button id="pause" aria-label="مکث">مکث</button></header>
+<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag">کیف</button><button id="pause" aria-label="مکث">مکث</button></header>
 <aside></aside>
 <span id="note" role="status"></span>
 <div id="pad" aria-label="حرکت"><div id="stick"></div></div>
@@ -44,8 +44,8 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 <div id="rotate" role="status">برای بازی گوشی رو افقی کن</div>
 <main id="menu">
   <article>
-    <div class="crest">✦　 کـوچـهٔ انـار　 ✦</div>
-    <h1 id="headline">یلدانه</h1>
+    <div class="brand"><img src="/logo.svg" alt="" width="90" height="90"><div><div class="crest">کـوچـهٔ انـار</div>
+    <h1 id="headline">یلدانه</h1></div></div><div class="weave"></div>
     <div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div>
     <button class="primary" id="start" disabled>ورود به خانه</button>
     <button id="copyPlate" disabled>کپی آدرس عمومی خانه</button>
@@ -63,6 +63,6 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     </details>
   </article>
 </main>
-<dialog><form><div class="crest">◆　 یلدانه　 ◆</div><h2></h2><section></section><p role="alert"></p><button class="primary" id="submit">ثبت</button> <button type="button" id="close">برگشت</button></form></dialog>
+<dialog><form><img width="40" height="40" src="/logo.svg" alt="یلدانه"><h2></h2><section></section><p role="alert"></p><button class="primary" id="submit">ثبت</button> <button type="button" id="close">برگشت</button></form></dialog>
 <script type="module" src="/ui.js"></script>
 </html>

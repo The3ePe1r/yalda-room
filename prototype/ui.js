@@ -20,7 +20,18 @@ document.addEventListener('gameSound',e=>play(e.detail))
 document.addEventListener('quiet',audio.stop)
 dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})
 $('#bag').onclick=()=>use('inventory')
+const hosted=false
+let token
+if(hosted){
+  token=localStorage.getItem('alley-key')||crypto.randomUUID()
+  localStorage.setItem('alley-key',token)
+}
 async function api(action,data={}){
+  if(hosted){
+    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
+    if(!r.ok)throw Error('ارتباط با کوچه برقرار نشد')
+    return r.json()
+  }
   const r=await fetch('/'+action,{method:'POST',headers:{Authorization:location.hash.slice(1)},body:JSON.stringify(data)})
   if(!r.ok)throw Error('درخواست پذیرفته نشد. لینک و زمان آزمایشی را بررسی کن.')
   return r.json()
@@ -110,29 +121,29 @@ async function sync(){
   if(loading)return
   loading=true
   try{
-    const next=await api('state')
+    const next=await api(hosted&&!state?'join':'state')
     if(JSON.stringify(next)===JSON.stringify(state))return
     if(!state){
       $('#start').disabled=false
       const copy=$('#copyPlate')
       const plate='پلاک '+next.actor.toLocaleString('fa')
-      const address='آدرس من در یلدانه، '+next.homes[next.actor]+'، '+plate+' — توی ادارهٔ پست شمارهٔ پلاک رو جست‌وجو کن.'
+      const address=(hosted?location.origin+' • ':'')+'آدرس من در یلدانه، '+next.homes[next.actor]+'، '+plate+' — توی ادارهٔ پست شمارهٔ پلاک رو جست‌وجو کن.'
       copy.disabled=false
       copy.textContent='کپی آدرس خانه • '+plate
       copy.onclick=async()=>{
         try{await navigator.clipboard.writeText(address);copy.textContent='آدرس کپی شد • '+plate}
         catch{window.prompt('آدرس عمومی خانه رو کپی کن',address)}
       }
-      $('#welcome').textContent='خانهٔ '+next.homes[next.actor]+' • پلاک '+next.actor+' — '+(touch?'با شست چپ راه برو و با انگشت راست نگاه کن':'حرکت با WASD، نگاه با موس و مکث با Esc')
+      $('#welcome').textContent='خانهٔ '+next.homes[next.actor]+' • '+plate+'\n'+(touch?'با شست چپ راه برو و با انگشت راست نگاه کن':'حرکت با WASD، نگاه با موس و مکث با Esc')
     }
     else if(next.ready&&!state.ready){play('yalda');note('یلدا رسید!')}
     else if(next.inbox.length>state.inbox.length){play('arrival');note('بسته توی صندوقه و نامه داره ستاره می‌شه!')}
     state=next
     $('#name').textContent=state.homes[state.actor]
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
-    $('#time').textContent=state.ready?'شب یلدا':'آزمایشی • ۱۷:۵۹'
+    $('#time').textContent=state.ready?'شب یلدا':hosted?'تا شب یلدا':'آزمایشی • ۱۷:۵۹'
     update(state);inventory()
-  }catch(err){console.error(err.message);$('#welcome').textContent='با لینک کامل ترمینال وارد شو'}
+  }catch(err){console.error(err.message);if(!state)$('#welcome').textContent=hosted?'در حال اتصال دوباره به کوچه…':'با لینک کامل ترمینال وارد شو'}
   finally{loading=false}
 }
 async function use(kind){
@@ -190,7 +201,7 @@ async function use(kind){
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
   if(kind==='shop'){
-    if(state.sent.length>=Object.keys(homes).length-1)return note('برای همهٔ همسایه‌ها نامه فرستادی')
+    if(state.sent.length&&state.sent.length>=Object.keys(homes).length-1)return note('برای همهٔ همسایه‌ها نامه فرستادی')
     if(ready||(mine&&!mine.posted))return note(ready?'ارسال آزمایشی به پایان رسید':mine.posted?'بسته ارسال شده':'بسته آماده است، به پست برو')
     const id=crypto.randomUUID()
     show('هدیه‌سرا',shop(),'ببند و کادو کن',async f=>{
@@ -206,6 +217,7 @@ async function use(kind){
     preview()
   }
   if(kind==='post'){
+    if(hosted&&Object.keys(homes).length===1)return note('آدرس خانه رو از منوی مکث برای دوستت بفرست تا وارد کوچه بشه.')
     if(!mine||mine.posted||ready)return note(!mine?'اول در هدیه‌سرا بسته بساز':mine.posted?'قبلاً ارسال شده':'زمان ارسال تمام شده')
     const addresses=Object.keys(homes).filter(n=>+n!==actor)
     show('بسته برای کیه؟','<input id="findHome" placeholder="نام یا شمارهٔ پلاک" aria-label="جست‌وجوی خانه" autocomplete="off"><p id="matches">برای هر دوست یک نامه و یک هدیه می‌تونی بفرستی.</p><div class="addresses">'+addresses.map(n=>
@@ -263,7 +275,7 @@ $('canvas').addEventListener('use',e=>use(e.detail))
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()
-setInterval(sync,1100)
+setInterval(()=>{if(!document.hidden)sync()},hosted?15000:1100)
 
 const verses=[
   ['یوسف گمگشته بازآید به کنعان غم مخور','کلبهٔ احزان شود روزی گلستان غم مخور','اگر از کسی دور افتادی، امشب برایش چند خط بنویس.'],

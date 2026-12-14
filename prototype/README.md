@@ -111,3 +111,11 @@ Each listed household has a roof vent. The local heater controls its own plume.
 Other occupied houses are assumed warm in this demo. Heater state is local,
 not stored or synced. Decorative background roofs do not emit smoke.
 The sugar and fruit interactions are local demo choices with no inventory cost.
+
+## Independent Vercel game
+
+Deploy this folder alone with Node 24 and a dedicated private Blob store.
+The live build accepts a random per-browser secret, never the public plate.
+Clearing site storage loses access. Names and plates are public. The server
+uses the 2026 Yalda release instant. Local demo links and SQLite remain separate.
+The single conditional JSON snapshot is intended for small audiences only.

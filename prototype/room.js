@@ -68,8 +68,9 @@ const lots=[0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60,-70,70]
 let released=false,weather,offset=0,market=20
 const built=new Map(),vents=[]
 function neighborhood(data){
+  const neighbors=Object.entries(data.homes).filter(([id])=>Math.floor((Number(id)-101)/15)===Math.floor((data.actor-101)/15)||!data.live)
   if(!weather){
-    offset=lots[Object.keys(data.homes).indexOf(String(data.actor))]
+    offset=lots[neighbors.findIndex(([id])=>Number(id)===data.actor)]
     market-=offset
     plaza.value=market
     weather=landscape(scene,offset,solid,vents)
@@ -97,7 +98,7 @@ function neighborhood(data){
       plaque.scale.set(1.22,1.22,1)
     }
   }
-  Object.entries(data.homes).forEach(([id,name],index)=>{
+  neighbors.forEach(([id,name],index)=>{
     const theme=data.themes[id]||0
     const old=built.get(id)
     if(old){

@@ -124,3 +124,42 @@ body.photo #pad{display:none}
 .fal strong{display:block;color:#ffdc91;font-size:clamp(14px,3vw,19px);line-height:2.4}
 .fal p{color:#8fddc8;margin:14px auto 4px}
 .fal button{margin:15px auto}
+
+/* Anar night */
+body{font-size:16px}
+#menu{justify-items:start;padding:4vw 7vw;background:linear-gradient(270deg,#100f20d9,transparent 90%);backdrop-filter:none}
+#menu article{width:min(382px,88vw);padding:28px 30px 20px;background:linear-gradient(155deg,#35152af7,#16182cf7 68%);border:1px solid #e5ac65;border-radius:68px 68px 16px 16px;box-shadow:inset 0 0 0 5px #1a1326,inset 0 0 0 6px #b6704d88,0 20px 60px #130e24aa}
+#menu article:before{display:none}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px}
+.brand img{filter:drop-shadow(0 5px 8px #fa474b30)}
+#headline{font:64px/1.1 title;margin:0;color:#ffe4ad}
+.brand .crest{display:block;color:#86d6c6;font-size:16px}
+.weave{height:8px;margin:20px auto;background:linear-gradient(45deg,transparent 39%,#ffb55e 40% 60%,transparent 61%) 0/14px 14px,linear-gradient(-45deg,transparent 39%,#49a29c 40% 60%,transparent 61%) 0/14px 14px;mask-image:linear-gradient(90deg,transparent,black 30% 70%,transparent)}
+#welcome{white-space:pre-line;font-size:14px;line-height:1.9;color:#ecd5cb}
+#welcome:first-line{color:#ffd584;font-size:17px}
+#start,button.primary{background:linear-gradient(#c43451,#8f1638);border:1px solid #ef9c73;box-shadow:inset 0 2px #fc927957,0 4px #4e1227;min-height:44px}
+#start{font-size:25px;margin:16px 0 10px}
+#start:hover,button.primary:hover{background:#c23351}
+#copyPlate{background:transparent;box-shadow:none;border:0;font-size:14px;margin:3px 0 10px}
+summary{padding:10px 4px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';float:left;color:#7ad5c2}
+details[open] summary:after{content:'−'}
+header span:first-child{display:grid;grid-template-columns:auto auto;column-gap:9px;align-items:center;padding:5px 12px}
+header img{grid-row:span 2}
+#plate{text-align:right}
+header button,header span,#note{background:#1b172bea;border:1px solid #f7bd7388;border-radius:12px}
+#pause:before{content:'Ⅱ';margin-left:7px;color:#ffcb78}
+#bag:before{content:'◆';margin-left:7px;color:#7edbc9}
+dialog{background:linear-gradient(150deg,#37192e,#17192e 68%)}
+.card{font-size:14px}
+@media(max-height:550px){
+ #menu{padding:8px 4vw;align-items:center}
+ #menu article{padding:14px 24px;border-radius:32px 32px 12px 12px;width:min(354px,63vw);max-height:95dvh;overflow:auto}
+ .brand img{width:53px;height:53px}
+ #headline{font-size:36px}.brand .crest{font-size:14px}
+ .weave{margin:8px auto;height:5px}
+ #start,#copyPlate{padding:4px;margin:4px auto;min-height:34px;font-size:16px}
+ #welcome{line-height:1.55}summary{padding:6px}
+ header{font-size:14px}
+}
