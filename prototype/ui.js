@@ -1,4 +1,4 @@
-import {prefs,lock,touch} from './controls.js'
+import {prefs,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
 import {table,seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
@@ -46,7 +46,7 @@ function show(title,html,button,save){
     finally{busy=false}
   }
   dialog.showModal()
-  document.exitPointerLock?.()
+  unlockForUI()
 }
 $('#close').onclick=()=>dialog.close()
 let active
@@ -97,7 +97,7 @@ function mailbox(){
 function placing(on){
   delivery.placeMode(on,near()==='left')
   document.body.classList.toggle('placing',on)
-  if(on)document.exitPointerLock?.();else lock()
+  if(on)unlockForUI();else lock()
 }
 const cancel=document.createElement('button')
 cancel.id='cancel';cancel.textContent='برگشت';cancel.onclick=()=>placing(false)

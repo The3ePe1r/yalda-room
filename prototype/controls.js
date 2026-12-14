@@ -5,6 +5,13 @@ try{Object.assign(prefs,JSON.parse(localStorage.getItem('winter-prefs')))}catch{
 const panel=document.querySelector('#menu')
 const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')
 export function paused(){return portrait.matches||!panel.hidden}
+// A fast dialog close can precede the browser's pointerlockchange event.
+let releasing=false
+export function unlockForUI(){
+  if(!document.pointerLockElement)return
+  releasing=true
+  document.exitPointerLock()
+}
 export function lock(){
   if(!touch && !paused() && !document.querySelector('dialog[open]')){
     try{document.querySelector('canvas').requestPointerLock()?.catch(()=>{})}catch{}
@@ -38,18 +45,24 @@ export function controls(canvas,camera,delivery,hit,free){
     document.querySelector('#headline').textContent='مکث'
     lock()
   }
+  function describeQuality(){
+    document.querySelector('#qualityName').textContent=prefs.quality<.7?'سبک':prefs.quality<.85?'متعادل':'بالا'
+  }
+  describeQuality()
   for(const field of panel.querySelectorAll('input')){
     const name=field.name,flag=field.type==='checkbox'
     field[flag?'checked':'value']=prefs[name]
     field.oninput=()=>{
       prefs[name]=flag?field.checked:Number(field.value)
+      describeQuality()
       try{localStorage.setItem('winter-prefs',JSON.stringify(prefs))}catch{}
       window.dispatchEvent(new Event('resize'))
     }
   }
   document.addEventListener('pointerlockchange',()=>{
     const locked=document.pointerLockElement===canvas
-    if(!locked && wasLocked && !delivery.placing && !modal())pause()
+    if(!locked && wasLocked && !releasing && !delivery.placing && !modal())pause()
+    releasing=false
     wasLocked=locked
   })
   window.addEventListener('blur',()=>{clear();pause()})
@@ -67,7 +80,7 @@ export function controls(canvas,camera,delivery,hit,free){
     if(['Escape','KeyP'].includes(e.code))return pause()
     if(e.code==='KeyI')return emit('inventory')
     keys.add(e.code)
-    if(e.code==='KeyE'&&!e.repeat)hit(innerWidth/2,innerHeight/2)
+    if(e.code==='KeyE'&&!e.repeat){e.preventDefault();hit(innerWidth/2,innerHeight/2)}
   }
   function emit(detail){canvas.dispatchEvent(new CustomEvent('use',{detail}))}
   window.onkeyup=e=>keys.delete(e.code)

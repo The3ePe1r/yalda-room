@@ -220,7 +220,7 @@ function bazaarRoof(b){
   b(20,5.98,19.82,.16,.16,.07,red,.785)
 }
 
-function winterHomes(b){
+function winterHomes(b,chimneys){
   const rnd=random(239)
   for(let i=-7;i<=7;i++){
     const x=i*10
@@ -253,6 +253,7 @@ function winterHomes(b){
       b(x,h+.22+j*.132,z,width+.03,.09,3.5,snow)
     }
     const chimney=x+(i%2?1:-1)*1.12
+    chimneys.push([chimney,h+1.1,z-.36])
     b(chimney,h+.49,z-.36,.4,1.09,.49,wood)
     b(chimney,h+1.05,z-.36,.56,.14,.59,snow)
     b(x,.85,z+1.56,.74,1.69,.13,dark)
@@ -372,7 +373,15 @@ export function landscape(scene,offset,solid){
     for(const z of [10,18])solid(20+s*7-offset,z,.23,.23)
   }
   // Keep the rear garden and bazaar out of each other's draw batches.
-  build(group(land),winterHomes)
+  const chimneys=[]
+  build(group(land),b=>winterHomes(b,chimneys))
+  const smoke=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({
+    transparent:true,depthWrite:false,opacity:.115,color:'#b2bded'
+  }),chimneys.length*10)
+  smoke.raycast=()=>{}
+  smoke.frustumCulled=false
+  land.add(smoke)
+  const puff=new T.Object3D()
   build(group(land),bazaarRoof)
   const minute=group(land,20,5.98,19.88)
   build(minute,b=>b(0,.34,0,.085,.73,.062,dark))
@@ -398,6 +407,21 @@ export function landscape(scene,offset,solid){
     minute.rotation.z=ready?0:-Math.PI/30
     hour.rotation.z=ready?Math.PI:Math.PI-Math.PI/360
     sky.position.copy(pos)
+    let count=0
+    if(t>0 && pos.z<4)for(const [x,y,z] of chimneys){
+      if(Math.abs(x-offset-pos.x)>18)continue
+      for(let j=0;j<10;j++){
+        const f=(t*.205+j*.1+Math.abs(x))%1
+        const w=.34*Math.sin(Math.PI*f)**.57
+        puff.position.set(x+1.45*f*f+.122*Math.sin(10*f+t),y+2.06*f,z+.11*Math.cos(12*f))
+        puff.scale.set(w,.27,w)
+        puff.rotation.y=f*3
+        puff.updateMatrix()
+        smoke.setMatrixAt(count++,puff.matrix)
+      }
+    }
+    smoke.count=count
+    smoke.instanceMatrix.needsUpdate=true
     for(let i=0;i<flakes.count;i++){
       const x=pos.x+((i*5.37+Math.sin(t+i)-pos.x+120)%24)-12
       const z=pos.z+((i*7.83-pos.z+120)%24)-12

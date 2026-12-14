@@ -26,7 +26,21 @@ export function furnish(scene,solid){
       b(s*3.86,1.75,-3.19,1.85,3.5,.28,'#6e3235')
       b(s*1.47,1.64,-2.91,.73,3.29,.34,'#a9563c')
       b(s*4.25,1.64,-2.91,.43,3.29,.34,'#a9563c')
-      for(let i=0;i<14;i++)jewel(b,s*1.47,.22+i*.223,-2.73,.14,i%2?blue:dark)
+      // Glazed panels set between fluted timber rails.
+      for(const dx of [-.29,.29]){
+        b(s*1.47+dx,1.52,-2.718,.073,3,.064,dark)
+        b(s*1.47+dx,1.52,-2.681,.019,3,.014,gold)
+      }
+      for(const y of [.12,.28,2.875,3.015]){
+        b(s*1.47,y,-2.7,.79,.087,.17,dark)
+        b(s*1.47,y+.032,-2.604,.782,.022,.021,gold)
+      }
+      for(let i=0;i<8;i++){
+        const y=.475+i*.308
+        b(s*1.47,y,-2.71,.411,.297,.069,i%2?'#253451':'#204854')
+        jewel(b,s*1.47,y,-2.657,.174,i%2?red:blue)
+        for(const t of [-1,1])b(s*1.47+t*.157,y,-2.664,.052,.052,.028,gold,.785)
+      }
       lamp(b,s*1.45,2.61,-2.29,.5)
       b(s*1.13,1.7,-2.96,.14,3.4,.32,wood)
       b(s*1.13,1.7,-2.79,.035,3.4,.032,gold)
@@ -40,7 +54,30 @@ export function furnish(scene,solid){
     b(0,.72,-2.51,2.41,.03,.035,gold)
     b(0,3.04,2.89,1.83,1.12,.15,dark)
     arch(b,0,2.91,-2.94,2.04,.71,wood)
-    for(let j=-19;j<=19;j++)jewel(b,j*.223,3.11,-2.68,.125,[gold,blue,red][Math.abs(j)%3])
+    b(0,3.126,-2.69,8.85,.321,.137,'#32213a')
+    for(const y of [2.96,3.27]){
+      b(0,y,-2.591,8.84,.067,.129,wood)
+      b(0,y+.016,-2.516,8.84,.012,.026,gold)
+    }
+    for(let j=-19;j<=19;j++){
+      const c=[gold,blue,red][Math.abs(j)%3]
+      jewel(b,j*.223,3.11,-2.593,j%3?.103:.154,c)
+      if(j%3)for(const d of [-1,1])b(j*.223,3.11+d*.106,-2.588,.043,.039,.037,blue,.785)
+    }
+    for(const s of [-1,1]){
+      for(let i=0;i<8;i++){
+        const x=s*(.17+.114*i),h=.027*i+.0025*i*i
+        b(x,2.896-h/2,-2.772,.116,.06+h,.091,i%2?'#136e75':'#284c70')
+        b(x,2.857-h,-2.746,.116,.036,.105,gold)
+        if(i>2)jewel(b,x,2.899-h*.45,-2.715,.057,i%2?gold:red)
+      }
+      for(let j=-11;j<=11;j++){
+        const z=j*.141
+        b(s*3.061,.026,z,.17,.019,.027,cream)
+        b(s*3.124,.029,z,.055,.022,.053,j%2?red:gold)
+      }
+    }
+    for(let j=-5;j<=5;j++)b(j*.193,.647,-2.518,.14,.026,.037,j%2?blue:red)
     for(let j=-11;j<=11;j++){
       b(0,.012,j*.149,5.96,.024,.15,Math.abs(j)===10?gold:Math.abs(j)>8?blue:'#861830')
       for(let k=-20;k<=20;k++){
@@ -56,6 +93,32 @@ export function furnish(scene,solid){
   })
   solid(0,0,2.38,1.67)
   for(const s of [-1,1]){
+    // Hand-laid landscape panel above each divan, facing inwards.
+    build(group(scene,s*4.235,2.067,.1,-s*Math.PI/2),b=>{
+      b(0,0,0,2.34,1.3,.096,dark)
+      b(0,0,.052,2.23,1.19,.027,gold)
+      b(0,0,.079,2.17,1.12,.031,'#0c294d')
+      for(let j=0;j<7;j++)b(0,.456-j*.09,.102,2.117,.09,.015,
+        ['#1e2c57','#243364','#383771','#50407b','#724978','#b65d62','#fa965b'][j])
+      for(let i=-4;i<=4;i++){
+        const w=Math.sqrt(21-i*i)*.066
+        b(s*.48,.209+i*.033,.116,w,.034,.018,'!#ffc163')
+      }
+      for(let i=-20;i<=20;i++){
+        const x=i*.051
+        const ridge=.207-.034*Math.min(Math.abs(i+8*s),Math.abs(i-16*s)+4,Math.abs(i+18*s)+3)+rnd()*.047
+        b(x,(ridge-.52)/2,.144,.052,.52+ridge,.036,'#665380')
+        b(x,ridge-.038,.166,.052,.092,.019,cream)
+        const h=.186+.132*(1+Math.sin(i*.255+s))
+        b(x,-.52+h/2,.196,.052,h,.05,'#12626c')
+        if(i%4===0)b(x,-.51+h,.217,.048,.118,.023,'#16364b')
+      }
+      for(const t of [-1,1]){
+        b(0,t*.623,.053,2.3,.044,.036,wood)
+        lamp(b,1.49*t,.053,.136,.656)
+        b(1.49*t,.602,.044,.186,.121,.22,gold)
+      }
+    })
     const couch=build(group(scene,s*3.52,0,.1,-s*Math.PI/2),sofa)
     couch.userData.action='sit'
     couch.userData.facing=-s
@@ -64,11 +127,22 @@ export function furnish(scene,solid){
     build(shelf,b=>{
       b(0,1.71,-.086,2.02,3.42,.09,"#742f30")
       arch(b,0,2.94,.16,1.93,.62,wood)
+      for(const s of [-1,1]){
+        for(const x of [.874,.929])b(s*x,1.39,.012,.024,2.51,.045,x>.9?gold:wood)
+        for(let j=0;j<5;j++){
+          const x=s*(.101+j*.19),y=2.86-j*j*.022
+          b(x,y,.265,.188,.18,.065,'#17506a')
+          jewel(b,x,y,.311,.09,j%2?gold:blue)
+        }
+      }
       for(let i=0;i<3;i++){
         const y=.58+i*.672
         b(0,y,0,1.96,.086,.51,wood)
         b(0,y+.016,.27,1.97,.024,.038,gold)
         b(0,y-.06,.18,1.94,.047,.09,dark)
+        for(const t of [-1,1])for(let k=0;k<3;k++)
+          b(t*.788,y-.097-k*.04,.108-k*.04,.11,.041,.217-k*.066,wood)
+        for(let j=-8;j<=8;j++)b(j*.112,y-.026,.258,.047,.022,.012,j%2?blue:cream)
       }
       b(0,.27,.12,2,.52,.21,wood)
       for(let i=-4;i<=4;i++)jewel(b,i*.21,.28,.234,.145,blue)

@@ -1,3 +1,4 @@
+import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
 import {details,paint,teaTime} from './winter.js'
 import {controls,paused,prefs,touch} from './controls.js'
@@ -10,6 +11,7 @@ const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
 camera.rotation.order='YXZ'
+const drawWorld=finish(renderer,scene,camera)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 
 await document.fonts.load('30px title')
@@ -60,6 +62,8 @@ export const life=details(scene)
 solid(-1.8,-.71,1,.62)
 export const table=feast(scene,camera,solid)
 const tea=teaTime(scene,camera)
+// Only indoor solids participate in the overhead shadow pass.
+scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
 const lots=[0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60,-70,70]
 let released=false,weather,offset=0,market=20
 const built=new Map()
@@ -204,7 +208,7 @@ camera.rotation.x=-.164
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  const k=Math.min(touch?1.65:1.2,1250/innerWidth,1050/innerHeight)*prefs.quality
+  const k=Math.min(touch?1.65:1.2,(touch?1344:1728)/innerWidth,(touch?860:1152)/innerHeight)*prefs.quality
   renderer.setSize(innerWidth*k,innerHeight*k,false)
 }
 window.addEventListener('resize',resize)
@@ -229,6 +233,7 @@ renderer.setAnimationLoop(now=>{
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
   weather?.(camera.position,still?0:ms*.001,released)
-  renderer.render(scene,camera)
-  delivery.overlay(renderer)
+  clock.value=still?0:ms*.001
+  drawWorld(prefs.quality)
+  if(!tea.busy&&!table.busy)delivery.overlay(renderer)
 })

@@ -76,3 +76,12 @@ Select the confectionery or nut stall at the sides of the square to sample
 a pistachio sweet or nuts. These are free local interactions. The tower
 follows the same two test times as the HUD. The houses seen through the
 window are scenery and do not allocate additional public addresses.
+
+## Lantern lighting
+
+The quality slider adjusts resolution and labels the active range. Below 70%
+(سبک) the renderer skips the depth-based finishing pass and overhead shadow
+map. At 70–84% (متعادل) it uses a 512px indoor shadow map. At 85% and up
+(بالا) it uses 1024px. These settings are local to the browser. Decorative
+motion controls candle light variation, water shimmer and chimney smoke.
+The gallery, carried gifts and sky remain separate from the indoor shadow pass.

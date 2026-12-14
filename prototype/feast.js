@@ -1,5 +1,5 @@
 import * as T from './three.module.js'
-import {group,build,wood,dark,gold,cream,red,blue,heat} from './models.js'
+import {servingHand,group,build,wood,dark,gold,cream,red,blue,heat} from './models.js'
 
 function stove(scene,solid){
   const body=group(scene,-2.67,0,2.29,Math.PI)
@@ -137,6 +137,7 @@ function divan(b){
 }
 
 export function feast(scene,camera,solid){
+  const hand=servingHand(scene,camera)
   const fire=stove(scene,solid)
   const snacks=[]
   function add(name,x,y,z,draw,angle=0){
@@ -219,6 +220,8 @@ export function feast(scene,camera,solid){
       tilt.setFromEuler(new T.Euler(book?1.23:.25+.2*bite,book?0:-.48,book?0:.1+.12*bite))
       rotation.copy(camera.quaternion).multiply(tilt)
       g.quaternion.slerpQuaternions(current.rotation,rotation,lift)
+      const left=portions?Math.min(3,Math.floor(phase+.44)):0
+      hand(g,lift*Math.min(1,(1-u)*11),.6+.34*bite,-left*(name==='melon'?.065:.03))
       if(u===1){
         g.position.copy(home);g.quaternion.copy(current.rotation)
         if(portions)g.children[0].count=portions[2]

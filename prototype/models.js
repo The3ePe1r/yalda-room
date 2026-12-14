@@ -1,3 +1,4 @@
+import {surfaces} from './lighting.js'
 import * as T from './three.module.js'
 export const dark='#3b2030',wood='#874035',gold='#e49548',red='#aa2138',blue='#116477',cream='#ffda91',snow='#dce7ff'
 export function group(p,x=0,y=0,z=0,angle=0){
@@ -18,9 +19,9 @@ stone.onBeforeCompile=shader=>{
     vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
     vec3 p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
     float moon=max(dot(n,normalize(vec3(-.6,.9,.42))),0.);
-    vec3 light=vec3(.45,.44,.63)+vec3(.34,.38,.48)*moon;
+    vec3 light=vec3(.32,.33,.51)+vec3(.34,.38,.48)*moon;
     vec3 v=vec3(0.,2.52,0.)-p;
-    light+=vec3(1.05,.58,.23)*max(.0,.48+dot(n,normalize(v)))*5./(2.+dot(v,v));
+    light+=vec3(1.05,.58,.23)*max(.0,.48+dot(n,normalize(v)))*4.3/(2.+dot(v,v));
     vec3 l=vec3(sign(p.x)*1.48,2.52,-2.16)-p;
     light+=vec3(1.,.44,.12)*1.12/(.48+dot(l,l));
     vec3 a=vec3(plaza+sign(p.x-plaza)*2.52,2.2,13.55)-p;
@@ -31,6 +32,7 @@ stone.onBeforeCompile=shader=>{
     light+=vec3(1.,.32,.06)*.58*heat/(.44+dot(hearth,hearth));
     vColor.rgb*=light;
   `)
+  surfaces(shader)
 }
 const materials=[stone,new T.MeshBasicMaterial()]
 // Compose in local coordinates and batch repeated solids per movable object.
@@ -154,28 +156,86 @@ export function korsi(b){
       const c=j===1?gold:a===3?cream:a===2?blue:a<2?gold:['#89182d','#bd2b38','#d0403d','#991532'][u%4]
       b(i*(.073-.0016*j),.057+j*.062,s*(.785-.021*j+.025*Math.cos(i*1.6)),.085,.069,.086,c)
     }
-    for(let j=0;j<10;j++)b(s*(1.15-.021*j),.055+j*.062,0,.11,.069,1.55-j*.04,j===1?gold:red)
+    for(let j=0;j<10;j++)for(let k=-10;k<=10;k++){
+      const d=Math.abs(Math.abs(k)%7-3)+Math.abs(j-5)
+      const c=j===1?gold:d===3?cream:d===2?blue:d<2?gold:['#89182d','#b62c36','#bf3646'][Math.abs(k)%3]
+      b(s*(1.15-.021*j+.016*Math.cos(k*1.6)),.055+j*.062,k*(.074-.0017*j),.11,.069,.08,c)
+    }
   }
-  b(0,.675,0,2.1,.11,1.34,wood)
-  b(0,.73,0,2.07,.03,1.32,'#bc6742')
+  b(0,.671,0,2.1,.11,1.34,'#502435')
+  b(0,.725,0,2.075,.04,1.32,'#995134')
+  for(const s of [-1,1]){
+    b(0,.705,s*.674,2.08,.014,.013,gold)
+    b(s*1.052,.705,0,.013,.014,1.34,gold)
+    for(let k=-9;k<=9;k++){
+      b(k*.104,.658,s*.674,.032,.032,.01,k%2?wood:gold,.785)
+      if(Math.abs(k)<5)continue
+      b(k*.104,.748,s*.608,.055,.006,.055,cream,.0,.785)
+      b(k*.104,.753,s*.608,.032,.005,.032,red,.0,.785)
+    }
+    b(s*.982,.747,0,.012,.007,1.205,gold)
+    b(s*.951,.747,0,.012,.007,1.205,dark)
+    for(let k=-6;k<=6;k++)b(s*.919,.749,k*.085,.027,.008,.027,gold,0,.785)
+  }
+  // Indigo termeh runner with a woven selvedge and hand-knotted fringe.
+  b(0,.748,0,.908,.009,1.33,'#223652')
+  for(const s of [-1,1]){
+    b(0,.683,s*.679,.908,.144,.016,blue)
+    for(let i=-9;i<=9;i++){
+      b(i*.047,.679,s*.69,.03,.044,.014,i%2?gold:cream,.785)
+      b(i*.047,.596,s*.686,.014,.056+(i%2)*.012,.013,cream)
+    }
+    b(s*.433,.755,0,.011,.007,1.33,gold)
+    for(let j=-8;j<=8;j++)b(s*.4,.755,j*.077,.025,.008,.025,j%2?cream:red,0,.785)
+  }
   b(0,.76,0,.86,.036,.61,blue)
   for(const s of [-1,1]){
     b(s*.7,.765,.27,.34,.03,.3,cream)
     b(s*.7,.786,.27,.22,.012,.22,gold)
+    for(const t of [-1,1]){
+      b(s*.7,.782,.27+t*.135,.306,.009,.012,blue)
+      b(s*.7+t*.15,.782,.27,.012,.009,.272,blue)
+    }
+    b(s*.595,.764,-.48,.407,.033,.157,'#aa6231')
     for(let i=0;i<3;i++){
       const x=s*(.48+i*.117),h=.32+i*.075
       b(x,.75+h/2,-.48,.085,h,.084,cream)
+      b(x,.795,-.48,.102,.049,.107,gold)
+      b(x,.755+h,-.48,.09,.024,.09,'#fff2bb')
+      b(x,.745+h,-.48,.015,.082,.015,dark)
+      for(let j=-1;j<=1;j++){
+        const drip=.038+.045*Math.abs(Math.sin(j*2.7+i))
+        b(x+j*.026,.75+h-drip/2,-.436,.021,drip,.011,'#fff0bd')
+      }
     }
   }
 }
 export function sofa(b){
-  b(0,.16,0,2.36,.3,.92,'#651d32')
+  b(0,.16,0,2.36,.3,.92,'#571832')
   b(0,.345,0,2.23,.14,.91,'#b73739')
-  b(0,.64,-.33,2.28,.75,.32,red,0,0,-.1)
-  for(let i=-4;i<=4;i++)jewel(b,i*.22,.72,-.132,.15,i%2?blue:gold)
+  b(0,.686,-.334,2.28,.815,.306,red,0,0,-.1)
+  for(const y of [.087,.229,.278,.383,1.025])b(0,y,y>1?-.112:.463,2.3,.019,.02,gold)
+  for(let i=-9;i<=9;i++){
+    const x=i*.116
+    jewel(b,x,.158,.462,.072,i%2?blue:red)
+    for(const z of [.33,-.025])b(x,.42,z,.044,.01,.044,i%2?gold:dark,0,.785)
+  }
+  for(let i=-1;i<=1;i++){
+    const x=i*.552
+    b(x,.723,-.146,.529,.517,.113,'#84203a',0,0,-.1)
+    for(const s of [-1,1]){
+      b(x+s*.242,.743,-.058,.014,.43,.015,gold)
+      b(x,.743+s*.216,-.058,.495,.014,.015,gold)
+      for(const t of [-1,1])b(x+s*.171,.745+t*.154,-.054,.058,.058,.019,blue,.785)
+    }
+    jewel(b,x,.745,-.046,.229,i?blue:gold)
+  }
   for(const s of [-1,1]){
-    for(let i=-3;i<=3;i++)b(s*1.03,.49,i*.115,.33,.34,.115,i%2?wood:red)
-    for(const y of [.12,.27,.9])b(0,y,y>.5?-.145:.47,2.04,.024,.025,gold)
+    b(s*1.026,.49,.013,.291,.354,.864,'#762036')
+    b(s*1.026,.68,.013,.259,.07,.814,'#af293c')
+    for(let j=-3;j<=3;j++)b(s*1.026,.716,.013+j*.114,.215,.014,.021,j%2?gold:cream)
+    jewel(b,s*1.026,.53,.45,.154,blue)
+    for(const y of [.456,.637])b(s*.874,y,.016,.018,.02,.858,gold)
   }
 }
 export const titles='ساعت|صندوقچه|گلدان|فانوس|قاب منظره|دیوان حافظ|کادو|شمع|خرگوش|گل رز|رادیو|نامه|کرهٔ زمین|کشتی|خرس|شمعدانی|گوی برفی|پرنده|ماه|خانه'.split('|')
@@ -372,4 +432,50 @@ export function present(draw,n,x,y,z,wick){
   }
   if(n===19)cottage(1,0)
   if([2,14,15].includes(n))classic(draw,n,x,y,z)
+}
+
+// A small, jointed right hand for the korsi interactions. The palm follows the
+// object, while the finger curl and sleeve are animated in camera coordinates.
+export function servingHand(scene,camera){
+  const wrist=group(scene)
+  wrist.visible=false
+  const skin='#d9885c',shadow='#aa553d'
+  build(wrist,b=>{
+    b(.127,-.127,.126,.159,.18,.37,'#194f63',.21,-.51,-.47)
+    b(.065,-.076,.027,.161,.128,.116,blue,.15,-.43,-.4)
+    for(const z of [.015,.071]){
+      b(.054,-.078,z,.169,.145,.018,gold,.19,-.4,-.4)
+      for(let j=0;j<4;j++)b(.023+.033*j,.004,z-.038,.02,.02,.023,cream,0,.785)
+    }
+    b(.042,-.041,-.028,.138,.074,.134,skin)
+    b(.085,-.007,-.021,.067,.088,.131,skin)
+  })
+  const fingers=[]
+  for(let i=0;i<4;i++){
+    const finger=group(wrist,.02,-.026,-.086+i*.034)
+    build(finger,b=>{
+      b(-.032,0,0,.078,.037,.033,skin)
+      b(-.083,.012,0,.046,.032,.031,'#eb9d70',-.56)
+      b(-.103,.033,0,.026,.03,.03,skin)
+    })
+    fingers.push(finger)
+  }
+  const thumb=group(wrist,.092,.007,.041)
+  build(thumb,b=>{
+    b(-.021,.023,0,.052,.073,.052,shadow,-.31)
+    b(-.048,.053,.015,.065,.044,.046,skin,-.29)
+    b(-.061,.057,.04,.031,.023,.005,'#ffc397',-.29)
+  })
+  wrist.traverse(o=>{o.raycast=()=>{}})
+  const shift=new T.Vector3()
+  return (object,lift,grip=0,x=0)=>{
+    wrist.visible=lift>.27
+    if(!wrist.visible)return
+    wrist.scale.setScalar(Math.min(1,(lift-.27)*2.65))
+    shift.set(x,-.013,.028).applyQuaternion(camera.quaternion)
+    wrist.position.copy(object.position).add(shift)
+    wrist.quaternion.copy(camera.quaternion)
+    fingers.forEach((f,i)=>f.rotation.z=-.065-i*.021-grip*.23)
+    thumb.rotation.z=.1+grip*.3
+  }
 }

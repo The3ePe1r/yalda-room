@@ -36,7 +36,8 @@ export function heavens(scene){
       vec3 color=mix(vec3(.67,.34,.54),vec3(.044,.045,.22),smoothstep(.0,.32,y));
       color+=stream*vec3(.08,.38,.38)+vec3(.28,.11,.44)*exp(-abs(band-.125)*14.);
       color+=vec3(.53,.32,.095)*exp(-length(d-normalize(vec3(4.,8.,-53.)))*17.);
-      gl_FragColor=vec4(color,1.);
+      gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(2.2)),1.);
+      #include <colorspace_fragment>
     }`
   }))
   sky.renderOrder=-100
@@ -129,6 +130,7 @@ export function mail(scene,camera,canvas){
           model.add(flame)
         }))
         gift.add(model,build(new T.Group(),b=>parcel(b,0,0,0)))
+        gift.traverse(o=>{if(o.isMesh)o.layers.enable(1)})
         boxes.set(item.id,{gift,letter,star,paper,flames,index,arrival:armed?now:0})
       }
       const entry=boxes.get(item.id)
