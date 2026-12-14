@@ -1,1 +1,1 @@
-{"framework":null,"buildCommand":"node build-live.js","outputDirectory":"dist","headers":[{"source":"/(.*)","headers":[{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Content-Type-Options","value":"nosniff"}]}]}
+{"framework":null,"buildCommand":"npm test && node build-live.js","outputDirectory":"dist","headers":[{"source":"/(.*)","headers":[{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Content-Type-Options","value":"nosniff"}]}]}
