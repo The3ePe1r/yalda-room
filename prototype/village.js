@@ -1,3 +1,4 @@
+import {mist} from './effects.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
@@ -77,10 +78,21 @@ export function frontage(p,index,own){
       for(let i=-4;i<=4;i++)b(i,4,.02,.56,.45,.43,c)
       for(let i=-4;i<=4;i++)b(i,4.26,.02,.65,.1,.51,snow)
     }
-    b(-3,4.15,-3,.74,1.52,.8,c)
-    b(-3,4.96,-3,.96,.16,1,snow)
+    // The flue centre matches the rotated stove pipe at (-2.98, 2.45).
+    const x=-2.98,z=-.55
+    const base=index%3 && index%2===0 ? 6.05:3.9
+    for(let j=0;j<9;j++){
+      const y=base+.088+.176*j
+      b(x,y,z,.58,.174,.52,j%2?'#aa5541':'#944433')
+      b(x+(j%2?.11:-.09),y,z+.262,.017,.17,.008,'#663638')
+    }
+    b(x,base+1.6,z,.74,.12,.66,dark)
+    b(x,base+1.69,z,.76,.08,.68,snow)
+    b(x,base+1.74,z,.36,.04,.32,'#302036')
+    p.userData.vent=[p.position.x+x,base+1.76,p.position.z+z,own]
   })
 }
+
 export function stall(p,s){
   p.userData.action=s<0?'shop':'post'
   const color=s<0?red:blue
@@ -220,7 +232,7 @@ function bazaarRoof(b){
   b(20,5.98,19.82,.16,.16,.07,red,.785)
 }
 
-function winterHomes(b,chimneys){
+function winterHomes(b){
   const rnd=random(239)
   for(let i=-7;i<=7;i++){
     const x=i*10
@@ -253,7 +265,6 @@ function winterHomes(b,chimneys){
       b(x,h+.22+j*.132,z,width+.03,.09,3.5,snow)
     }
     const chimney=x+(i%2?1:-1)*1.12
-    chimneys.push([chimney,h+1.1,z-.36])
     b(chimney,h+.49,z-.36,.4,1.09,.49,wood)
     b(chimney,h+1.05,z-.36,.56,.14,.59,snow)
     b(x,.85,z+1.56,.74,1.69,.13,dark)
@@ -281,7 +292,7 @@ function winterHomes(b,chimneys){
   }
 }
 
-export function landscape(scene,offset,solid){
+export function landscape(scene,offset,solid,vents){
   const rnd=random(451)
   scene.background=new T.Color('#14204e')
   scene.fog=new T.FogExp2('#586799',.022)
@@ -373,14 +384,8 @@ export function landscape(scene,offset,solid){
     for(const z of [10,18])solid(20+s*7-offset,z,.23,.23)
   }
   // Keep the rear garden and bazaar out of each other's draw batches.
-  const chimneys=[]
-  build(group(land),b=>winterHomes(b,chimneys))
-  const smoke=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({
-    transparent:true,depthWrite:false,opacity:.115,color:'#b2bded'
-  }),chimneys.length*10)
-  smoke.raycast=()=>{}
-  smoke.frustumCulled=false
-  land.add(smoke)
+  build(group(land),winterHomes)
+  const smoke=mist(scene,15*18,'#c7c5df',.135)
   const puff=new T.Object3D()
   build(group(land),bazaarRoof)
   const minute=group(land,20,5.98,19.88)
@@ -402,24 +407,25 @@ export function landscape(scene,offset,solid){
   flakes.frustumCulled=false;flakes.raycast=()=>{}
   scene.add(flakes)
   const m=new T.Matrix4()
-  return (pos,t,ready)=>{
+  return (pos,t,ready,heating)=>{
     // The test clock switches from 17:59 to 18:00.
     minute.rotation.z=ready?0:-Math.PI/30
     hour.rotation.z=ready?Math.PI:Math.PI-Math.PI/360
     sky.position.copy(pos)
     let count=0
-    if(t>0 && pos.z<4)for(const [x,y,z] of chimneys){
-      if(Math.abs(x-offset-pos.x)>18)continue
-      for(let j=0;j<10;j++){
-        const f=(t*.205+j*.1+Math.abs(x))%1
-        const w=.34*Math.sin(Math.PI*f)**.57
-        puff.position.set(x+1.45*f*f+.122*Math.sin(10*f+t),y+2.06*f,z+.11*Math.cos(12*f))
-        puff.scale.set(w,.27,w)
-        puff.rotation.y=f*3
+    if(t>0)for(const [x,y,z,own] of vents){
+      if((own&&!heating)||Math.abs(x-pos.x)>38)continue
+      for(let j=0;j<18;j++){
+        const f=(t*.215+j/18+Math.abs(x))%1
+        const w=.132+.49*f
+        smoke.geometry.attributes.density.setX(count,1-T.MathUtils.smoothstep(f,.21,1))
+        puff.position.set(x+1.7*f*f+.24*f*Math.sin(10*f-t+x),y+3.1*f,z+.17*f*Math.cos(12*f-t))
+        puff.scale.set(w,w*1.35,w)
         puff.updateMatrix()
         smoke.setMatrixAt(count++,puff.matrix)
       }
     }
+    smoke.geometry.attributes.density.needsUpdate=true
     smoke.count=count
     smoke.instanceMatrix.needsUpdate=true
     for(let i=0;i<flakes.count;i++){

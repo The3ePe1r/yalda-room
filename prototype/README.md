@@ -91,5 +91,10 @@ mesh. Tap the sugar cube on either saucer to drop it into that glass.
 A sip lasts 3.65 seconds. In this local demo each glass tops up over
 two seconds after nine idle seconds. Reduced motion keeps the glass on the
 saucer and skips the sugar arc and waves. Neither fill level is persisted.
-Tap the split pomegranate to sample the arils separately from the whole fruit.
+Tap the large dish or empty bowl to pour pomegranate arils. Tap again
+to eat three portions and return the empty bowl to the korsi. Reduced motion
+skips the pouring arc and keeps the bowl on the table.
+Each listed household has a roof vent. The local heater controls its own plume.
+Other occupied houses are assumed warm in this demo. Heater state is local,
+not stored or synced. Decorative background roofs do not emit smoke.
 The sugar and fruit interactions are local demo choices with no inventory cost.

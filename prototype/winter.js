@@ -1,3 +1,4 @@
+import {flame,mist} from './effects.js'
 import * as T from './three.module.js'
 import {servingHand,group,build,wood,dark,gold,red,blue,cream,snow,lamp,jewel,vase} from './models.js'
 
@@ -170,13 +171,7 @@ export function details(scene){
   let wake=-10
   const fire=[]
   for(const s of [-1,1])for(let i=0;i<3;i++){
-    const flame=group(scene,s*(.48+i*.117),1.07+i*.075,-.48)
-    build(flame,b=>{
-      b(0,.05,0,.052,.098,.05,'!#ff8b23')
-      b(.007,.112,0,.028,.049,.027,'!#ffbc45')
-      b(0,.035,.01,.039,.057,.055,'!#fff8c0')
-    })
-    fire.push(flame)
+    fire.push(flame(scene,s*(.48+i*.117),1.07+i*.075,-.48,.14,.029))
   }
   const chute=group(scene,1.41,1.22,2.54,Math.PI)
   chute.userData.action='box'
@@ -359,12 +354,7 @@ export function teaTime(scene,camera){
   const yaw=new T.Quaternion(),up=new T.Vector3(0,1,0),pivot=new T.Vector3()
   const smooth=x=>T.MathUtils.smoothstep(x,0,1)
   let active,start,initial,dropping,dropStart,time=0
-  const vapor=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({
-    color:0xfff5e1,transparent:true,opacity:.18,depthWrite:false
-  }),32)
-  vapor.raycast=()=>{}
-  vapor.frustumCulled=false
-  scene.add(vapor)
+  const vapor=mist(scene,32,'#fff6ea',.19)
   const puff=new T.Object3D(),mouth=new T.Vector3()
   return {
     get busy(){return !!(active||dropping)},
@@ -437,26 +427,28 @@ export function teaTime(scene,camera){
       if(!vapor.visible)return
       for(let i=0;i<32;i++){
         const f=i/32
-        let scale
+        let scale,u
         if(out){
-          const u=(t%3.8-f*.76)/1.58
+          u=(t%3.8-f*.76)/1.58
           if(u<0||u>1)continue
           puff.position.set(.085*u*Math.sin(i*12),-.155+u*(.21+.11*Math.cos(i*5)),-.36-u*.93)
           puff.position.applyQuaternion(camera.quaternion).add(camera.position)
-          scale=.048*Math.sin(Math.PI*u)
+          scale=(.036+.095*u)*Math.sin(Math.PI*u)
         }else{
           const cup=cups[i%2]
           if(cup===active && t-start>1.45 && t-start<2.5)continue
-          const u=(t*.52+Math.floor(i/2)/16)%1
+          u=(t*.52+Math.floor(i/2)/16)%1
           puff.position.set(.023*Math.sin(9*u-2*t+i%2)+.025*u,.215+.335*u,.016*Math.cos(7*u+t))
           puff.position.add(cup.position)
           if(cup===active)puff.position.z+=.2*Math.sin(cup.rotation.x)
-          scale=(cup===active?.008:.015)*Math.sin(Math.PI*u)
+          scale=(cup===active?.019:.028)*(.65+.85*u)*Math.sin(Math.PI*u)**.52
         }
-        puff.scale.set(scale,scale*1.5,scale)
+        vapor.geometry.attributes.density.setX(n,(out?.76:1)*(1-smooth((u-.34)/.72)))
+        puff.scale.set(scale,scale*1.85,scale)
         puff.updateMatrix()
         vapor.setMatrixAt(n++,puff.matrix)
       }
+      vapor.geometry.attributes.density.needsUpdate=true
       vapor.count=n
       vapor.instanceMatrix.needsUpdate=true
     }

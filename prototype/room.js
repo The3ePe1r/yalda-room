@@ -66,13 +66,13 @@ const tea=teaTime(scene,camera)
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
 const lots=[0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60,-70,70]
 let released=false,weather,offset=0,market=20
-const built=new Map()
+const built=new Map(),vents=[]
 function neighborhood(data){
   if(!weather){
     offset=lots[Object.keys(data.homes).indexOf(String(data.actor))]
     market-=offset
     plaza.value=market
-    weather=landscape(scene,offset,solid)
+    weather=landscape(scene,offset,solid,vents)
     for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
       const marker=group(x-offset,2.7,19.61)
       marker.rotation.y=Math.PI
@@ -103,6 +103,7 @@ function neighborhood(data){
     const x=lots[index]-offset, own=Number(id)===data.actor
     const house=group(x,0,3)
     frontage(house,index,own)
+    vents.push(house.userData.vent)
     paint(house,theme)
     built.set(id,{house,theme})
     if(own)paint(interior,theme)
@@ -233,7 +234,7 @@ renderer.setAnimationLoop(now=>{
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
-  weather?.(camera.position,still?0:ms*.001,released)
+  weather?.(camera.position,still?0:ms*.001,released,table.fire.on)
   clock.value=still?0:ms*.001
   drawWorld(prefs.quality)
   if(!tea.busy&&!table.busy)delivery.overlay(renderer)

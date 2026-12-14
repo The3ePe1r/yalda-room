@@ -8,7 +8,7 @@ export const release = Date.parse('2026-12-21T18:00:00+03:30')
 
 const assets = {
   '/':'index.html', '/room.js':'room.js', '/ui.js':'ui.js',
-  '/lighting.js':'lighting.js','/feast.js':'feast.js','/winter.js':'winter.js','/controls.js':'controls.js','/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
+  '/effects.js':'effects.js','/lighting.js':'lighting.js','/feast.js':'feast.js','/winter.js':'winter.js','/controls.js':'controls.js','/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
   '/three.module.js':'node_modules/three/build/three.module.js',
   '/three.core.js':'node_modules/three/build/three.core.js',
   '/items.webp':'../public/items.webp', '/font.woff2':'../public/body.woff2',

@@ -327,12 +327,8 @@ export function present(draw,n,x,y,z,wick){
     for(const i of [-1,0,1]){
       const h=i?.135:.218
       b(.085*i,.067+h/2,0,.071,h,.07,cream)
-      const flame=(paint)=> {
-        paint(0,.037,0,.027,.059,.03,'!#ff9b27',-.23)
-        paint(0,.024,.016,.02,.036,.014,'!#fff5a0')
-      }
-      if(wick)wick(x+.085*i,y+.067+h,z,flame)
-      else flame((a,j,d,...args)=>b(.085*i+a,.067+h+j,d,...args))
+      b(.085*i,.073+h,0,.006,.014,.006,dark)
+      wick?.(x+.085*i,y+.075+h,z)
     }
   }
   if(n===8){

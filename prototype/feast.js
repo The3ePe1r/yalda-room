@@ -1,3 +1,4 @@
+import {flame} from './effects.js'
 import * as T from './three.module.js'
 import {servingHand,group,build,wood,dark,gold,cream,red,blue,heat} from './models.js'
 
@@ -29,16 +30,11 @@ function stove(scene,solid){
     }
     for(let i=-3;i<=3;i++)b(i*.063,.332,.321,.032,.066,.028,iron)
   })
-  const flames=Array.from({length:11},(_,i)=>{
-    const flame=group(body,(i-5)*.064,.44,.384)
-    return build(flame,b=>{
-      b(0,.12,0,.065,.24,.022,'!#ee4920')
-      b(0,.068,.015,.054,.136,.013,'!#ffa638')
-      b(0,.028,.024,.039,.056,.009,'!#fff29a')
-    })
-  })
+  const flames=Array.from({length:11},(_,i)=>
+    flame(body,(i-5)*.064,.44,.384,.24,.046,.017))
   let on=true
   return {
+    get on(){return on},
     toggle(){return on=!on},
     tick(t){
       heat.value=on?1+.055*Math.sin(t*7):0
@@ -84,24 +80,73 @@ function melon(b,part){
   }
 }
 
-// A ruby half with five chambers separated by pale pith. The cut face is
-// tilted towards the guest, while the rind stays on the serving tray.
-function pomegranate(b){
-  for(let j=0;j<7;j++){
-    const r=[.051,.075,.096,.11,.119,.122,.119][j]
-    for(const a of [0,.785])b(0,.01+j*.018,0,r*1.72,.019,r*1.72,j<3?'#8f122b':'#c21432',0,a)
-  }
-  for(const a of [0,.785])b(0,.129,0,.189,.013,.189,'#ffdaa0',0,a)
-  for(let j=0;j<5;j++){
-    const angle=j*2*Math.PI/5
-    for(let k=0;k<6;k++){
-      const a=angle+(k%3-1)*.32,r=k<3?.054:.085
-      const x=r*Math.sin(a),z=r*Math.cos(a)
-      b(x,.146,z,.024,.024,.027,k%2?'#d70c35':'#a70029',0,a)
-      b(x-.004,.159,z,.009,.004,.012,'#ff7667',0,a)
+// The same glazed footed bowl in two sizes. Keep the rim hollow.
+function bowl(g,r){
+  const profile=[[0,0],[.5,0],[.5,.1],[.62,.16],[.83,.34],[1,.65],[1,.72],[.93,.72],[.77,.4],[.51,.21],[0,.21]]
+  const geometry=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x*r,y*r)),32)
+  const clay=new T.Mesh(geometry,new T.MeshBasicMaterial({color:'#ffdfb4'}))
+  g.add(clay)
+  build(g,b=>{
+    for(let i=0;i<32;i++){
+      const a=i*Math.PI/16
+      const tile=(d,y,w,h,c,angle=0)=>b(r*d*Math.sin(a),r*y,r*d*Math.cos(a),r*w,r*h,r*.065,c,angle,a)
+      tile(.51,.06,.11,.08,gold)
+      tile(.89,.43,.183,.16,blue)
+      tile(.96,.565,.2,.125,'#153e62')
+      tile(1,.69,.204,.062,gold)
+      tile(.955,.49,.108,.108,i%2?cream:'#42bdbc',.785)
     }
-    b(.025*Math.sin(angle),.146,.025*Math.cos(angle),.019,.025,.023,'#e01642',0,angle)
+  })
+}
+function arils(b,n,r,y,size){
+  for(let i=0;i<n;i++){
+    const a=2.4*i,d=r*Math.sqrt((i+.5)/n)
+    const x=d*Math.sin(a),z=d*Math.cos(a),h=y+size*(.6-i/n+.22*Math.sin(13*i))
+    b(x,h,z,size*.92,size*.86,size,['#bd0529','#ec2546','#930827','#de1033'][i%4],a*.13,a)
+    b(x-.004,h+size*.46,z,size*.33,size*.12,size*.37,'#ff968b',0,a)
   }
+}
+function pomegranate(scene){
+  const dish=group(scene,.075,.78,-.083),cup=group(scene,.075,.78,.208)
+  dish.userData.action=cup.userData.action='seeds'
+  bowl(dish,.194)
+  build(dish,b=>arils(b,102,.146,.11,.025))
+  const heap=build(group(dish),b=>arils(b,104,.165,.144,.028))
+  bowl(cup,.104)
+  const layers=group(cup)
+  servings(layers,(b,j)=>arils(b,24+j*6,.059+j*.011,.039+j*.019,.022))
+  const grains=layers.children[0]
+  // Cache full bounds before hiding the servings for the empty bowl.
+  grains.computeBoundingSphere()
+  grains.count=0
+  const stream=new T.InstancedMesh(new T.SphereGeometry(.011,7,5),new T.MeshBasicMaterial({color:'#d80935'}),28)
+  scene.add(stream)
+  stream.frustumCulled=false
+  stream.raycast=()=>{}
+  stream.count=0
+  const m=new T.Matrix4(),lip=new T.Vector3(),home=dish.position.clone()
+  const ease=x=>T.MathUtils.smoothstep(x,0,1)
+  function pour(u,still){
+    const lift=still?0:ease(u/.29)*ease((1-u)/.26)
+    dish.rotation.x=lift*.84
+    dish.position.copy(home)
+    dish.position.y+=lift*.304
+    dish.position.z+=lift*.036
+    lip.set(0,.14,.187).applyQuaternion(dish.quaternion).add(dish.position)
+    stream.count=0
+    for(let i=0;!still&&i<28;i++){
+      const f=(u-.28-.32*i/28)/.16
+      if(f<0||f>1)continue
+      m.makeTranslation(lip.x+.026*Math.sin(i*21),T.MathUtils.lerp(lip.y,.845,f*f),
+        T.MathUtils.lerp(lip.z,cup.position.z+.035*Math.cos(i*7),f))
+      stream.setMatrixAt(stream.count++,m)
+    }
+    stream.instanceMatrix.needsUpdate=true
+    const fill=ease((u-.42)/.34)
+    grains.count=2*Math.round(fill*layers.userData.portions[2]/2)
+    heap.position.y=-.036*fill
+  }
+  return {dish,cup,grains,heap,pour,portions:layers.userData.portions}
 }
 function fruit(b,part,orange){
   for(let j=part*4-6;j<part*4-2;j++){
@@ -165,15 +210,14 @@ export function feast(scene,camera,solid){
   const snacks=[]
   function add(name,x,y,z,draw,angle=0){
     const g=group(scene,x,y,z,angle)
-    if(name==='nuts'||name==='hafez'||name==='seeds')build(g,draw)
+    if(name==='nuts'||name==='hafez')build(g,draw)
     else servings(g,draw)
     g.userData.action=name
-    if(name==='seeds')g.rotation.x=.45
     snacks.push({g,home:g.position.clone(),rotation:g.quaternion.clone(),until:0})
   }
-  for(let i=0;i<6;i++)if(i!==4)add(i%3?'anar':'orange',(i%3-1)*.243,.778,i<3?-.132:.13,(b,j)=>fruit(b,j,i%3===0),.18*Math.sin(i*3.8))
+  for(const z of [-.132,.13])add('orange',-.243,.778,z,(b,j)=>fruit(b,j,true),z)
   for(const s of [-1,1])add('melon',s*.706,.747,-.165,melon)
-  add('seeds',0,.805,.094,pomegranate)
+  const fruitDish=pomegranate(scene),seeds=fruitDish.cup
   add('nuts',-.227,.747,.472,nuts)
   add('hafez',.204,.747,.474,divan,-.09)
   // The bowl stays on the korsi. Lift only a handful of kernels.
@@ -183,17 +227,9 @@ export function feast(scene,camera,solid){
     b(x,0,0,.04,.031,.072,j===1?'#bd6837':cream,0,j*.21)
     b(x,.014,0,.019,.016,.048,j===1?'#e99e51':'#93ad3c',0,j*.21)
   })
-  const seeds=group(scene)
-  servings(seeds,(b,j)=>{
-    for(let k=0;k<3;k++){
-      const x=(j-1)*.031,z=(k-1)*.028
-      b(x,0,z,.026,.023,.025,k%2?'#b30731':'#e62240',0,j*.63)
-      b(x-.004,.013,z,.01,.004,.009,'#ff9585')
-    }
-  })
   const cake=group(scene)
   servings(cake,sweet)
-  for(const food of [handful,cake,seeds]){
+  for(const food of [handful,cake]){
     food.visible=false
     food.children[0].raycast=()=>{}
   }
@@ -201,6 +237,7 @@ export function feast(scene,camera,solid){
   const destination=new T.Vector3(),rotation=new T.Quaternion(),tilt=new T.Quaternion()
   return {
     fire,
+    get pouring(){return !!current?.pour},
     get busy(){return !!current},
     sample(action,point){
       if(current)return false
@@ -211,13 +248,16 @@ export function feast(scene,camera,solid){
       return true
     },
     take(obj){
+      if(current)return false
+      if(obj===seeds||obj===fruitDish.dish){
+        current=fruitDish.grains.count
+          ? {g:seeds,start:time,home:seeds.position.clone(),rotation:seeds.quaternion.clone()}
+          : {pour:true,start:time}
+        return true
+      }
       const entry=snacks.find(s=>s.g===obj)
-      if(!entry||current||entry.until>time)return false
-      if(obj.userData.action==='seeds'){
-        seeds.position.copy(obj.position);seeds.position.y+=.154
-        seeds.visible=true
-        current={g:seeds,sample:true,home:seeds.position.clone(),rotation:seeds.quaternion.clone()}
-      }else if(obj.userData.action==='nuts'){
+      if(!entry||entry.until>time)return false
+      if(obj.userData.action==='nuts'){
         handful.position.set(-.227,.92,.472)
         handful.visible=true
         current={g:handful,sample:true,home:handful.position.clone(),rotation:handful.quaternion.clone()}
@@ -235,17 +275,28 @@ export function feast(scene,camera,solid){
         if(s.g.scale.x===1)s.until=0
       }
       if(!current)return
+      if(current.pour){
+        const u=still?1:Math.min(1,(t-current.start)/1.85)
+        fruitDish.pour(u,still)
+        if(u===1){
+          current=null
+          document.dispatchEvent(new Event('bowlReady'))
+        }
+        return
+      }
       const {g,start,home}=current,name=g.userData.action
       const book=name==='hafez'
-      const duration=book?1.05:(g===handful||g===seeds)?3.6:4.8
+      const duration=book?1.05:g===handful?3.6:4.8
       const u=Math.min(1,(t-start)/duration)
-      const lift=still?0:Math.sin(Math.PI/2*Math.min(1,u*(book?2:5)))**2
+      const returning=g===seeds?T.MathUtils.smoothstep(u,.91,1):0
+      const lift=still?0:(1-returning)*Math.sin(Math.PI/2*Math.min(1,u*(book?2:5)))**2
       const phase=Math.max(0,(u-.19)/.27)
       const bite=book||still?0:Math.sin(Math.PI*(phase%1))**4
-      const portions=g.userData.portions
+      const portions=g===seeds?fruitDish.portions:g.userData.portions
       if(portions){
         const eaten=Math.min(3,Math.floor(phase+.44))
-        g.children[0].count=portions[2-eaten]||0
+        const contents=g===seeds?fruitDish.grains:g.children[0]
+        contents.count=portions[2-eaten]||0
         if(eaten!==current.eaten){
           if(eaten)document.dispatchEvent(new CustomEvent('bite',{detail:eaten}))
           current.eaten=eaten
@@ -254,13 +305,19 @@ export function feast(scene,camera,solid){
       destination.set(book?.04:.082*(1-bite),book?-.125:(g===seeds||g===handful?-.152:-.221)+.043*bite,book?-.54:-.61+.28*bite)
         .applyQuaternion(camera.quaternion).add(camera.position)
       g.position.lerpVectors(home,destination,lift)
-      tilt.setFromEuler(new T.Euler(book?1.23:.25+.2*bite,book?0:-.48,book?0:.1+.12*bite))
+      tilt.setFromEuler(new T.Euler(book?1.23:g===seeds?.42+.61*bite:.25+.2*bite,book?0:-.48,book?0:.1+.12*bite))
       rotation.copy(camera.quaternion).multiply(tilt)
       g.quaternion.slerpQuaternions(current.rotation,rotation,lift)
       const left=portions?Math.min(3,Math.floor(phase+.44)):0
-      hand(g,lift*Math.min(1,(1-u)*11),.6+.34*bite,-left*(name==='melon'?.065:.03))
+      hand(g,lift*Math.min(1,(1-u)*11),.6+.34*bite,g===seeds?0:-left*(name==='melon'?.065:.03))
       if(u===1){
         g.position.copy(home);g.quaternion.copy(current.rotation)
+        if(g===seeds){
+          fruitDish.grains.count=0
+          fruitDish.heap.position.y=0
+          current=null
+          return
+        }
         if(portions)g.children[0].count=portions[2]
         if(!book)g.visible=false
         if(!book&&!current.sample)current.until=t+12

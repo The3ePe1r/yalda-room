@@ -1,3 +1,4 @@
+import {flame} from './effects.js'
 import * as T from './three.module.js'
 import {servingHand,build,present,parcel,envelope,blue,red,cream,gold} from './models.js'
 
@@ -9,7 +10,8 @@ export function catalog(){
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
   renderer.setSize(800,640)
   for(let n=0;n<20;n++){
-    const g=build(new T.Group(),b=>present(b,n,0,-.18,0))
+    const g=new T.Group()
+    build(g,b=>present(b,n,0,-.18,0,(x,y,z)=>flame(g,x,y,z)))
     g.rotation.set(.22,-.32,0)
     g.position.set(n%5*.5-1,.75-Math.floor(n/5)*.5,0)
     scene.add(g)
@@ -109,14 +111,9 @@ export function mail(scene,camera,canvas){
         star.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.fog=false}})
         letter.add(paper,star)
         const model=new T.Group(), flames=[]
-        build(model,b=>present(b,item.gift,0,-.18,0,(x,y,z,draw)=>{
-          const flame=build(new T.Group(),draw)
-          flame.position.set(x,y,z)
-          flames.push(flame)
-          model.add(flame)
-        }))
+        build(model,b=>present(b,item.gift,0,-.18,0,(x,y,z)=>flames.push(flame(model,x,y,z))))
         gift.add(model,build(new T.Group(),b=>parcel(b,0,0,0)))
-        gift.traverse(o=>{if(o.isMesh)o.layers.enable(1)})
+        gift.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
         boxes.set(item.id,{gift,letter,star,paper,flames,index,arrival:armed?now:0})
       }
       const entry=boxes.get(item.id)
