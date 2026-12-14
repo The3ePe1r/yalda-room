@@ -120,3 +120,7 @@ body.photo #pad{display:none}
   #welcome,#start,#copyPlate{margin:4px 0}
   #pad{bottom:12px;left:14px}
 }
+.fal{padding:18px 10px 24px;text-align:center;border:4px double #dbb268;border-radius:12px;background:radial-gradient(ellipse at top,#205854,#102a31);line-height:2;color:#fff0cc}
+.fal strong{display:block;color:#ffdc91;font-size:clamp(14px,3vw,19px);line-height:2.4}
+.fal p{color:#8fddc8;margin:14px auto 4px}
+.fal button{margin:15px auto}

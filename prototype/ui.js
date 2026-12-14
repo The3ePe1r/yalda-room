@@ -1,6 +1,6 @@
 import {prefs,lock,touch} from './controls.js'
 import {colors} from './winter.js'
-import {seated,update,toggle,near,life,delivery} from './room.js'
+import {table,seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -163,6 +163,16 @@ async function use(kind){
   if(held && id && id!==active && kind==='gift')return note('اول هدیهٔ توی دستت رو بذار')
   if(kind==='sit'){play(165,196);return note('برای بلند شدن حرکت کن')}
   if(kind==='tea'){play(440,554,659);return note('چای داغ، نوش جان!')}
+  if(kind==='hafez'){play(392,523);return}
+  if(['melon','anar','orange','nuts'].includes(kind)){
+    play(...({melon:[208,147],anar:[254,180],orange:[294,220],nuts:[129,162,117]})[kind])
+    return note('نوش جان!')
+  }
+  if(kind==='stove'){
+    const on=table.fire.toggle()
+    play(...(on?[165,247,330]:[196,130]))
+    return note(on?'بخاری روشن شد':'بخاری خاموش شد')
+  }
   if(kind==='cat'){life.wake();play(366,482,427);return}
   if(kind==='inventory')return bag()
   if(kind==='box')return mailbox()
@@ -254,3 +264,27 @@ $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()
 setInterval(sync,1100)
+
+const verses=[
+  ['یوسف گمگشته بازآید به کنعان غم مخور','کلبهٔ احزان شود روزی گلستان غم مخور','اگر از کسی دور افتادی، امشب برایش چند خط بنویس.'],
+  ['درخت دوستی بنشان که کام دل به بار آرد','نهال دشمنی برکن که رنج بی‌شمار آرد','با یک احوال‌پرسی ساده برای آشتی پیش‌قدم شو.'],
+  ['بر سر آنم که گر ز دست برآید','دست به کاری زنم که غصه سر آید','کاری را که به فردا می‌اندازی با یک قدم کوچک شروع کن.'],
+  ['سال‌ها دل طلب جام جم از ما می‌کرد','وان چه خود داشت ز بیگانه تمنا می‌کرد','پیش از جست‌وجوی راهی تازه، به تجربه‌های خودت برگرد.'],
+  ['بیا تا گل برافشانیم و می در ساغر اندازیم','فلک را سقف بشکافیم و طرحی نو دراندازیم','وقتشه ایده‌ای رو که توی دلت نگه داشتی با دوستی در میون بذاری.'],
+  ['دوش دیدم که ملائک در میخانه زدند','گل آدم بسرشتند و به پیمانه زدند','به خودت اجازهٔ اشتباه بده و دوباره امتحان کن.']
+]
+let lastVerse=-1
+function fortune(){
+  show('فال حافظ','<div class="fal"><p>چشم‌هات رو ببند و نیت کن…</p><button class="primary" type="button">دیوان رو باز کن</button></div>')
+  $('.fal button').onclick=()=>{
+    const i=lastVerse<0?Math.floor(Math.random()*verses.length):(lastVerse+1+Math.floor(Math.random()*(verses.length-1)))%verses.length
+    lastVerse=i
+    const [a,b,meaning]=verses[i]
+    $('.fal').innerHTML='<div>❖</div><strong>'+a+'<br>'+b+'</strong><p>برداشت از فال</p>'+meaning
+    play(330,494,660,784)
+  }
+}
+document.addEventListener('fortune',()=>{
+  if(dialog.open)dialog.addEventListener('close',fortune,{once:true})
+  else fortune()
+})

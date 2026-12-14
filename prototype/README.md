@@ -57,3 +57,13 @@ commerce, transport, engine adoption, or real identity integration.
 The isolated fixture DB keeps residents and old packages and adds deliveries and themes. Production has no migration. Stop both servers and switch back to the prior branch after
 saving work. Prior to any integration, agree on a tested backup/restore and
 additive ownership and placement mapping. Do not copy fixture data into D1.
+
+## Korsi interactions
+
+Sit by selecting a couch or bench, move to stand. Select a cup, a piece of
+fruit, a watermelon slice or the nuts on the korsi. For this local prototype,
+consumed fruit refills after 12 seconds of active play. The bowl stays put.
+Select the green book and open it to reveal one of six Hafez couplets with
+a separate, original interpretation. Select the heater beside the entrance
+to toggle its fire. These interactions are local, reset on reload and never
+change room ownership, inventory, mail or the release clock.

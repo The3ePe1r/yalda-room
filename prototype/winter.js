@@ -197,6 +197,7 @@ export function teaTime(scene,camera){
   scene.add(vapor)
   const puff=new T.Object3D(),mouth=new T.Vector3()
   return {
+    get busy(){return !!active},
     drink(cup){
       if(active)return false
       active=cup;start=time

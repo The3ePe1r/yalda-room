@@ -7,11 +7,13 @@ export function group(p,x=0,y=0,z=0,angle=0){
 }
 const cube=new T.BoxGeometry()
 // Vertex lighting keeps the cost of the lamp falloff independent of screen size.
+export const heat={value:1}
 const stone=new T.MeshBasicMaterial()
 export const plaza={value:20}
 stone.onBeforeCompile=shader=>{
   shader.uniforms.plaza=plaza
-  shader.vertexShader='uniform float plaza;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+  shader.uniforms.heat=heat
+  shader.vertexShader='uniform float heat;uniform float plaza;\n'+shader.vertexShader.replace('#include <color_vertex>',`
     #include <color_vertex>
     vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
     vec3 p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
@@ -25,6 +27,8 @@ stone.onBeforeCompile=shader=>{
     light+=vec3(1.,.53,.19)*3./(1.+dot(a,a));
     vec3 f=vec3(sign(p.x)*1.48,2.38,3.54)-p;
     light+=vec3(1.,.46,.13)*1.85/(.65+dot(f,f));
+    vec3 hearth=vec3(-2.67,.52,1.93)-p;
+    light+=vec3(1.,.32,.06)*.58*heat/(.44+dot(hearth,hearth));
     vColor.rgb*=light;
   `)
 }
@@ -99,9 +103,18 @@ function classic(b,n,x,y,z){
   if(n===2)return vase(b,x,y,z,.167,'#245699')
   if(n===15){
     vase(b,x,y,z,.097)
-    for(let i=0;i<9;i++){
+    for(let i=0;i<8;i++){
       const a=i*2.4
-      orb(b,x+Math.sin(a)*.1,y+.25+i%3*.04,z+Math.cos(a)*.1,.063,['#579443','#b5b532','#247355'][i%3])
+      b(x+.064*Math.sin(a),y+.216,z+.064*Math.cos(a),.068,.032,.144,i%2?'#579443':'#247355',0,a,-.38)
+    }
+    for(const i of [-1,0,1]){
+      const h=i?.292:.35
+      b(x+.045*i,y+.246,z,.014,h-.157,.016,'#468034',-.82*i)
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3
+        orb(b,x+.092*i+.038*Math.cos(a),y+h+.029*Math.sin(a),z+.025*Math.cos(2*a),.03,j%2?'#ef3547':'#ba1938')
+      }
+      orb(b,x+.092*i,y+h,z+.035,.021,gold)
     }
     return
   }
@@ -146,22 +159,9 @@ export function korsi(b){
   b(0,.675,0,2.1,.11,1.34,wood)
   b(0,.73,0,2.07,.03,1.32,'#bc6742')
   b(0,.76,0,.86,.036,.61,blue)
-  for(let i=0;i<8;i++){
-    const x=(i%3-1)*.22,z=(Math.floor(i/3)-1)*.17,y=.89+(i===7?.19:0)
-    orb(b,x,y,z,.111,i%3?'#b91331':'#ef762a')
-    b(x,y+.12,z,.067,.056,.067,'#632034',.45)
-    b(x-.045,y+.036,z+.101,.043,.043,.023,'#ff8362')
-  }
   for(const s of [-1,1]){
     b(s*.7,.765,.27,.34,.03,.3,cream)
     b(s*.7,.786,.27,.22,.012,.22,gold)
-    for(let i=-5;i<=5;i++){
-      const x=s*.698+i*.043,h=.21-Math.abs(i)*.032
-      b(x,.78,-.18,.044,.069,.16,'#246341')
-      b(x,.829,-.18,.044,.03,.16,cream)
-      b(x,.845+h/2,-.18,.044,h,.15,'#ed3840')
-      if(i%2===0)b(x,.85+h*.42,-.098,.018,.024,.016,dark)
-    }
     for(let i=0;i<3;i++){
       const x=s*(.48+i*.117),h=.32+i*.075
       b(x,.75+h/2,-.48,.085,h,.084,cream)
@@ -197,7 +197,14 @@ export function present(draw,n,x,y,z,wick){
     block(0,.11,0,.3,.22,.24,cream)
     for(let i=0;i<6;i++)block(0,.225+i*.022,0,.364-i*.055,.024,.29,i%2?red:wood)
     block(0,.066,.127,.067,.132,.024,blue)
-    for(const s of sides)block(.098*s,.13,.13,.06,.067,.022,'!#ffad38')
+    for(const s of sides){
+      block(.098*s,.13,.13,.077,.091,.022,wood)
+      block(.098*s,.13,.145,.05,.058,.013,'!#ffb039')
+      block(.098*s,.13,.154,.009,.06,.009,dark)
+      block(.098*s,.076,.149,.085,.014,.025,blue)
+    }
+    block(0,.01,0,.33,.02,.26,wood)
+    block(.019,.065,.143,.014,.014,.012,gold)
     block(.092,.285,-.062,.047,.13,.063,wood)
   }
   if(n===0){
@@ -249,7 +256,18 @@ export function present(draw,n,x,y,z,wick){
     jewel(b,0,.17,.063,.078,red)
     b(.064,.029,.068,.024,.058,.018,red)
   }
-  if(n===6)parcel(b,0,.161,0)
+  if(n===6){
+    b(0,.129,0,.314,.256,.288,'#10666d')
+    b(0,.25,0,.345,.068,.313,jade)
+    for(const s of sides){
+      b(0,.14,s*.158,.052,.28,.009,gold)
+      b(s*.174,.14,0,.008,.28,.052,gold)
+      b(.054*s,.32,0,.129,.05,.063,red,s*.45)
+      b(.062*s,.338,.034,.064,.016,.009,cream,s*.45)
+      b(0,.288,0,s===1?.342:.05,.009,s===1?.05:.308,gold)
+    }
+    jewel(b,0,.198,.162,.062,red)
+  }
   if(n===7){
     foot()
     for(const i of [-1,0,1]){
@@ -289,6 +307,8 @@ export function present(draw,n,x,y,z,wick){
     b(0,.135,.093,.316,.196,.021,dark)
     for(let i=0;i<7;i++)b(-.072,.068+i*.02,.116,.13,.009,.022,gold)
     b(.075,.178,.114,.125,.055,.017,jade)
+    for(let i=0;i<7;i++)b(.028+.016*i,.182,.128,.004,i%2?.014:.023,.007,cream)
+    b(.092,.17,.134,.008,.042,.008,red)
     for(const s of sides)b(.075+.038*s,.099,.125,.043,.043,.046,cream,.37)
     b(0,.3,0,.23,.024,.032,dark)
     for(const s of sides)b(.107*s,.273,0,.02,.063,.034,gold)
@@ -296,8 +316,18 @@ export function present(draw,n,x,y,z,wick){
   if(n===11)envelope((a,h,d,w,v,l,...args)=>b(a*.58,.12+h*.58,d*.58,w*.58,v*.58,l*.58,...args),red)
   if(n===12){
     foot();ring(.145,.222,gold)
-    orb(b,0,.222,0,.117,'#2464ad')
-    for(let i=0;i<12;i++)b(.084*Math.sin(i*1.8),.22+.068*Math.cos(i),.103,.049,.043,.038,i%2?jade:'#70c965',i)
+    for(let j=-4;j<=4;j++){
+      const w=Math.sqrt(22-j*j)*.049
+      b(0,.222+j*.025,0,w,.026,w*.82,j===4||j===-4?cream:'#215ca4')
+      b(0,.222+j*.025,0,w*.82,.026,w,'#2464ad')
+    }
+    const land=['01100110','11110111','01100100','00100010','00110011','01010010','11000110']
+    land.forEach((row,j)=>[...row].forEach((cell,i)=>{
+      if(cell==='0')return
+      const x=(i-3.5)*.023,y=(3-j)*.023
+      b(x,.222+y,Math.sqrt(.014-x*x-y*y),.025,.025,.038,j%2?jade:'#77b85a')
+    }))
+    b(0,.077,0,.038,.045,.03,gold)
   }
   if(n===13){
     for(let i=0;i<4;i++)b(0,.018+i*.026,0,.23+i*.047,.028,.14,i===2?gold:wood)
@@ -309,12 +339,23 @@ export function present(draw,n,x,y,z,wick){
     b(.046,.343,0,.092,.044,.024,red)
   }
   if(n===16){
-    foot();cottage(.51,.068);ring(.153,.222,'#9eceec',32)
+    foot();cottage(.51,.08);ring(.153,.222,'#9eceec',32)
+    b(0,.08,0,.193,.026,.148,'#e4faff')
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12
+      b(0,.222+.15*Math.cos(a),.15*Math.sin(a),.014,.042,.014,'#75a9c1',0,0,-a)
+    }
+    for(let j=0;j<4;j++)b(-.078,.285+.013*j,.106,.017,.022,.014,'!#ffffff',-.36)
     for(let i=0;i<12;i++)b(.106*Math.cos(i*2.4),.219+.08*Math.sin(i),.061*Math.cos(i),.015,.015,.016,'!#ffffff')
   }
   if(n===17){
     foot();orb(b,0,.159,0,.097,jade);orb(b,.071,.26,0,.067,blue)
-    b(.108,.272,.062,.021,.023,.012,dark)
+    for(const s of sides){
+      b(.098,.272,.06*s,.031,.034,.016,cream)
+      b(.103,.273,.07*s,.017,.021,.01,dark)
+      b(.049*s,.082,0,.014,.058,.019,gold)
+    }
+    b(.047,.149,.07,.078,.099,.037,cream,.28)
     b(.155,.245,0,.052,.028,.043,gold)
     b(-.107,.162,0,.15,.043,.052,blue,-.49)
     for(const s of sides)b(-.024,.173,s*.086,.142,.077,.034,navy,.42)
@@ -323,7 +364,11 @@ export function present(draw,n,x,y,z,wick){
     foot()
     for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++)
       if(i*i+j*j<=64&&(i-3)**2+(j-2)**2>51)b(i*.019,.221+j*.019,0,.02,.02,.063,gold)
-    jewel(b,.07,.245,.016,.061,blue)
+    b(-.036,.081,0,.021,.062,.027,wood)
+    b(.07,.304,0,.006,.119,.007,gold)
+    b(.07,.245,.006,.017,.11,.015,cream)
+    b(.07,.245,.006,.11,.017,.015,cream)
+    jewel(b,.07,.245,.016,.055,blue)
   }
   if(n===19)cottage(1,0)
   if([2,14,15].includes(n))classic(draw,n,x,y,z)
