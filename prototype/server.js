@@ -8,6 +8,7 @@ export const release = Date.parse('2026-12-21T18:00:00+03:30')
 
 const assets = {
   '/':'index.html', '/room.js':'room.js', '/ui.js':'ui.js',
+  '/app.webmanifest':'app.webmanifest',
   '/logo.svg':'logo.svg',
   '/sounds.js':'sounds.js',
   '/effects.js':'effects.js','/lighting.js':'lighting.js','/feast.js':'feast.js','/winter.js':'winter.js','/controls.js':'controls.js','/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
@@ -99,7 +100,7 @@ export function instance(file, now) {
     res.setHeader('Cache-Control','no-store')
     if(req.method==='GET' && Object.hasOwn(assets,req.url)){
       const path=assets[req.url]
-      res.setHeader('Content-Type',({svg:'image/svg+xml',css:'text/css',js:'text/javascript',html:'text/html; charset=utf-8',woff2:'font/woff2',webp:'image/webp'})[path.split('.').pop()])
+      res.setHeader('Content-Type',({webmanifest:'application/manifest+json',svg:'image/svg+xml',css:'text/css',js:'text/javascript',html:'text/html; charset=utf-8',woff2:'font/woff2',webp:'image/webp'})[path.split('.').pop()])
       return res.end(readFileSync(new URL(path,import.meta.url)))
     }
     try {

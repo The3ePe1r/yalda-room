@@ -40,7 +40,39 @@ export function controls(canvas,camera,delivery,hit,free){
     document.exitPointerLock?.()
   }
   document.querySelector('#pause').onclick=pause
+  const root=document.documentElement
+  const screenButton=document.querySelector('#fullscreen')
+  const help=document.querySelector('#screenHelp')
+  const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches
+  const full=()=>document.fullscreenElement||document.webkitFullscreenElement||installed()
+  const supported=!!(root.requestFullscreen&&document.fullscreenEnabled!==false||
+    root.webkitRequestFullscreen&&document.webkitFullscreenEnabled!==false)
+  function screenStatus(){
+    screenButton.hidden=!touch||!supported||!!full()
+    help.hidden=!touch||!!full()||supported
+    if(!help.hidden)help.textContent='برای بازی بدون نوار مرورگر، از منوی اشتراک‌گذاری یا مرورگر «افزودن به صفحهٔ اصلی» رو انتخاب کن و بازی رو از آیکونش باز کن.'
+  }
+  async function enterScreen(){
+    if(!touch||full()||!supported)return
+    try{
+      // Keep the request inside the tap, before any asynchronous work.
+      if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
+      else await root.webkitRequestFullscreen()
+    }catch{
+      help.hidden=false
+      help.textContent='مرورگر اجازهٔ تمام‌صفحه نداد. بازی رو در مرورگر اصلی گوشی باز کن و دوباره امتحان کن.'
+    }
+  }
+  screenButton.onclick=enterScreen
+  for(const name of ['fullscreenchange','webkitfullscreenchange']){
+    document.addEventListener(name,()=>{
+      screenStatus()
+      requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')))
+    })
+  }
+  screenStatus()
   document.querySelector('#start').onclick=()=>{
+    enterScreen()
     panel.hidden=true
     document.querySelector('#start').textContent='ادامهٔ بازی'
     document.querySelector('#headline').textContent='مکث'
