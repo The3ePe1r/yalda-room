@@ -11,13 +11,9 @@ import {createHash} from 'node:crypto'
 import {readdirSync} from 'node:fs'
 for(const [size,base64] of Object.entries(JSON.parse(readFileSync('pwa-icons.json','utf8'))))
   writeFileSync('dist/icon-'+size+'.png',Buffer.from(base64,'base64'))
-// Require the installed app on hosted builds only; local development is unchanged.
+// The installation prompt is advisory; the game always has a normal entrypoint.
 const page=readFileSync('dist/index.html','utf8')
-writeFileSync('dist/index.html',page
-  .replace('<html lang="fa" dir="rtl">','<html lang="fa" dir="rtl" class="pwa-required">')
-  .replace('<section id="installGate" hidden','<section id="installGate"')
-  .replace('<script src="/pwa.js"></script>','<script src="/pwa.js" data-required="true"></script>')
-  .replace('<script type="module" src="/ui.js"></script>',''))
+writeFileSync('dist/index.html',page.replace('<script src="/pwa.js"></script>','<script src="/pwa.js" data-hosted="true"></script>'))
 const hash=createHash('sha256')
 for(const name of readdirSync('dist').sort())if(name!=='sw.js')hash.update(name).update(readFileSync('dist/'+name))
 hash.update(readFileSync('dist/sw.js'))
