@@ -504,3 +504,81 @@ test('native install entrypoint is lightweight and preserves existing app identi
   assert.equal(manifest.prefer_related_applications,false)
   assert.ok(!read('./pwa.js').includes('event.preventDefault()'))
 })
+
+test('voice signaling allows a muted listener and isolates rooms and distance',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  const a={actor:1,name:'A'},b={actor:2,name:'B'},c={actor:3,name:'C'}
+  const va='a'.repeat(36),vb='b'.repeat(36),vc='c'.repeat(36),exchange='d'.repeat(36)
+  const pos={x:0,z:8,yaw:0}
+  let rows=updatePresence([],b,{...pos,voice:vb,voiceMic:true},10000).rows
+  const offer={to:2,session:vb,type:'offer',sdp:'v=0',exchange}
+  rows=updatePresence(rows,a,{...pos,voice:va,voiceMic:false,signals:[offer]},10001).rows
+  let response=updatePresence(rows,b,{...pos,voice:vb,voiceMic:true,signals:[{to:1,session:va,type:'answer',sdp:'v=0',exchange}]},10002)
+  assert.equal(response.players[0].voiceMic,false)
+  assert.equal(response.players[0].signal.type,'offer')
+  rows=response.rows
+  response=updatePresence(rows,a,{...pos,voice:va,voiceMic:false},10003)
+  assert.equal(response.players[0].voiceMic,true)
+  assert.equal(response.players[0].signal.type,'answer')
+  assert.equal(updatePresence(rows,c,{...pos,voice:vc,voiceMic:false},10004).players.find(p=>p.actor===1).voice,null)
+  assert.equal(updatePresence(rows,a,{...pos,x:25,voice:va,voiceMic:false},10005).players[0].signal,undefined)
+  assert.equal(updatePresence(rows,a,{...pos,home:1,z:2,voice:va,voiceMic:false},10005).players.length,0)
+  assert.equal(updatePresence(rows,b,{...pos,voice:vb,voiceMic:false},10005).players[0].voice,null)
+})
+
+test('receive-only WebRTC never requests microphone and answers a speaking peer',async()=>{
+  const {voiceRoom}=await import('./voice.js')
+  const names=['window','document','navigator','RTCPeerConnection','Audio']
+  const before=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]))
+  const doc=new EventTarget(),win=new EventTarget(),pcs=[]
+  doc.documentElement={dataset:{}}
+  win.isSecureContext=true
+  let requests=0,stops=0,submit
+  const track={readyState:'live',stop(){stops++}},mic={getTracks:()=>[track],getAudioTracks:()=>[track]}
+  class PC{
+    constructor(){this.iceGatheringState='complete';this.connectionState='new';this.tracks=[];this.transceivers=[];pcs.push(this)}
+    addTrack(track){this.tracks.push(track)}
+    addTransceiver(kind,opts){this.transceivers.push({kind,...opts})}
+    async createOffer(){return {type:'offer',sdp:'v=0\\r\\na=candidate:1'}}
+    async createAnswer(){return {type:'answer',sdp:'v=0\\r\\na=candidate:1'}}
+    async setLocalDescription(d){this.localDescription=d;this.signalingState=d.type==='offer'?'have-local-offer':'stable'}
+    async setRemoteDescription(d){this.remoteDescription=d;this.signalingState=d.type==='offer'?'have-remote-offer':'stable'}
+    close(){this.connectionState='closed'}
+  }
+  win.RTCPeerConnection=PC
+  const button={dataset:{},setAttribute(key,value){this[key]=value}}
+  try{
+    for(const [k,v] of Object.entries({document:doc,window:win,navigator:{mediaDevices:{async getUserMedia(){requests++;return mic}}},RTCPeerConnection:PC,Audio:class{pause(){}}}))Object.defineProperty(globalThis,k,{value:v,configurable:true})
+    const voice=voiceRoom(button,()=>{},()=>{},()=> 'street',(_a,_b,_c,fn)=>{submit=fn})
+    voice.listen()
+    assert.ok(voice.data().voice)
+    assert.equal(voice.data().voiceMic,false)
+    const speaker={actor:2,voice:'b'.repeat(36),voiceMic:true}
+    voice.update(1,[speaker])
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(pcs[0].transceivers,[{kind:'audio',direction:'recvonly'}])
+    assert.equal(pcs[0].tracks.length,0)
+    assert.equal(voice.data().signals[0].type,'offer')
+    assert.equal(requests,0)
+    voice.stop();voice.listen()
+    voice.update(3,[{...speaker,signal:{type:'offer',sdp:'v=0',exchange:'d'.repeat(36)}}])
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(pcs[1].tracks.length,0)
+    assert.equal(voice.data().signals[0].type,'answer')
+    assert.equal(requests,0)
+    button.onclick();await submit()
+    assert.equal(voice.data().voiceMic,true)
+    voice.update(1,[{...speaker,voiceMic:false}])
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(pcs[2].tracks.length,1)
+    assert.equal(requests,1)
+    button.onclick()
+    assert.equal(stops,1)
+    assert.equal(voice.data().voiceMic,false)
+    assert.ok(voice.data().voice)
+    assert.equal(button['aria-pressed'],'false')
+    voice.stop()
+  }finally{
+    for(const k of names)if(before[k])Object.defineProperty(globalThis,k,before[k]);else delete globalThis[k]
+  }
+})
