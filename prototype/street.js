@@ -16,6 +16,9 @@ export function street(data){
   })
   return {homes,plates,left,right,origin:plates.get(String(data.actor)),home,homeAt:plates.get(String(home))}
 }
+// Rebase the active room without changing the player's world position.
+export function rebaseX(x,oldOffset,newOffset){return x+oldOffset-newOffset}
+export function nearDoor(x,z,offset,lot){return Math.abs(x+offset-lot*10)<.7&&z>=3.3&&z<=4.3}
 export function nearby({left,right},center){
   const slots=[]
   for(let i=Math.max(left,center-8);i<=Math.min(right,center+8);i++)slots.push(i)
