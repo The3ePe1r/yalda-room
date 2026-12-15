@@ -44,3 +44,24 @@ export function nearby({left,right},center){
   for(let i=Math.max(left,center-8);i<=Math.min(right,center+8);i++)slots.push(i)
   return slots
 }
+
+// The same world-space road curve is used in the original village and all new lots.
+// Keep the square flat and the existing doorway/world coordinates unchanged.
+export function roadCenter(x){
+  const blend=Math.max(0,Math.min(1,(Math.abs(x-20)-10)/6))
+  return 8+.94*Math.sin(x*.18/.87)*blend
+}
+export const ROAD_STEP=.625
+export function roadSamples(left,right){
+  const samples=[]
+  for(let n=Math.round(left/ROAD_STEP);n<Math.round(right/ROAD_STEP);n++){
+    const x=(n+.5)*ROAD_STEP
+    samples.push({x,z:roadCenter(x),n})
+  }
+  return samples
+}
+// Distant scenery is independent of the last occupied lot. Stream a bounded
+// horizon on both sides, including behind the woodland at the end of the road.
+export function scenerySlots(center){
+  return Array.from({length:19},(_,i)=>center+i-9).filter(at=>Math.abs(at)>7)
+}
