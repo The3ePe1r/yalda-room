@@ -32,7 +32,8 @@ export function frontage(p,index,own,dynamicDoor=false){
       if(dynamicDoor){
         // A hollow shell leaves the open doorway unobstructed.
         for(const side of [-1,1])b(side*4.42,1.77,-3.12,.18,3.54,5.96,c)
-        b(0,1.77,-6.1,9,3.54,.18,c)
+        for(const side of [-1,1])b(side*2.8,1.77,-6.1,3.4,3.54,.18,c)
+        // Match the actual rear window opening, rather than sealing it.
       }else b(0,1.77,-3.12,9,3.54,5.96,c)
     }
     for(const s of [-1,1]){
