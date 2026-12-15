@@ -38,11 +38,13 @@ after restart. Only enter synthetic text. The demo has one furnished interior la
    move the stopped fixture database aside. Restore by moving it back while stopped.
 
 Use H to hide or restore the HUD. Each of the 15 local identities has one
-numbered home. Only your own interior is playable. Other clients see facade
-updates on state refresh. The opposite row is decorative. The server withholds
-letter bodies before release and prevents overlapping placements. All 20
-models share the original gift indices. Local keys are printed to the terminal
-on restart and never shared through the address directory.
+numbered home. You can enter your own home or a friend's home after the owner
+approves your visit request. Requests expire after two minutes; approved access
+lasts 30 minutes, supports up to eight guests, and can be revoked by the owner.
+Other clients see facade updates on state refresh. The opposite row is decorative.
+The server withholds letter bodies before release and prevents overlapping
+placements. All 20 models share the original gift indices. Local keys are
+printed to the terminal on restart and never shared through the address directory.
 
 ## Scope and rollback
 
@@ -141,6 +143,22 @@ Leaving or pausing sends a departure; missed departures expire from views
 after 12 seconds. Inactive records are pruned on the next presence write.
 This is small-group polling, not frame-accurate multiplayer. For larger
 audiences, measure Blob operations before considering a dedicated provider.
+
+### Owner-approved home visits
+
+Use «مقصد و پلاک‌ها» to select a friend's public house number. If you do not
+have permission yet, the game sends the owner a visit request and takes you to
+their doorstep. The owner opens «مهمان‌ها» and chooses whether to approve or
+reject the request. After approval, the visitor sees an «ورود به خانه» action
+in the destination list and can enter the shared interior. The owner can revoke
+a guest at any time; visitors can leave from the same destination menu.
+
+Requests expire after two minutes. A grant lasts 30 minutes and supports up to
+eight simultaneous guests. The live API validates every house-state and
+presence request against the owner's grant; changing a public plate or calling
+the endpoint directly does not bypass approval. Indoor presence is shared only
+with the owner and currently approved visitors. Private letters and account keys
+are not included in visitor state.
 
 ### Outdoor interactions
 Hosted sessions use the existing authenticated presence channel. T opens nearby chat, Space jumps and V opens microphone consent or disconnects. Messages expire from responses after 15 seconds. The private snapshot is pruned on subsequent writes, not by a scheduled deletion. Jump events appear on the next poll.
