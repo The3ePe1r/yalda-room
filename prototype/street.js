@@ -1,4 +1,4 @@
-import {districtAddress,cityWalkable,LEGACY_THROUGH,lotKey} from './districts.js'
+import {districtAddress,cityWalkable,LEGACY_THROUGH,lotKey} from './alley-district-map.js'
 // Alternate left and right from the first lot, without moving existing homes.
 export function lot(index){
   return index===0?0:Math.ceil(index/2)*(index%2?-1:1)

@@ -847,7 +847,7 @@ test('desktop shortcuts cover each panel, taxi actions and contextual interactio
 })
 
 test('four named neighborhoods reserve two-sided lots and preserve all existing unmarked houses',async()=>{
-  const {DISTRICTS,districtAddress,districtLot,cityBlock,cityWalkable,toRoom,fromRoom,LEGACY_THROUGH}=await import('./districts.js')
+  const {DISTRICTS,districtAddress,districtLot,cityBlock,cityWalkable,toRoom,fromRoom,LEGACY_THROUGH}=await import('./alley-district-map.js')
   assert.deepEqual(DISTRICTS.map(d=>d.name),['انارستان','سروستان','فانوس','مهتاب'])
   const world=[{actor:LEGACY_THROUGH,hash:'old',name:'قدیمی',personal:true,theme:0,sent:[],inbox:[]}]
   // A pre-release account with a higher plate stays put as well.
@@ -880,7 +880,7 @@ test('four named neighborhoods reserve two-sided lots and preserve all existing 
   }
 })
 test('new district taxi routes are connected, remain on the walkable map, and preserve the original street',async()=>{
-  const {DISTRICTS,cityBlock,cityWalkable,cityCamp,LEGACY_THROUGH}=await import('./districts.js')
+  const {DISTRICTS,cityBlock,cityWalkable,cityCamp,LEGACY_THROUGH}=await import('./alley-district-map.js')
   const {taxiRoute,taxiPosition,campSeat,allCamps}=await import('./city.js')
   const {updatePresence}=await import('./presence.js')
   const maxPlate=LEGACY_THROUGH+256
@@ -902,7 +902,7 @@ test('new district taxi routes are connected, remain on the walkable map, and pr
 })
 
 test('city collision footprints, civic landmarks and both door orientations agree with the rendered lot grid',async()=>{
-  const {districtLot,districtLotAt,cityBlock,fromRoom,toRoom,districtDoorNear,districtLandmarkSolid,cityCamp,cityZone}=await import('./districts.js')
+  const {districtLot,districtLotAt,cityBlock,fromRoom,toRoom,districtDoorNear,districtLandmarkSolid,cityCamp,cityZone}=await import('./alley-district-map.js')
   for(let k=0;k<4;k++){
     const block=cityBlock(k),camp=cityCamp(k)
     assert.ok(cityZone(block.x,block.z))
@@ -927,5 +927,45 @@ test('new district rendering uses a shared exterior frame, public routes, and on
   assert.match(room,/doorwayAction\('walkEntry:'\+h\.id\)/)
   assert.match(ui,/type==='walkEntry'\?enterHouse\(\):use\('door'\)/)
   assert.match(ui,/hosted\?taxiRequest\(place,label\):travel\(place\)/)
-  assert.match(build,/'districts'/)
+  assert.match(build,/'alley-district-map'/)
+})
+
+test('city browser modules parse and district ground generates finite deterministic geometry',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {spawnSync}=await import('node:child_process')
+  const {fileURLToPath}=await import('node:url')
+  const {runInNewContext}=await import('node:vm')
+  const {cityBlock,districtLot,lotKey,BLOCK_CAPACITY,districtRoads}=await import('./alley-district-map.js')
+  for(const name of ['room.js','ui.js','taxi.js','village.js','alley-district-map.js','city.js','street.js','controls.js','build-live.js']){
+    const check=spawnSync(process.execPath,['--check',fileURLToPath(new URL(name,import.meta.url))],{encoding:'utf8'})
+    assert.equal(check.status,0,name+': '+check.stderr)
+  }
+  const source=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+  const draws=[]
+  const group=(_parent,x=0,y=0,z=0)=>({position:{x,y,z},userData:{}})
+  const build=(root,draw)=>draw((...args)=>draws.push(args))
+  const noop=()=>{}
+  const colors=Object.fromEntries(['wood','dark','blue','gold','cream','red','snow'].map(k=>[k,k]))
+  const context={...colors,group,build,jewel:noop,lamp:noop,arch:noop,vase:noop,present:noop,parcel:noop,envelope:noop,districtLot,lotKey,BLOCK_CAPACITY}
+  runInNewContext(source.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.generate={districtGround,districtRoadGeometry,districtHouseStyle}',context)
+  function checkDraws(){
+    for(const args of draws){
+      assert.ok(args.slice(0,6).every(Number.isFinite),JSON.stringify(args))
+      assert.ok(args.slice(3,6).every(v=>v>0),JSON.stringify(args))
+      assert.equal(typeof args[6],'string')
+    }
+    return JSON.stringify(draws)
+  }
+  const styles=new Set()
+  for(let i=0;i<4;i++){
+    const block=cityBlock(i)
+    draws.length=0;context.generate.districtGround({},block,new Set())
+    const geometry=checkDraws(),count=draws.length
+    assert.ok(count>400)
+    draws.length=0;context.generate.districtGround({},block,new Set());assert.equal(checkDraws(),geometry)
+    draws.length=0;context.generate.districtGround({},block,new Set([lotKey(districtLot(i,0,0))]));assert.ok(draws.length<count);checkDraws()
+    styles.add(geometry)
+  }
+  assert.equal(styles.size,4)
+  draws.length=0;context.generate.districtRoadGeometry({},districtRoads());assert.ok(draws.length>100);checkDraws()
 })

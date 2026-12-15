@@ -1,7 +1,7 @@
 // Shared city primitives. The future district allocator is intentionally opt-in:
 // existing accounts and their world coordinates remain unchanged until migration approval.
 import {lot,roadCenter,ROAD_STEP} from './street.js'
-import {cityBlocks,cityCamp,cityRoads,projectRoad,GATE_X,LEGACY_THROUGH} from './districts.js'
+import {cityBlocks,cityCamp,cityRoads,projectRoad,GATE_X,LEGACY_THROUGH} from './alley-district-map.js'
 export const DISTRICT_CAPACITY=32
 export const SQUARE={id:'square',name:'میدان انار',x:20,z:8}
 const names=['سرو','انارستان','چنار','ماهتاب','برف‌دانه','نارون','ترنج','فانوس']

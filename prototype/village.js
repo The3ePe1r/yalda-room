@@ -1,7 +1,7 @@
 import {mist} from './effects.js'
 import {roadSamples,ROAD_STEP} from './street.js'
 import {CAMPS} from './city.js'
-import {districtLot,BLOCK_CAPACITY,lotKey} from './districts.js'
+import {districtLot,BLOCK_CAPACITY,lotKey} from './alley-district-map.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'

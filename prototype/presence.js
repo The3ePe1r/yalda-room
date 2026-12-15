@@ -1,4 +1,4 @@
-import {cityWalkable,LEGACY_THROUGH} from './districts.js'
+import {cityWalkable,LEGACY_THROUGH} from './alley-district-map.js'
 import {snowballPath} from './street.js'
 import {claimCampSeat} from './city.js'
 // A short-lived snapshot, completely separate from letters and house records.

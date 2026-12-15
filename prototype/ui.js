@@ -6,7 +6,7 @@ import {taxiRequest,taxiAction,taxiInfo,requestCampSeat,confirmCampSeat,syncTime
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {allCamps} from './city.js'
-import {DISTRICTS,cityBlocks,districtAddress,LEGACY_THROUGH} from './districts.js'
+import {DISTRICTS,cityBlocks,districtAddress,LEGACY_THROUGH} from './alley-district-map.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('#gameDialog'),form=dialog.querySelector('#gameForm'),dialogContent=form.querySelector('#gameDialogContent'),dialogTitle=form.querySelector('#gameDialogTitle')

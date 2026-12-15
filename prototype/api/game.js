@@ -1,4 +1,4 @@
-import {LEGACY_THROUGH} from '../districts.js'
+import {LEGACY_THROUGH} from '../alley-district-map.js'
 import {updatePresence} from '../presence.js'
 import {get,put} from '@vercel/blob'
 import {createHash,randomUUID} from 'node:crypto'

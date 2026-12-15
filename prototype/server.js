@@ -12,7 +12,7 @@ const assets = {
   '/logo.svg':'logo.svg',
   '/tehran.js':'tehran.js',
   '/people.js':'people.js',
-  '/street.js':'street.js', '/districts.js':'districts.js','/city.js':'city.js','/taxi.js':'taxi.js','/voice.js':'voice.js','/pwa.js':'pwa.js','/release-update.js':'release-update.js',
+  '/street.js':'street.js', '/alley-district-map.js':'alley-district-map.js','/city.js':'city.js','/taxi.js':'taxi.js','/voice.js':'voice.js','/pwa.js':'pwa.js','/release-update.js':'release-update.js',
   '/sounds.js':'sounds.js',
   '/effects.js':'effects.js','/lighting.js':'lighting.js','/feast.js':'feast.js','/winter.js':'winter.js','/controls.js':'controls.js','/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
   '/three.module.js':'node_modules/three/build/three.module.js',

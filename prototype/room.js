@@ -11,7 +11,7 @@ import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,roadCenter} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery,campScene,districtGround,districtRoadGeometry,districtHouseStyle} from './village.js'
 import {campSeat,allCamps} from './city.js'
-import {DISTRICTS,cityBlock,cityBlocks,cityRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './districts.js'
+import {DISTRICTS,cityBlock,cityBlocks,cityRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './alley-district-map.js'
 import {taxiController} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -742,6 +742,7 @@ function free(x,z){
       return false
     }
   }
+  if(activeDistrict&&!districtInterior&&z<3.35)return false
   if(z< -2.26 || (z<3.32 && Math.abs(x)>4.09))return false
   const worldX=x+offset
   const post=Math.round(worldX/10)
