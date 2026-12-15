@@ -83,3 +83,29 @@ test('two isolated houses, retry, release and offline restart',async t=>{
   assert.deepEqual((await call(next.b,'state')).received,{
     ...item,design:1,gift:2,slot:11,opened:1,collected:1,seen:1,sender:17})
 })
+
+test('local homes only admit visitors after the owner approves them',async t=>{
+  const path=mkdtempSync(tmpdir()+'/yalda-visits-')+'/fixture.db'
+  const {keys,server}=instance(path,()=>Date.now())
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>{if(server.listening)server.close()})
+  const ownerKey=[...keys].find(([,actor])=>actor===17)[0]
+  const guestKey=[...keys].find(([,actor])=>actor===42)[0]
+  async function call(key,action,data={}){
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/'+action,{
+      method:'POST',headers:{authorization:key},body:JSON.stringify(data)})
+    return {status:response.status,data:await response.json()}
+  }
+  const owner=(await call(ownerKey,'state')).data
+  const guest=(await call(guestKey,'state')).data
+  assert.equal((await call(guestKey,'state',{home:owner.actor})).status,403)
+  assert.equal((await call(guestKey,'visitRequest',{to:owner.actor})).data.pending,true)
+  const request=(await call(ownerKey,'state')).data.visitRequests[0]
+  assert.equal(request.actor,guest.actor)
+  assert.equal((await call(ownerKey,'visitRespond',{id:request.id,accept:true})).data.accepted,true)
+  assert.equal((await call(guestKey,'state',{home:owner.actor})).data.home,owner.actor)
+  assert.equal((await call(ownerKey,'state')).data.visitors[0].actor,guest.actor)
+  await call(ownerKey,'visitRevoke',{visitor:guest.actor})
+  assert.equal((await call(guestKey,'state',{home:owner.actor})).status,403)
+})
