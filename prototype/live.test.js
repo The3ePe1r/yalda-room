@@ -993,7 +993,7 @@ test('remote taxi prediction follows road, stops at endpoints and carries passen
   const exit={...base,phase:'exiting'}
   assert.equal(taxiPassengerPose(exit,remoteTaxiPose(exit,0)).inside,1)
   assert.equal(taxiPassengerPose(exit,remoteTaxiPose(exit,.9)).inside,0)
-  assert.equal(taxiPassengerPose({...base,phase:'departing'},move),null)
+  assert.equal(taxiPassengerPose({...base,phase:'departing'},remoteTaxiPose({...base,phase:'departing'},1)),null)
   assert.equal(remoteTaxiPose({...base,phase:'departing',direction:-1,endX:0},1).x,13)
 })
 test('taxi replication connects server snapshots to remote car and avatar animation without new storage',async()=>{
