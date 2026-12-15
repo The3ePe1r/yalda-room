@@ -29,6 +29,10 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     const host=world.find(p=>p.actor===requestedHome)
     if(!host)return
     let entered=false
+    if(requestedHome===actor&&action==='join'&&player.visitingHome!=null){
+      delete player.visitingHome
+      entered=true
+    }
     if(requestedHome!==actor){
       if(input.enter===true){
         if(!host.doorOpen)return result({error:'در خانه بسته است.'},false)
