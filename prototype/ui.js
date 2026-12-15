@@ -535,7 +535,7 @@ $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
 
 if(hosted){
-  let active=false,busy=false,last=0,chat='',jump=false,lastChat=-Infinity,wasOutside=false
+  let active=false,busy=false,last=0,chat=null,jump=false,lastChat=-Infinity,scope=null
   const seen=new Set()
   let pendingEmote=null,lastEmote=-Infinity
   const emotes={wave:'👋 دست تکون دادن',dance:'♫ رقصیدن',laugh:'😄 خندیدن',bow:'سلام کردن',sit:'نشستن'}
@@ -554,7 +554,20 @@ if(hosted){
       presence()
     }
   }
-  const voice=voiceRoom($('#voice'),note,presence,outsidePosition,show)
+  const voice=voiceRoom($('#voice'),note,presence,emoteLocation,show)
+  function refreshScope(){
+    const current=emoteLocation()
+    if(current!==scope){
+      voice.stop()
+      $('#feed').replaceChildren()
+      seen.clear()
+      chat=null
+      jump=false
+      pendingEmote=null
+      scope=current
+    }
+    return current
+  }
   function line(name,text){
     const el=document.createElement('div')
     el.textContent=name+' ◂ '+text
@@ -564,73 +577,71 @@ if(hosted){
     setTimeout(()=>el.remove(),8500)
   }
   $('#chat').onclick=()=>{
-    if(!outsidePosition()||dialog.open)return
-    show('گفت‌وگو در کوچه','<label>پیامت رو بازیکن‌های نزدیک می‌بینن<input name="message" maxlength="140" required autofocus autocomplete="off"></label>','ارسال',async f=>{
+    const loc=refreshScope()
+    if(loc==null||dialog.open)return
+    show(loc==='street'?'گفت‌وگو در کوچه':'گفت‌وگو در خانه','<label>پیامت رو بازیکن‌های همین محیط می‌بینن<input name="message" maxlength="140" required autofocus autocomplete="off"></label>','ارسال',async f=>{
       const text=f.get('message').trim()
       if(!text)throw Error('یه پیام بنویس.')
       if(chat||performance.now()-lastChat<1300)throw Error('یه لحظه صبر کن.')
-      chat=text
+      if(emoteLocation()!==loc)throw Error('محیط عوض شده؛ دوباره پیام بنویس.')
+      chat={text,loc}
       presence()
     })
   }
   document.addEventListener('leap',()=>{if(outsidePosition()){jump=true;presence()}})
-  function clearOutdoor(){
+  function clearStreet(){
     voice.stop()
     $('#feed').replaceChildren()
-    chat=''
+    chat=null
     jump=false
-    wasOutside=false
-  }
-  function clearStreet(){
-    clearOutdoor()
+    pendingEmote=null
     showNeighbors([])
   }
   async function presence(){
     if(!state||busy)return
+    const current=refreshScope()
     const location=presencePosition(state.home)
     const outdoors=!!outsidePosition()
     if(!location){
       clearStreet()
       if(!active)return
     }
-    if(!outdoors&&wasOutside)clearOutdoor()
-    wasOutside=outdoors
     busy=true
     active=!!location
-    const sent=outdoors?chat:''
+    const sent=chat?.loc===current?chat:null
     if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??'street')))pendingEmote=null
     const sentEmote=pendingEmote
-    const packet=location?{...location,...(outdoors?voice.data():{}),chat:outdoors?chat:'',jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{})}:{leave:true}
+    const packet=location?{...location,...voice.data(),chat:sent?.text||'',jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{})}:{leave:true}
     jump=false
     try{
       const data=await api('presence',packet)
       last=Date.now()
       if(sentEmote===pendingEmote)pendingEmote=null
-      if(!presencePosition(state.home)){clearStreet();return}
-      if(sent){
-        chat=''
+      if(emoteLocation()!==current){refreshScope();showNeighbors([]);return}
+      if(!location){clearStreet();return}
+      if(sent&&chat===sent){
+        chat=null
         lastChat=performance.now()
-        line('من',sent)
+        line('من',sent.text)
       }
       showNeighbors(data.players)
-      if(outdoors)voice.update(state.actor,data.players)
+      voice.update(state.actor,data.players)
       for(const player of data.players)for(const m of player.messages||[]){
         const key=player.actor+'-'+m.at
         if(seen.has(key))continue
         seen.add(key)
         setTimeout(()=>seen.delete(key),30000)
-        if(outdoors)line(player.name,m.text)
+        line(player.name,m.text)
       }
     }catch(err){
-      if(sent){chat='';note('ارسال پیام تأیید نشد.')}
+      if(sent&&chat===sent){chat=null;note('ارسال پیام تأیید نشد.')}
       if(err.status===403&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
       if(Date.now()-last>12000)clearStreet()
     }finally{busy=false}
   }
   setInterval(()=>{
-    const outside=!!outsidePosition()
-    if(!outside&&!$('#social').hidden)clearOutdoor()
-    $('#social').hidden=!outside
+    const current=refreshScope()
+    $('#social').hidden=current==null||delivery.placing
     $('#emote').hidden=emoteLocation()==null||delivery.placing
   },150)
   setInterval(presence,1600)
