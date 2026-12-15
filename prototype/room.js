@@ -226,12 +226,14 @@ export function travel(place){
   stream()
   return true
 }
-export function enterHouse(){
+export function enterHouse(actor){
   if(!layout)return false
   delete camera.userData.seat
   doorOpen=false
   windowOpen=true
-  camera.position.set(0,1.59,2.17)
+  const spots=[[-2.2,1.5],[2.2,1.5],[-2.2,-1.5],[2.2,-1.5],[-1.5,2.4],[1.5,2.4],[-1.5,-2.1],[1.5,-2.1]]
+  const [x,z]=spots[Math.abs(Number(actor)||0)%spots.length]
+  camera.position.set(x,1.59,z)
   camera.rotation.set(-.164,0,0,'YXZ')
   stream(true)
   return true
