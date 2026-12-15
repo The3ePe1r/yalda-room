@@ -213,7 +213,9 @@ export function feast(scene,camera,solid){
     if(name==='nuts'||name==='hafez')build(g,draw)
     else servings(g,draw)
     g.userData.action=name
-    snacks.push({g,home:g.position.clone(),rotation:g.quaternion.clone(),until:0})
+    const entry={g,home:g.position.clone(),rotation:g.quaternion.clone(),until:0}
+    snacks.push(entry)
+    return entry
   }
   for(const z of [-.132,.13])add('orange',-.243,.778,z,(b,j)=>fruit(b,j,true),z)
   for(const s of [-1,1])add('melon',s*.706,.747,-.165,melon)
@@ -237,6 +239,23 @@ export function feast(scene,camera,solid){
   const destination=new T.Vector3(),rotation=new T.Quaternion(),tilt=new T.Quaternion()
   return {
     fire,
+    // Reuse the exact household food generators and the original eating animation.
+    addCampFood(name,x,y,z,angle=0){
+      const recipes={orange:(b,j)=>fruit(b,j,true),anar:(b,j)=>fruit(b,j,false),melon,nuts,cake:sweet}
+      let entry
+      if(name==='seeds'){
+        const g=group(scene,x,y,z,angle)
+        g.userData.action='seeds'
+        bowl(g,.194);build(g,b=>{arils(b,102,.146,.11,.025);arils(b,104,.165,.144,.028)})
+        entry={g,home:g.position.clone(),rotation:g.quaternion.clone(),until:0}
+        snacks.push(entry)
+      }else if(recipes[name])entry=add(name,x,y,z,recipes[name],angle)
+      if(entry)entry.camp=true
+      return entry?.g
+    },
+    rebaseCamp(delta){
+      for(const entry of snacks)if(entry.camp){entry.home.x+=delta;entry.g.position.x+=delta}
+    },
     get pouring(){return !!current?.pour},
     get busy(){return !!current},
     sample(action,point){
@@ -258,7 +277,7 @@ export function feast(scene,camera,solid){
       const entry=snacks.find(s=>s.g===obj)
       if(!entry||entry.until>time)return false
       if(obj.userData.action==='nuts'){
-        handful.position.set(-.227,.92,.472)
+        handful.position.copy(obj.position);handful.position.y+=.173
         handful.visible=true
         current={g:handful,sample:true,home:handful.position.clone(),rotation:handful.quaternion.clone()}
       }else current=entry

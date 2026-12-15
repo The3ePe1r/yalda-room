@@ -230,10 +230,12 @@ function china(parent){
   })
 }
 
-function teaGlass(scene,side){
-  const plate=group(scene,side*.7,.746,.27)
+function teaGlass(scene,side,at=null){
+  const x=at?.x??side*.7,y=at?.y??.763,z=at?.z??.27
+  const plate=group(scene,x,y-.017,z)
   china(plate)
-  const cup=group(scene,side*.7,.763,.27)
+  const cup=group(scene,x,y,z)
+  cup.userData.plate=plate
   cup.userData.home=cup.position.clone()
   cup.userData.action='tea'
   const shell=turned([[0,0],[.066,0],[.072,.006],[.07,.014],...profile,
@@ -337,7 +339,7 @@ function teaGlass(scene,side){
     pos.needsUpdate=tints.needsUpdate=true
   }
   cup.userData.fill(.173,0)
-  const sugar=group(scene,side*.811,.814,.32,.4*side)
+  const sugar=group(scene,x+side*.111,y+.051,z+.05,.4*side)
   sugar.userData.action='sugar'
   sugar.userData.home=sugar.position.clone()
   build(sugar,b=>{
@@ -358,6 +360,19 @@ export function teaTime(scene,camera){
   const vapor=mist(scene,32,'#fff6ea',.19)
   const puff=new T.Object3D(),mouth=new T.Vector3()
   return {
+    addCampCup(x,y,z,side=1){
+      const cup=teaGlass(scene,side,{x,y,z})
+      cup.userData.camp=true
+      cups.push(cup)
+      return cup
+    },
+    rebaseCamp(delta){
+      for(const cup of cups)if(cup.userData.camp){
+        cup.position.x+=delta;cup.userData.home.x+=delta
+        cup.userData.plate.position.x+=delta
+        cup.userData.sugar.position.x+=delta;cup.userData.sugar.userData.home.x+=delta
+      }
+    },
     get busy(){return !!(active||dropping)},
     sweeten(cube){
       if(active||dropping||!cube.visible)return false

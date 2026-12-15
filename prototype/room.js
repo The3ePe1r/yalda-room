@@ -124,6 +124,16 @@ function neighborhood(data){
     exteriorObstacleStart=obstacles.length
     plaza.value=market
     weather=landscape(scene,offset,solid,vents)
+    // Original food meshes, real portions and animated glass/sugar controllers.
+    for(const [x,z] of [[-48,26],[-32,26]]){
+      const y=x===-48?.778:.787
+      for(const [name,dx,dz,angle] of [
+        ['melon',-.34,-.53,.1],['orange',.28,-.48,.2],['anar',.29,-.13,0],
+        ['nuts',-.31,.13,0],['seeds',.29,.37,0],['cake',-.28,.67,0]
+      ])table.addCampFood(name,x+dx-offset,y,z+dz,angle)
+      tea.addCampCup(x-.29-offset,y+.016,z-.92,-1)
+      tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
+    }
     const campSign=group(CAMP_AREA.x-offset,2.85,13.1);exteriorMarkers.push(campSign)
     campSign.rotation.y=Math.PI
     sign(0,0,0,'کمپ شب‌نشینی',campSign).scale.set(1.65,1.35,1)
@@ -160,6 +170,7 @@ function neighborhood(data){
     market=20-offset
     plaza.value=market
     weather.rebase(delta)
+    table.rebaseCamp(delta);tea.rebaseCamp(delta)
     for(const marker of exteriorMarkers)marker.position.x+=delta
     for(const obstacle of obstacles.slice(exteriorObstacleStart))obstacle[0]+=delta
     for(const end of woods){end.root.position.x+=delta;if(end.target!==null)end.target+=delta}
@@ -512,8 +523,8 @@ function hit(x,y,expected){
       if(o.userData.action){
         const action=o.userData.action
         if(expected&&action.split(':')[0]!==expected&&!(expected==='door'&&action.startsWith('entry:')))return
-        if(['hafez','anar','orange','nuts','seeds','melon','stove'].includes(action) && h.distance>3.5)return
-        if(['hafez','anar','orange','nuts','seeds','melon'].includes(action) && (tea.busy||!table.take(o)))return
+        if(['hafez','anar','orange','nuts','seeds','melon','cake','stove'].includes(action) && h.distance>3.5)return
+        if(['hafez','anar','orange','nuts','seeds','melon','cake'].includes(action) && (tea.busy||!table.take(o)))return
         if(action==='bakery'||action==='roaster'){
           const side=action==='bakery'?-1:1
           const counter=new T.Vector3(market+side*8.74,1.52,Math.max(13,Math.min(19.2,h.point.z)))

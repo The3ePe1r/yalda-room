@@ -872,7 +872,7 @@ test('new camp browser modules parse and preserve existing home layout',async()=
   const {readFileSync}=await import('node:fs')
   const {spawnSync}=await import('node:child_process')
   const {fileURLToPath}=await import('node:url')
-  for(const name of ['room.js','ui.js','village.js','city.js','street.js','presence.js','sounds.js']){
+  for(const name of ['room.js','ui.js','village.js','city.js','street.js','presence.js','sounds.js','camp-music.js','feast.js','winter.js']){
     const result=spawnSync(process.execPath,['--check',fileURLToPath(new URL(name,import.meta.url))],{encoding:'utf8'})
     assert.equal(result.status,0,name+': '+result.stderr)
   }
@@ -882,4 +882,37 @@ test('new camp browser modules parse and preserve existing home layout',async()=
   assert.match(v,/SQUARE_FIRES\.map/)
   assert.match(v,/complexCamp\(land,offset,solid\)/)
   assert.equal(street({live:true,actor:122,homes:{122:'A'},themes:{}}).origin,lot(21))
+})
+
+test('camp uses original household food and tea controllers, tall gate and radio rather than instruments',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const v=read('./village.js'),r=read('./room.js'),f=read('./feast.js'),w=read('./winter.js'),u=read('./ui.js')
+  assert.match(v,/arch\(b,0,5\.05,-7\.2,6\.1,1\.2,wood\)/)
+  assert.ok(!v.includes("'strings',b=>")&&!v.includes("'drum',b=>"))
+  assert.match(v,/radio=action\([^)]*'music'/)
+  assert.match(r,/table\.addCampFood/)
+  assert.match(r,/tea\.addCampCup/)
+  assert.match(f,/orange:\(b,j\)=>fruit\(b,j,true\)/)
+  assert.match(w,/const cup=teaGlass\(scene,side,\{x,y,z\}\)/)
+  assert.match(u,/createPlayer\(\(\)=>false\)/)
+  assert.match(u,/createCampMusic\(\)/)
+  assert.match(u,/music\.stop\(\)/)
+})
+test('three original night music compositions have distinct audible bounded waveforms',async()=>{
+  const {TRACKS,renderTrack}=await import('./camp-music.js')
+  assert.equal(TRACKS.length,3)
+  const hashes=new Set()
+  for(const t of TRACKS){
+    const pcm=renderTrack(t.id,4000)
+    assert.ok(pcm.length/4000>=40&&pcm.length/4000<=60)
+    let peak=0,sum=0
+    for(const v of pcm){assert.ok(Number.isFinite(v));peak=Math.max(peak,Math.abs(v));sum+=v*v}
+    assert.ok(peak>.05&&peak<1)
+    assert.ok(sum/pcm.length>.0001)
+    assert.equal(pcm[0],0);assert.equal(pcm.at(-1),0)
+    hashes.add(sum.toFixed(5))
+  }
+  assert.equal(hashes.size,3)
+  assert.throws(()=>renderTrack('unknown'),RangeError)
 })

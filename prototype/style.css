@@ -390,3 +390,5 @@ html.pwa-required body>:not(#installGate):not(script):not(style):not(link){displ
 #gameDialog[open],#taxiPhone[open]{cursor:auto}#gameDialog input,#gameDialog textarea,#gameDialog select{touch-action:auto}#gameDialogContent{min-width:0}#gameDialogContent:empty{display:none}
 
 .key-guide{display:grid;grid-template-columns:minmax(75px,auto) 1fr;gap:7px 12px;align-items:center;text-align:right}.key-guide dt,.key-guide dd{margin:0}.key-guide kbd{display:inline-block;direction:ltr;font:12px monospace;background:#221a2d;border:1px solid #d5ab73;border-radius:6px;padding:4px 7px;color:#ffe4aa;white-space:normal}
+
+.camp-track-list{display:grid;gap:8px}.camp-track-list button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;padding:10px 12px}.camp-track-list button small{opacity:.8}.camp-track-list button[aria-pressed=true]{border-color:#e9b46b;background:#674034}#campVolume{width:100%;accent-color:#e9b46b}#campMusicStatus{font-size:.88rem;min-height:1.5em}

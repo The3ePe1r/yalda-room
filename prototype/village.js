@@ -793,10 +793,12 @@ function complexCamp(land,offset,solid){
     }
     // Entrance arch and overhead garlands in the original alley style.
     for(const x of [-3.15,3.15]){
-      b(x,1.55,-7.2,.25,3.1,.25,wood);lamp(b,x,2.7,-7.2,.48)
+      b(x,2.55,-7.2,.32,5.1,.32,wood);lamp(b,x,3.6,-7.2,.65)
+      b(x,.27,-7.2,.56,.54,.56,dark);b(x,4.78,-7.2,.51,.22,.52,gold)
     }
-    arch(b,0,2.05,-7.2,6.6,1.55,wood)
-    b(0,3.69,-7.2,6.85,.13,.43,snow)
+    arch(b,0,5.05,-7.2,6.1,1.2,wood)
+    b(0,5.15,-7.2,6.85,.17,.48,snow)
+    for(let i=0;i<9;i++){const x=-2.56+i*.64;b(x,4.86,-7.04,.10,.14,.12,gold);jewel(b,x,4.67,-7.04,.14,i%2?red:blue)}
     for(let i=0;i<19;i++){
       const x=-12+i*1.33
       const y=3.55-.44*(1-Math.abs(x)/12)
@@ -806,6 +808,7 @@ function complexCamp(land,offset,solid){
   })
   // Obstacles match the furniture, fences and tree trunks.
   block(0,11.65,28,.32)
+  for(const x of [-3.15,3.15])block(x,-7.2,.56,.56)
   for(const s of [-1,1]){
     block(s*8.6,-7.65,10.2,.32);block(s*13.65,2.1,.32,19.5)
     for(const z of [-5.8,0,5.7,10.3])block(s*12.5,z,.9,.9)
@@ -834,27 +837,12 @@ function complexCamp(land,offset,solid){
     }
     b(-8,.42,-2,1.35,.53,2.1,wood)
     b(-8,.71,-2,1.52,.13,2.27,dark)
-    b(-8,.94,-2.57,.54,.35,.48,gold)
-    b(-8,1.23,-2.57,.43,.27,.39,gold)
-    b(-8,1.42,-2.57,.32,.11,.32,cream)
-    b(-8,1.18,-2.22,.13,.10,.26,gold)
-    b(-8,.84,-1.55,.65,.11,.48,blue)
-    for(let i=0;i<4;i++)jewel(b,-8.23+(i%2)*.22,.97,-1.68+Math.floor(i/2)*.23,.17,red)
+    // Household tea glasses and snacks are added by the room's original controllers.
+    b(-8,.781,-2,1.38,.023,2.05,'#99435a')
+    for(const z of [-2.94,-1.06])b(-8,.794,z,1.36,.017,.05,gold)
     lamp(b,-10.65,.17,-4.45,.49);lamp(b,-5.35,.17,-4.45,.49)
   })
   block(-8,-2,1.52,2.27);block(-8,-4.3,2.35,.8);block(-8,.25,2.35,.8)
-  const kettle=action(-8,1.53,-2.57,'tea',b=>{
-    b(0,0,0,.43,.24,.38,dark);b(0,.15,0,.36,.065,.33,gold)
-    b(.27,0,0,.22,.10,.11,gold);b(-.25,.03,0,.14,.23,.12,gold)
-  })
-  const cup=action(-8,.83,-1.98,'tea',b=>{
-    b(0,0,0,.31,.065,.31,cream)
-    b(0,.15,0,.19,.24,.19,'#ae6944')
-    b(0,.27,0,.16,.034,.16,'#e1a56a')
-    b(.12,.15,0,.09,.13,.065,gold)
-  })
-  const stream=group(root,-8,1.19,-2.18)
-  build(stream,b=>b(0,0,0,.033,.5,.033,'!#c68b4c'));stream.visible=false
   // 2. Snow-covered wooden gazebo with a genuinely walkable interior.
   build(root,b=>{
     carpet(b,8,-2,6.9,6.2)
@@ -870,8 +858,8 @@ function complexCamp(land,offset,solid){
       b(8,y+.16,-2,w+.08,.11,7,snow)
     }
     b(8,.42,-2,1.35,.53,3.1,wood);b(8,.72,-2,1.57,.13,3.25,dark)
-    b(8,.83,-2,.68,.11,.69,blue)
-    for(let i=0;i<5;i++)jewel(b,7.77+i%3*.22,1,-2.16+Math.floor(i/3)*.25,.18,red)
+    b(8,.785,-2,1.36,.018,2.25,'#99435a')
+    for(const z of [-3.06,-.94])b(8,.798,z,1.34,.016,.045,gold)
     for(let j=0;j<9;j++){
       const x=5.1+j*.72
       b(x,2.85,-5.1,.73,.035,.04,dark)
@@ -880,28 +868,64 @@ function complexCamp(land,offset,solid){
   })
   block(8,-2,1.57,3.25)
   for(const x of [4.8,11.2])for(const z of [-5,1])block(x,z,.48,.48)
-  // 3. Music corner with playable local string and drum cues.
+  // 3. A retro wooden radio / music console, no instruments.
   build(root,b=>{
     carpet(b,-7,6.2,8.5,6.3)
     b(-7,.31,4.7,5.3,.41,1.65,wood)
     b(-7,.57,4.7,5.5,.13,1.83,'#8f304b')
-    for(const x of [-9.3,-4.7]){b(x,.54,4.7,.6,.28,.63,blue);lamp(b,x,.72,4.7,.4)}
+    for(const x of [-9.3,-4.7]){
+      b(x,.54,4.7,.6,.28,.63,blue);lamp(b,x,.72,4.7,.46)
+      for(let j=0;j<3;j++)b(x,.19+j*.085,5.48,.45,.075,.29,j%2?blue:red)
+    }
+    // Backdrop lattice and warm little lanterns.
+    for(const x of [-10.5,-3.5]){
+      b(x,1.45,3.5,.2,2.9,.2,wood);lamp(b,x,2.52,3.5,.45)
+    }
+    b(-7,2.85,3.5,7.2,.19,.23,wood);b(-7,2.98,3.5,7.35,.13,.35,snow)
+    for(let i=0;i<13;i++)b(-10.2+i*.53,2.67-.18*Math.sin(i*Math.PI/12),3.51,.115,.20,.115,i%2?'!#ffce87':'!#e68d9c')
   })
   block(-7,4.7,5.5,1.83)
-  const strings=action(-8.1,.87,4.7,'strings',b=>{
-    b(0,0,0,.5,.28,.6,wood);b(0,.15,0,.44,.07,.5,cream)
-    b(0,.12,-.63,.13,.12,.95,wood);b(0,.17,-1.08,.22,.1,.18,dark)
-    for(const x of [-.045,-.015,.015,.045])b(x,.21,-.44,.012,.014,1.32,gold)
-    jewel(b,0,.2,.04,.16,dark)
-  })
-  const drum=action(-5.85,.93,4.8,'drum',b=>{
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8
-      b(Math.cos(a)*.38,Math.sin(a)*.38,0,.16,.17,.18,wood,0,a)
+  for(const x of [-10.5,-3.5])block(x,3.5,.2,.2)
+  const radio=action(-7,1.12,4.7,'music',b=>{
+    b(0,0,0,2.2,.95,.68,wood)
+    b(0,.02,.35,2.05,.81,.065,dark)
+    b(0,.15,.4,.92,.35,.07,'#533a43')
+    b(0,.15,.45,.78,.26,.025,'!#ffc66d')
+    for(let i=0;i<9;i++)b(-.34+i*.085,.15,.472,.018,i%3===0?.19:.115,.018,dark)
+    b(.13,.15,.485,.027,.22,.019,red)
+    for(const s of [-1,1]){
+      b(s*.76,.05,.4,.51,.6,.075,gold)
+      b(s*.76,.05,.448,.43,.51,.025,'#322637')
+      for(let j=0;j<7;j++)b(s*.76,-.15+j*.066,.47,.39,.024,.02,wood)
     }
-    b(0,0,.06,.65,.65,.055,cream)
-    for(const x of [-.28,.28])jewel(b,x,.15,.11,.09,gold)
+    for(const x of [-.24,.24]){
+      b(x,-.25,.44,.17,.17,.09,gold,0,.785)
+      b(x,-.25,.497,.085,.085,.015,dark,0,.785)
+    }
+    b(.84,.71,-.25,.045,.53,.045,gold,0,0,.2)
+    b(.84,.99,-.25,.10,.09,.10,gold)
   })
+  // The paths stay clear; details live on fences, eaves and unused edges.
+  build(root,b=>{
+    for(const x of [-11.6,11.6])for(const z of [-4,2.2,8.5]){
+      b(x,.15,z,.55,.3,.53,wood);vase(b,x,.32,z,.21,blue)
+      for(let i=0;i<7;i++){
+        const a=i*2.4,h=.21+rand()*.31
+        b(x+.12*Math.sin(a),.53+h/2,z+.12*Math.cos(a),.07,h,.07,'#37605b')
+        b(x+.12*Math.sin(a),.54+h,z+.12*Math.cos(a),.10,.09,.10,i%3?snow:red)
+      }
+    }
+    for(let i=0;i<8;i++){
+      const x=-12.25+i*3.5
+      b(x,1.06,11.65,.32,.18,.43,dark);lamp(b,x,1.23,11.65,.38)
+    }
+    for(const x of [-11.25,11.25]){
+      b(x,.43,-6.8,.72,.72,.62,wood);b(x,.85,-6.8,.82,.16,.71,snow)
+      for(let j=0;j<3;j++)b(x,.37+j*.17,-6.46,.60,.037,.035,gold)
+    }
+  })
+  for(const x of [-11.6,11.6])for(const z of [-4,2.2,8.5])block(x,z,.55,.53)
+  for(const x of [-11.25,11.25])block(x,-6.8,.72,.62)
   // 4. Snowplay arena: existing multiplayer snowballs plus local snowman.
   build(root,b=>{
     for(const x of [5.1,11.1])for(const z of [4.1,8.25]){
@@ -949,34 +973,26 @@ function complexCamp(land,offset,solid){
   }
   const warm=new T.PointLight(0xffbe83,2.6,8);warm.position.set(-8,2.3,-2);root.add(warm)
   const roofLight=new T.PointLight(0xffb875,2.8,8);roofLight.position.set(8,2.7,-2);root.add(roofLight)
-  let playing=null,last=0,mode=0
-  const actions={tea:cup,strings,drum,snowman}
+  let last=0,mode=0,time=0,playing=false
   function animate(pos,t){
     root.visible=Math.abs(pos.x-c.x-land.position.x)<65
     warm.visible=roofLight.visible=root.visible
     fire(pos,t)
     if(!playing)return
-    if(!t){kettle.rotation.z=0;cup.position.y=.83;strings.rotation.z=0;drum.rotation.z=0;stream.visible=false;playing=null;return}
-    const u=Math.max(0,Math.min(1,(t-last)/1.45)),pulse=Math.sin(Math.PI*u)
-    if(playing==='tea'){
-      kettle.rotation.z=-.66*pulse;stream.visible=u>.23&&u<.72
-      cup.position.y=.83+.08*Math.sin(u*Math.PI)
-    }else if(playing==='strings')strings.rotation.z=.10*Math.sin(u*28)*pulse
-    else if(playing==='drum')drum.rotation.z=.10*Math.sin(u*35)*pulse
-    else if(playing==='snowman')snowman.scale.y=.74+.26*u
-    if(u>=1){stream.visible=false;kettle.rotation.z=0;cup.position.y=.83;strings.rotation.z=drum.rotation.z=0;playing=null}
+    if(!t){snowman.scale.y=1;playing=false;return}
+    const u=Math.max(0,Math.min(1,(t-last)/1.45))
+    snowman.scale.y=.74+.26*u
+    if(u>=1){snowman.scale.y=1;playing=false}
   }
-  let time=0
   const tick=(pos,t)=>{time=t;animate(pos,t)}
   tick.act=(id,pos)=>{
-    const target=actions[id]
-    if(!target||playing||Math.hypot(pos.x-(target.position.x+c.x+land.position.x),pos.z-(target.position.z+c.z))>3.7)return false
-    playing=id;last=time
-    if(id==='snowman'){
-      mode=(mode+1)%3
-      snowman.rotation.y=mode*Math.PI/5
-      snowman.scale.y=.74
-    }
+    const target=id==='music'?radio:id==='snowman'?snowman:null
+    if(!target||Math.hypot(pos.x-(target.position.x+c.x+land.position.x),pos.z-(target.position.z+c.z))>3.7)return false
+    if(id==='music')return true
+    if(playing)return false
+    playing=true;last=time
+    mode=(mode+1)%3
+    snowman.rotation.y=mode*Math.PI/5;snowman.scale.y=.74
     return true
   }
   return tick

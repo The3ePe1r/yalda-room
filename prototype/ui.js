@@ -1,3 +1,5 @@
+import {TRACKS,createCampMusic} from './camp-music.js'
+import {campWalkable} from './street.js'
 import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
@@ -15,11 +17,15 @@ function note(msg){
   $('#note').textContent=msg
   timer=setTimeout(()=>$('#note').textContent='',4700)
 }
-const audio=createPlayer(()=>prefs.sound&&!document.hidden)
-const play=name=>{if(!paused())audio.play(name)}
+// Temporarily disable all foley while preserving music and voice.
+const audio=createPlayer(()=>false)
+const music=createCampMusic()
+const play=()=>{}
 for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,audio.unlock,true)
 document.addEventListener('gameSound',e=>play(e.detail))
-document.addEventListener('quiet',audio.stop)
+document.addEventListener('quiet',()=>{audio.stop();music.stop()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)music.stop()})
+setInterval(()=>{if(music.current){const p=outsidePosition();if(!p||!campWalkable(p.x,p.z)||!prefs.sound)music.stop()}},500)
 dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})
 $('#bag').onclick=()=>use('inventory')
 const hosted=false
@@ -325,6 +331,30 @@ async function sync(){
   }
   finally{loading=false}
 }
+function openCampMusic(){
+  show('رادیوی شب‌نشینی','<div id="campTrackList" class="camp-track-list"></div><label>بلندی موسیقی<input id="campVolume" type="range" min="0" max="100" step="1"></label><p id="campMusicStatus" role="status"></p><button id="campMusicStop" type="button">توقف موسیقی</button>',null,null,'campMusic')
+  const list=$('#campTrackList'),status=$('#campMusicStatus'),vol=$('#campVolume')
+  function refresh(){
+    status.textContent=music.current?'در حال پخش: '+TRACKS.find(t=>t.id===music.current).title:'موسیقی متوقف است.'
+    for(const b of list.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.track===music.current))
+  }
+  for(const t of TRACKS){
+    const b=document.createElement('button');b.type='button';b.dataset.track=t.id
+    const title=document.createElement('strong'),detail=document.createElement('small')
+    title.textContent=t.title;detail.textContent=t.detail;b.append(title,detail)
+    b.onclick=async()=>{
+      if(!prefs.sound){status.textContent='موسیقی را در تنظیمات فعال کن.';return}
+      if(!campActivity('music')){status.textContent='به رادیو نزدیک‌تر شو.';return}
+      status.textContent='در حال آماده‌سازی قطعه…'
+      try{if(await music.play(t.id))refresh();else status.textContent='پخش شروع نشد.'}
+      catch{status.textContent='پخش موسیقی در این مرورگر ممکن نشد.'}
+    }
+    list.append(b)
+  }
+  vol.value=Math.round(music.volume*100);vol.oninput=()=>music.setVolume(Number(vol.value)/100)
+  $('#campMusicStop').onclick=()=>{music.stop();refresh()}
+  refresh()
+}
 async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
@@ -337,8 +367,8 @@ async function use(kind){
   if(type==='walkLeave')return leaveVisit(true)
   if(type==='campSeat')return note(hosted&&requestCampSeat(id)?'در حال رزرو جای نشستن…':'به صندلی نزدیک‌تر شو یا ابتدا بلند شو.')
   if(type==='campActivity'){
-    const cues={tea:['pour','چای آماده شد؛ نوش جان!'],strings:['campStrings','سه‌تار'],drum:['campDrum','ضرب تنبک'],snowman:['snow','آدم‌برفی رو مرتب کردی!']}
-    if(cues[id]&&campActivity(id)){play(cues[id][0]);note(cues[id][1])}
+    if(id==='music'){if(campActivity(id))openCampMusic();else note('به رادیو نزدیک‌تر شو.');return}
+    if(id==='snowman'&&campActivity(id))note('آدم‌برفی رو مرتب کردی!')
     else note('به وسیله نزدیک‌تر شو یا صبر کن.')
     return
   }
@@ -368,7 +398,7 @@ async function use(kind){
   if(kind==='bakery')return note('شیرینی پسته‌ای، مهمون شیرینی‌سرا!')
   if(kind==='roaster')return note('یه مشت آجیل تازه، مهمون مغازه!')
   if(kind==='hafez'){play('book');return}
-  if(['melon','anar','orange','nuts'].includes(kind)){
+  if(['melon','anar','orange','nuts','cake'].includes(kind)){
     play('pick')
     return note('نوش جان!')
   }

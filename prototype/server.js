@@ -13,7 +13,7 @@ const assets = {
   '/tehran.js':'tehran.js',
   '/people.js':'people.js',
   '/street.js':'street.js',
-  '/sounds.js':'sounds.js',
+  '/sounds.js':'sounds.js','/camp-music.js':'camp-music.js','/city.js':'city.js','/taxi.js':'taxi.js',
   '/effects.js':'effects.js','/lighting.js':'lighting.js','/feast.js':'feast.js','/winter.js':'winter.js','/controls.js':'controls.js','/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
   '/three.module.js':'node_modules/three/build/three.module.js',
   '/three.core.js':'node_modules/three/build/three.core.js',
