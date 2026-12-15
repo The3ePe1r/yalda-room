@@ -16,7 +16,7 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     if(!/^[\p{L}\p{M}\p{N} ‌_-]{1,20}$/u.test(name)||!/[\p{L}\p{N}]/u.test(name))return
     if(!player){
       const actor=world.reduce((max,p)=>Math.max(max,p.actor),100)+1
-      player={hash,actor,theme:0,sent:[],inbox:[],visitRequests:[],visitors:[]}
+      player={hash,actor,theme:0,sent:[],inbox:[],visitRequests:[],visitors:[],doorOpen:false}
       world.push(player)
     }
     player.name=name
@@ -32,7 +32,12 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     const host=world.find(p=>p.actor===requestedHome)
     if(!host)return
     const allowed=requestedHome===actor||(host.visitors||[]).some(v=>v.actor===actor&&v.expiresAt>now)
-    if(!allowed)return
+    if(!allowed){
+      if(input.enter===true)return result({error:'صاحب خانه هنوز اجازهٔ ورود نداده.'},false)
+      return
+    }
+    if(requestedHome!==actor&&input.enter===true&&!host.doorOpen)
+      return result({error:'در خانه بسته است. از صاحب خانه بخواه در را باز کند.'},false)
     const homes={},themes={}
     for(const p of world){homes[p.actor]=p.name;themes[p.actor]=p.theme}
     const visible=inbox.map(({body,...item})=>item)
@@ -44,17 +49,21 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     }))
     const visitAccess=world.flatMap(home=>(home.visitors||[])
       .filter(v=>v.actor===actor&&v.expiresAt>now)
-      .map(v=>({actor:home.actor,name:home.name,expiresAt:v.expiresAt})))
+      .map(v=>({actor:home.actor,name:home.name,expiresAt:v.expiresAt,doorOpen:!!home.doorOpen})))
     const visitPending=world.flatMap(home=>(home.visitRequests||[])
       .filter(r=>r.actor===actor&&r.expiresAt>now)
       .map(r=>({host:home.actor,name:home.name,expiresAt:r.expiresAt})))
     return result({
       live:true,actor,home:requestedHome,homeName:host.name,homes,themes,ready,sent,
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
-      inbox:visible,visitRequests,visitors,visitAccess,visitPending
+      inbox:visible,visitRequests,visitors,visitAccess,visitPending,doorOpen:!!host.doorOpen
     },fresh)
   }
   const {id,gift,body,design,to,slot,theme}=input
+  if(action==='doorState'&&typeof input.open==='boolean'){
+    player.doorOpen=input.open
+    return result({doorOpen:player.doorOpen})
+  }
   if(action==='visitRequest'){
     if(!Number.isSafeInteger(to)||to===actor)return
     const host=world.find(p=>p.actor===to)
