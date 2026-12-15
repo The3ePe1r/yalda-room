@@ -218,4 +218,5 @@ test('presence API enforces visit grants and shares positions only inside the sa
   change(world,ownerHash,'visitRevoke',{visitor:guest.actor},false)
   files.set('village-v1.json',JSON.stringify(world))
   assert.equal(await call(guestToken,{...position,x:1}),403)
+  assert.deepEqual((await call(ownerToken,position)).players,[])
 })
