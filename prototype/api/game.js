@@ -5,25 +5,106 @@ import {createHash,randomUUID} from 'node:crypto'
 const key='village-v1.json'
 const release=Date.parse('2026-12-21T18:00:00+03:30')
 
+// Username moderation is server-side and independent of chat.
+const nameRules=/^[\p{L}\p{M}\p{N} ‌_-]{1,20}$/u
+const latinWords='fuck fucking fucker motherfucker shit bullshit bitch asshole dickhead dick cock cunt pussy whore slut bastard idiot moron retard nigger nigga porn porno blowjob handjob rape rapist pedophile pedo incest hentai'.split(' ')
+const persianWords='کیر کیری کیرم کیرت کیرخور کیرکش کیرکلفت کونی کونده کصکش کسکش کسخل کصخل کسشر کصشر کسخول جنده جاکش دیوث دیوس قرمساق قحبه گوه گهخور گوهخور پدرسگ مادرجنده مادرخر تخمی تخمحرام حرومزاده حرامزاده بی ناموس بیناموس بیغیرت احمق ابله کثافت گاو گوساله لاشی عوضی سگصفت سکسی پورن تجاوز'.split(' ').filter(x=>x!=='بی')
+const finglishWords='kir keer kire kirm kiram kiret kos koss koos koon kun koun kuni kooni koskesh koskes kosskesh koskhol kossher kosher koshol jende jendeh jande jakesh jakash jakessh dayoos dayus dayous dioos dyus dius divoos divus ghoh goh gooh gohkhor goskesh tokhmi tokhmharam haroomzade haramzade haroomzadeh binamoos binamus ahmagh ahmaq ahmak ahmag ahmogh laashi lashi lashii aghabmande pedarsag madarjende madarjendeh'.split(' ')
+const shortWords=new Set(['ass','sex','cum','fag','tit','کس','کص','کون','گه','گای','خر','کیر','kir','ker','kos','kun','koon','koun','goh','koos','koss'])
+const exactOnly=new Set(['goh','kir','ker','kos','koss','koos','kun','koon','koun','kosher','kire','kuni','kooni','گوه','گاو','گوساله','ابله','خر','کیر','کون','کس','کص','گه','گای','ass','sex','cum','fag','tit','cock','dick','rape','pedo','lashi'])
+// Common legitimate names/words that contain an accidental substring.
+const legitimate=new Set(['dickens','scunthorpe','classic','classical','assistant','passion','cassie','cassidy','shakira','shakir','kiran','kirei','kosher','کیران','شاکیر','شاکیرا','کسری','کسرا','کسراء','کسریا','کسر','کسایی','گوهری','گوهر','گوهرشاد'])
+const confusable={'а':'a','е':'e','о':'o','р':'p','с':'c','х':'x','у':'y','і':'i','ј':'j','ѕ':'s','ԁ':'d','һ':'h','к':'k','м':'m','т':'t','в':'b','н':'h','ӏ':'l','α':'a','β':'b','ε':'e','ι':'i','κ':'k','ο':'o','ρ':'p','τ':'t','υ':'u','χ':'x','ν':'v','σ':'s','ς':'s','η':'n','ζ':'z','ı':'i'}
+const digits={'0':'o','1':'i','2':'z','3':'e','4':'a','5':'s','6':'g','7':'t','8':'b','9':'g','۰':'o','۱':'i','۲':'z','۳':'e','۴':'a','۵':'s','۶':'g','۷':'t','۸':'b','۹':'g','٠':'o','١':'i','٢':'z','٣':'e','٤':'a','٥':'s','٦':'g','٧':'t','٨':'b','٩':'g'}
+const latinToFa={'a':'ا','b':'ب','c':'ک','d':'د','e':'ی','f':'ف','g':'گ','h':'ه','i':'ی','j':'ج','k':'ک','l':'ل','m':'م','n':'ن','o':'و','p':'پ','q':'ق','r':'ر','s':'س','t':'ت','u':'و','v':'و','w':'و','x':'خ','y':'ی','z':'ز'}
+const faToLatin={'ا':'a','ب':'b','پ':'p','ت':'t','ث':'s','ج':'j','چ':'ch','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','ژ':'zh','س':'s','ش':'sh','ص':'s','ض':'z','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ک':'k','گ':'g','ل':'l','م':'m','ن':'n','و':'o','ه':'h','ی':'i'}
+const collapse=s=>s.replace(/(.)\1+/gu,'$1')
+function normalizeName(value){
+  return value.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{Cf}ـ]/gu,'')
+    .replace(/[يىئ]/g,'ی').replace(/ك/g,'ک').replace(/[أإآٱ]/g,'ا').replace(/[ؤ]/g,'و').replace(/[ةۀ]/g,'ه')
+    .replace(/./gu,c=>confusable[c]??digits[c]??c)
+}
+const blocked=[...new Set([...latinWords,...persianWords,...finglishWords,...shortWords].map(normalizeName))]
+const compact=s=>s.replace(/[^\p{L}\p{N}]/gu,'')
+function nearWord(a,b){
+  if(a===b||Math.abs(a.length-b.length)>1)return false
+  if(a.length===b.length){
+    const different=[]
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])different.push(i)
+    return different.length===1||(different.length===2&&different[1]===different[0]+1&&a[different[0]]===b[different[1]]&&a[different[1]]===b[different[0]])
+  }
+  if(a.length>b.length)[a,b]=[b,a]
+  let i=0;while(i<a.length&&a[i]===b[i])i++
+  return a.slice(i)===b.slice(i+1)
+}
+const fuzzyWords=new Set(['fuck','fucking','motherfucker','bullshit','bitch','asshole','dickhead','cunt','pussy','whore','bastard','idiot','retard','nigger','nigga','porn','blowjob','koskesh','koskhol','jendeh','dayoos','ahmagh','haroomzade','madarjende','مادرجنده','حرامزاده','حرومزاده','قرمساق','بی ناموس'].map(normalizeName).map(compact).filter(w=>w.length>=5))
+export function prohibitedName(value){
+  if(typeof value!=='string')return false
+  const normalized=normalizeName(value)
+  const raw=compact(normalized)
+  const parts=normalized.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const candidates=new Set([raw,...parts])
+  if(/[a-z]/.test(raw)&&/[\u0600-\u06ff]/u.test(raw)){
+    candidates.add([...raw].map(c=>latinToFa[c]??c).join(''))
+    candidates.add([...raw].map(c=>faToLatin[c]??c).join(''))
+  }
+  for(const s of [...candidates])candidates.add(collapse(s))
+  for(const s of candidates){
+    if(!s||legitimate.has(s))continue
+    for(const word of blocked){
+      const simple=compact(word),fold=collapse(simple)
+      if(s===simple||s===fold)return true
+      if(!exactOnly.has(word)&&!exactOnly.has(simple)&&simple.length>=4&&s.includes(simple))return true
+      if(!exactOnly.has(word)&&simple.length>=5&&fold.length>=4&&collapse(s).includes(fold))return true
+      // Catch short profanity split by separators or adorned with digits.
+      if(shortWords.has(simple)&&parts.length>1&&raw===simple)return true
+    }
+    for(const word of fuzzyWords)if(nearWord(s,word))return true
+  }
+  return false
+}
+const publicName=p=>prohibitedName(p.name)?'همسایه '+p.actor:p.name
+const doorLeaseMs=15000
+function expireDoors(world,now){
+  let changed=false
+  for(const p of world)if(p.doorOpen&&(!Number.isFinite(p.doorUntil)||p.doorUntil<=now)){
+    p.doorOpen=false;delete p.doorUntil;changed=true
+  }
+  return changed
+}
+
 export function change(world,hash,action,input,ready,now=Date.now()){
   let player=world.find(p=>p.hash===hash),fresh=false
-  if(action==='join'&&!player?.personal){
-    if(input.name==null)return {save:false,data:{setup:true,previous:player?.name||''}}
+  const expired=expireDoors(world,now)
+  const rename=!!player&&prohibitedName(player.name)
+  const setup=()=>({save:expired,data:{setup:true,previous:rename?'':player?.name||'',renameRequired:rename}})
+  if(rename&&action!=='join')return action==='state'?setup():undefined
+  if(action==='join'&&(!player?.personal||rename)){
+    if(input.name==null)return setup()
     const name=typeof input.name==='string'?input.name.trim().normalize('NFC'):''
-    if(!/^[\p{L}\p{M}\p{N} ‌_-]{1,20}$/u.test(name)||!/[\p{L}\p{N}]/u.test(name))return
+    if(prohibitedName(name))return {save:expired,data:{error:'نام کاربری نامناسب است؛ نام دیگری انتخاب کن.',code:'BAD_NAME'}}
+    if(!nameRules.test(name)||!/[\p{L}\p{N}]/u.test(name))return
     if(!player){
       const actor=world.reduce((max,p)=>Math.max(max,p.actor),100)+1
       player={hash,actor,theme:0,sent:[],inbox:[],doorOpen:false}
       world.push(player)
     }
     player.name=name
+    if(rename){player.doorOpen=false;delete player.doorUntil;delete player.visitingHome}
     player.personal=true
     fresh=true
   }
   if(!player)return
   const {actor,inbox,sent,mine}=player
-  const result=(data={ok:true},save=true)=>({data,save})
+  const result=(data={ok:true},save=true)=>({data,save:save||expired})
+  if(action==='doorHeartbeat'){
+    const renewed=player.doorOpen&&input.visible===true
+    if(renewed)player.doorUntil=now+doorLeaseMs
+    return result({doorOpen:!!player.doorOpen},!!renewed)
+  }
   if(action==='join'||action==='state'){
+    const renewed=player.doorOpen&&input.visible===true
+    if(renewed)player.doorUntil=now+doorLeaseMs
     const requestedHome=input.home==null?actor:input.home
     if(!Number.isSafeInteger(requestedHome))return
     const host=world.find(p=>p.actor===requestedHome)
@@ -35,30 +116,32 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     }
     if(requestedHome!==actor){
       if(input.enter===true){
-        if(!host.doorOpen)return result({error:'در خانه بسته است.'},false)
+        if(!host.doorOpen||prohibitedName(host.name))return result({error:'در خانه بسته است.'},false)
         entered=player.visitingHome!==requestedHome
         player.visitingHome=requestedHome
       }else if(player.visitingHome!==requestedHome)return
     }
     const homes={},themes={},doors={},decor={}
     for(const p of world){
-      homes[p.actor]=p.name;themes[p.actor]=p.theme;doors[p.actor]=!!p.doorOpen
+      homes[p.actor]=publicName(p);themes[p.actor]=p.theme;doors[p.actor]=!!p.doorOpen&&!prohibitedName(p.name)
       // Only publicly visible, placed decoration models. Never share letters,
       // gift IDs, senders, or unplaced/ unopened packages.
-      if(p.doorOpen||p.actor===requestedHome)decor[p.actor]=(p.inbox||[])
+      if(doors[p.actor]||p.actor===requestedHome)decor[p.actor]=(p.inbox||[])
         .filter(i=>i.opened&&i.collected&&Number.isInteger(i.slot)&&i.slot>=0&&i.slot<24&&Number.isInteger(i.gift)&&i.gift>=0&&i.gift<20)
         .map(({slot,gift})=>({slot,gift}))
     }
     const visible=inbox.map(({body,...item})=>item)
     return result({
-      live:true,actor,home:requestedHome,homeName:host.name,homes,themes,ready,sent,
+      live:true,actor,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
       inbox:visible,doors,decor,doorOpen:!!host.doorOpen
-    },fresh||entered)
+    },fresh||entered||!!renewed)
   }
   const {id,gift,body,design,to,slot,theme}=input
   if(action==='doorState'&&typeof input.open==='boolean'){
     player.doorOpen=input.open
+    if(input.open)player.doorUntil=now+doorLeaseMs
+    else delete player.doorUntil
     return result({doorOpen:player.doorOpen})
   }
   if(action==='visitLeave'){
@@ -115,7 +198,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const accounts=await read(key,{access:'private',useCache:false})
       accountsWorld=accounts?await new Response(accounts.stream).json():[]
       player=accountsWorld.find(p=>p.hash===hash)
-      if(!player)return res.status(403).end()
+      if(!player||prohibitedName(player.name))return res.status(403).end()
       if(input.home!=null){
         const host=Number.isSafeInteger(input.home)&&accountsWorld.find(p=>p.actor===input.home)
         const allowed=host&&(input.home===player.actor||player.visitingHome===input.home)
@@ -135,6 +218,10 @@ export function createHandler({read=get,write=put,wait=delay}={}){
         const host=accountsWorld.find(p=>p.actor===input.home)
         const allowed=new Set([host.actor,...accountsWorld.filter(p=>p.visitingHome===host.actor).map(p=>p.actor)])
         result.data.players=result.data.players.filter(p=>allowed.has(p.actor))
+      }
+      if(player){
+        const allowedNames=new Map(accountsWorld.filter(p=>!prohibitedName(p.name)).map(p=>[p.actor,p.name]))
+        result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)).map(p=>({...p,name:allowedNames.get(p.actor)}))
       }
       if(result.save){
         try{
