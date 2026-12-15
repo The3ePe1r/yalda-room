@@ -62,13 +62,15 @@ export function surfaces(shader){
       c*=1.+detail*farFade;
       vec3 v=normalize(cameraPosition-world);
       // Candle pools, cool window light and warm reflections from the embers.
-      vec3 d=vec3(abs(world.x)-.6,world.y-1.21,world.z+.48);
+      vec3 local=world;
+      if(world.z<3.5)local.x-=10.*floor((world.x+5.)/10.);
+      vec3 d=vec3(abs(local.x)-.6,local.y-1.21,local.z+.48);
       float flicker=1.+.055*sin(9.*lanternTime+world.x*4.)+.029*cos(15.*lanternTime);
       float wick=flicker/(.105+dot(d,d));
       c+=pigment*vec3(.19,.084,.026)*wick*(.25+.75*max(0.,dot(face,-normalize(d))));
-      vec3 sill=world-vec3(0.,1.73,-2.79);
+      vec3 sill=local-vec3(0.,1.73,-2.79);
       c+=pigment*vec3(.12,.29,.69)*max(0.,-face.z*.7+.4)/(.6+dot(sill,sill));
-      vec3 coal=world-vec3(0.,.11,0.);
+      vec3 coal=local-vec3(0.,.11,0.);
       c+=pigment*vec3(1.,.22,.04)*.55*(1.-smoothstep(.04,.54,abs(world.y)))/(.14+dot(coal,coal));
       // Reflected dusk on enamel and the fountain.
       if(pigment.b>pigment.r*1.3){
