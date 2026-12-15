@@ -600,9 +600,8 @@ test('extended roads meet the original village without gaps on either side',asyn
     assert.ok(Math.max(...samples.map(s=>s.z))-Math.min(...samples.map(s=>s.z))>.2)
     assert.ok(samples.every(s=>Number.isFinite(s.z)&&s.z>7&&s.z<9))
     const horizon=scenerySlots(slot)
-    assert.equal(horizon.length,19)
-    assert.equal(horizon[0],slot-9)
-    assert.equal(horizon.at(-1),slot+9)
+    assert.deepEqual(horizon,Array.from({length:19},(_,i)=>slot+i-9).filter(at=>Math.abs(at)>7))
+    assert.ok(horizon.includes(slot))
   }
   assert.deepEqual(scenerySlots(0),[-9,-8,8,9])
   const homes=Object.fromEntries(Array.from({length:61},(_,i)=>[101+i,'Home']))
@@ -626,7 +625,7 @@ test('streamed village produces detailed deterministic geometry on both sides',a
   const noop=()=>{}
   const colors=Object.fromEntries(['wood','dark','blue','gold','cream','red','snow'].map(k=>[k,k]))
   const context={...colors,roadSamples,ROAD_STEP,group,build,jewel:noop,lamp:noop,arch:noop,vase:noop,present:noop,parcel:noop,envelope:noop}
-  runInNewContext(source.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\\nthis.generate={extension,scenery}',context)
+  runInNewContext(source.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.generate={extension,scenery}',context)
   function generate(kind,slot){
     draws.length=0
     context.generate[kind]({},slot)
