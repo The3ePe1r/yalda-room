@@ -25,6 +25,15 @@ test('door lease closes after fifteen seconds, renews while active and never reo
   now++
   assert.equal(run('guest','state').doors[owner.actor],false)
 })
+test('sexual slang names are rejected in Persian, Finglish and obfuscated forms',async()=>{
+  const {prohibitedName}=await import('./api/game.js')
+  for(const name of ['جقی','ج.ق.ی','ج ق ی','ج‌ق‌ی','جــقــی','ججققیی','جقی123','جقی۱۲۳','جقزن','جقزنی','جقیباز','jaghi','j.a.g.h.i','j4gh1','jaqi','jaghzadan','خودارضایی','س.ک.س','سکسی','pornstar','p0rn','masturbation','fapping','۱۸+','+18'])assert.ok(prohibitedName(name),name)
+  for(const name of ['سپهر','نیکان','جواد','جلال','جغد','محمد','ساکت','Anali','Jacqueline','Javad','Jahan','Sakina','Ali18','Sara2008','Analyst'])assert.equal(prohibitedName(name),false,name)
+  const world=[]
+  const result=change(world,'new','join',{name:'جقی'},false)
+  assert.equal(result.data.code,'BAD_NAME')
+  assert.equal(world.length,0)
+})
 test('name moderation catches obfuscation and preserves legacy account data',async()=>{
   const {prohibitedName}=await import('./api/game.js')
   for(const bad of ['idiot','i.d.i.o.t','i d i o t','1d10t','iiidiooot','іdіоt','احمـق','ا.ح.م.ق','a h m a g h','کiر','ک‌س‌ک‌ش','k0sk3sh','f_u_c_k','fukcing','fυck','مادرجنده'])assert.ok(prohibitedName(bad),bad)
