@@ -269,6 +269,18 @@ test('emotes are validated, scoped, rate limited and expire',async()=>{
   assert.equal(send(2)[0].emote,null)
 })
 
+test('voice signaling carries exchange ID only to the intended current session',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  const a={actor:1,name:'آوا'},b={actor:2,name:'کیان'},c={actor:3,name:'سارا'}
+  const va='a'.repeat(36),vb='b'.repeat(36),vc='c'.repeat(36),exchange='d'.repeat(36)
+  const pos={x:0,z:8,yaw:0}
+  let rows=updatePresence([],b,{...pos,voice:vb},10000).rows
+  rows=updatePresence(rows,a,{...pos,voice:va,signals:[{to:2,session:vb,type:'offer',sdp:'v=0',exchange}]},10001).rows
+  const received=updatePresence(rows,b,{...pos,voice:vb},10002).players[0]
+  assert.equal(received.signal.exchange,exchange)
+  assert.equal(updatePresence(rows,c,{...pos,voice:vc},10003).players.find(p=>p.actor===1).signal,undefined)
+  assert.equal(updatePresence(rows,b,{...pos,voice:vc},10004).players[0].signal,undefined)
+})
 test('microphone starts after permission and rejects a stale request',async()=>{
   const {voiceRoom}=await import('./voice.js')
   const names=['window','document','navigator']
