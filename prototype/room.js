@@ -139,6 +139,12 @@ export function outsidePosition(){
   if(!layout||paused()||document.hidden||z<3.35)return null
   return {x:x+offset,z,yaw:camera.rotation.y,seated:seated()}
 }
+export function presencePosition(home){
+  const {x,z}=camera.position
+  if(!layout||paused()||document.hidden)return null
+  const position={x,z,yaw:camera.rotation.y,seated:seated()}
+  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset}
+}
 export function showNeighbors(players){people.update(players,offset)}
 
 function directions(tile,at){
@@ -162,11 +168,12 @@ function stream(force=false){
   center=next
   const visible=new Set(nearby(layout,center))
   for(const [at,tile] of tiles)if(!visible.has(at)){discard(tile);tiles.delete(at)}
-  // Keep the player's interior and facade intact while visiting the square.
+  // Keep the player's lot and the currently authorized host lot available.
   visible.add(layout.origin)
+  if(layout.homeAt!=null)visible.add(layout.homeAt)
   for(const [at,old] of built){
     const home=layout.homes.get(at)
-    if(!visible.has(at)||old.name!==home?.name||old.theme!==home.theme){
+    if(!visible.has(at)||old.name!==home?.name||old.theme!==home.theme||old.room!==home.inside){
       discard(old.house)
       if(old.inside)discard(old.inside)
       built.delete(at)
@@ -191,19 +198,19 @@ function stream(force=false){
       discard(tile.userData.trees)
       delete tile.userData.trees
     }
-    const {id,name,index,theme,own}=layout.homes.get(at)
+    const {id,name,index,theme,own,inside:room}=layout.homes.get(at)
     const house=group(x,0,3)
     frontage(house,index,own)
     paint(house,theme)
     sign(0,2.78,.53,name,house,id)
     let inside
-    if(own){
+    if(room){
       paint(interior,theme)
       inside=group(0,2.74,2.74)
       inside.rotation.y=Math.PI
       sign(0,0,0,name,inside,id)
     }
-    built.set(at,{house,theme,name,inside})
+    built.set(at,{house,theme,name,inside,room})
   }
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
@@ -217,6 +224,16 @@ export function travel(place){
   camera.position.set(square?market:place==='home'?0:slot*10-offset,1.59,square?8:7)
   camera.rotation.set(.05,square?Math.PI:0,0,'YXZ')
   stream()
+  return true
+}
+export function enterHouse(){
+  if(!layout)return false
+  delete camera.userData.seat
+  doorOpen=false
+  windowOpen=true
+  camera.position.set(0,1.59,2.17)
+  camera.rotation.set(-.164,0,0,'YXZ')
+  stream(true)
   return true
 }
 const door=group(-.9,0,3)
