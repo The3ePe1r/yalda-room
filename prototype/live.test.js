@@ -251,6 +251,25 @@ test('home chat and voice stay within the same home or street',async()=>{
   assert.deepEqual(send(2,{home:1,z:2})[0].messages,[])
 })
 
+test('doorway rebasing preserves exact world position and keeps entry local',async()=>{
+  const {rebaseX,nearDoor}=await import('./street.js')
+  const x=-19.81,z=3.36,oldOffset=10,newOffset=-10
+  assert.ok(nearDoor(x,z,oldOffset,-1))
+  assert.ok(Math.abs(rebaseX(x,oldOffset,newOffset)+newOffset-(x+oldOffset))<1e-10)
+  assert.ok(Math.abs(rebaseX(rebaseX(x,oldOffset,newOffset),newOffset,oldOffset)-x)<1e-10)
+  assert.equal(nearDoor(x,7,oldOffset,-1),false)
+  assert.equal(nearDoor(x+2,z,oldOffset,-1),false)
+})
+test('open-house shelf decor exposes only placed model and slot',()=>{
+  const world=[]
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
+  const owner=run('owner','join',{name:'آوا'}),guest=run('guest','join',{name:'کیان'})
+  world[0].inbox.push({id:'secret',sender:guest.actor,body:'private',opened:1,collected:1,slot:3,gift:16},{id:'other',body:'hidden',opened:0,collected:0,slot:null,gift:4})
+  assert.equal(run('guest','state').decor[owner.actor],undefined)
+  run('owner','doorState',{open:true})
+  assert.deepEqual(run('guest','state').decor[owner.actor],[{slot:3,gift:16}])
+  assert.deepEqual(run('guest','state',{home:owner.actor,enter:true}).decor[owner.actor],[{slot:3,gift:16}])
+})
 test('open doors admit guests without requests; closed doors reject new entry',()=>{
   const world=[]
   const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
