@@ -170,3 +170,4 @@ dialog{background:linear-gradient(150deg,#37192e,#17192e 68%)}
  footer{bottom:max(14px,env(safe-area-inset-bottom))}
  #screenHelp{font-size:14px;color:#ffe0a4}
 }
+#account button{width:100%;margin:5px 0}#identity{font-size:14px}#accountError:empty{display:none}#nickname{text-align:center}

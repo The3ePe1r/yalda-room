@@ -82,7 +82,7 @@ export function controls(canvas,camera,delivery,hit,free){
     document.querySelector('#qualityName').textContent=prefs.quality<.7?'سبک':prefs.quality<.85?'متعادل':'بالا'
   }
   describeQuality()
-  for(const field of panel.querySelectorAll('input')){
+  for(const field of panel.querySelectorAll('input[name]')){
     const name=field.name,flag=field.type==='checkbox'
     field[flag?'checked':'value']=prefs[name]
     field.oninput=()=>{

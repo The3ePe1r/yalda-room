@@ -116,17 +116,14 @@ The sugar and fruit interactions are local demo choices with no inventory cost.
 
 Deploy this folder alone with Node 24 and a dedicated private Blob store.
 The live build accepts a random per-browser secret, never the public plate.
-Clearing site storage loses access. Names and plates are public. The server
+Save the private key in settings before clearing site storage. Names and plates are public. The server
 uses the 2026 Yalda release instant. Local demo links and SQLite remain separate.
 The single conditional JSON snapshot is intended for small audiences only.
 
-### Live test account assignment
+### Personal homes
 
-The existing live roster (plates 101–115) is a fixed pool: each free identity
-is assigned once to a browser key. Existing saved identities, even legacy
-plates outside this pool, are preserved. Reopening or reloading the same
-browser profile reuses its key; another browser/profile or clearing storage
-is a new identity. No automatic eviction or reset is performed when all 15
-slots are occupied. Concurrent writes retain the ETag precondition; normalize
-the weak prefix returned by Blob SDK 2.9.0 and retry conflicts against a fresh
-snapshot. The original room and its D1 database remain untouched.
+Choose a public display name on first use. A prior browser keeps its plate,
+mail, gifts and theme. Each street holds 15 houses. Public plate numbers
+work across streets. Copy the private key in settings to access the same
+home on another device. Signing out clears this browser only. Lost keys
+cannot be recovered from a display name or a public plate.

@@ -36,14 +36,14 @@ async function deviceToken(){
   token=navigator.locks?await navigator.locks.request('alley-device-key',getOrCreate):getOrCreate()
   return token
 }
-async function api(action,data={}){
+async function api(action,data={},override){
   if(hosted){
     let key
-    try{key=await deviceToken()}catch{throw Error('برای ورود، ذخیره‌سازی مرورگر را فعال کن.')}
+    try{key=override||await deviceToken()}catch{throw Error('برای ورود، ذخیره‌سازی مرورگر را فعال کن.')}
     const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
     if(!r.ok){
       const detail=await r.json().catch(()=>({}))
-      if(detail.code==='NO_TEST_ACCOUNT')throw Error('همهٔ حساب‌های آزمایشی کوچه پر شده‌اند.')
+      if(r.status===409)throw Error('نام یا کلید واردشده رو بررسی کن.')
       throw Error('ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
     }
     return r.json()
@@ -133,13 +133,61 @@ function shop(){
     <label class="card"><input type="radio" name="design" value="1"><div class="mail sea">◆</div>فیروزه‌ای</label>
   </div></div><label>نامهٔ یلدا<textarea required maxlength="1000" name="body" placeholder="برای بلندترین شب سال…"></textarea></label></div></div>`
 }
+let creating=false
+if(hosted){
+  window.addEventListener('storage',e=>{if(e.key==='alley-key'&&e.newValue!==token)location.reload()})
+  $('#register').onclick=async()=>{
+    const name=$('#nickname').value.trim()
+    if(!name)return $('#accountError').textContent='اول یه اسم انتخاب کن.'
+    $('#register').disabled=true
+    try{
+      await api('join',{name})
+      creating=false
+      await sync()
+    }catch(err){$('#accountError').textContent=err.message}
+    finally{$('#register').disabled=false}
+  }
+  $('#recover').onclick=async()=>{
+    const key=$('#privateKey').value.trim()
+    try{
+      if(!/^[a-f0-9-]{36}$/.test(key))throw Error()
+      await api('state',{},key)
+      localStorage.setItem('alley-key',key)
+      location.reload()
+    }catch{$('#accountError').textContent='ورود انجام نشد. کلید خصوصی و اتصال اینترنت رو بررسی کن.'}
+  }
+  $('#backup').onclick=async()=>{
+    try{await navigator.clipboard.writeText(token);$('#backup').textContent='کلید کپی شد، جای امن نگهش دار'}
+    catch{prompt('کلید خصوصی رو در جای امن ذخیره کن',token)}
+  }
+  $('#logout').onclick=()=>{
+    if(confirm('کلید خصوصی رو ذخیره کردی؟ بدون اون برگشت به خانه ممکن نیست.')){
+      localStorage.removeItem('alley-key')
+      location.reload()
+    }
+  }
+}
 async function sync(){
   if(loading)return
   loading=true
   try{
     const next=await api(hosted&&!state?'join':'state')
+    if(next.setup){
+      creating=true
+      $('#account').hidden=false
+      $('#start').hidden=$('#copyPlate').hidden=true
+      $('#welcome').textContent=next.previous?'اسم خودت رو انتخاب کن. پلاک و هدیه‌هات حفظ می‌شن.':'اسمت و پلاکت رو بقیه می‌بینن. برای ورود دوباره کلید خصوصی رو از تنظیمات ذخیره کن.'
+      if(next.previous){
+        $('#nickname').value=next.previous
+        $('#register').textContent='تأیید نام و ادامه'
+      }
+      return
+    }
     if(JSON.stringify(next)===JSON.stringify(state))return
     if(!state){
+      $('#account').hidden=true
+      $('#start').hidden=$('#copyPlate').hidden=false
+      $('#identity').hidden=!hosted
       $('#start').disabled=false
       const copy=$('#copyPlate')
       const plate='پلاک '+next.actor.toLocaleString('fa')
@@ -291,7 +339,7 @@ $('canvas').addEventListener('use',e=>use(e.detail))
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()
-setInterval(()=>{if(!document.hidden)sync()},hosted?15000:1100)
+setInterval(()=>{if(!document.hidden&&!creating)sync()},hosted?15000:1100)
 
 const verses=[
   ['یوسف گمگشته بازآید به کنعان غم مخور','کلبهٔ احزان شود روزی گلستان غم مخور','اگر از کسی دور افتادی، امشب برایش چند خط بنویس.'],

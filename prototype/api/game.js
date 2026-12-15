@@ -3,20 +3,22 @@ import {createHash,randomUUID} from 'node:crypto'
 
 const key='village-v1.json'
 const release=Date.parse('2026-12-21T18:00:00+03:30')
-const names=['ترمه','آرش','ماهک','بهار','سرو','سپهر','سهراب','نگار','آوا','دارا','باران','کیان','نیلوفر','غزل','پریا']
 export function change(world,hash,action,input,ready){
   let player=world.find(p=>p.hash===hash),fresh=false
-  if(!player){
-    if(action!=='join')return
-    // Reserve each existing live test identity for at most one browser.
-    // Never renumber or evict previously registered players.
-    const index=names.findIndex((_,i)=>!world.some(p=>p.actor===101+i))
-    if(index<0)return
-    const actor=101+index
-    player={hash,actor,name:names[index],theme:0,sent:[],inbox:[]}
-    world.push(player)
+  if(action==='join'&&!player?.personal){
+    if(input.name==null)return {save:false,data:{setup:true,previous:player?.name||''}}
+    const name=typeof input.name==='string'?input.name.trim().normalize('NFC'):''
+    if(!/^[\p{L}\p{M}\p{N} ‌_-]{1,20}$/u.test(name)||!/[\p{L}\p{N}]/u.test(name))return
+    if(!player){
+      const actor=world.reduce((max,p)=>Math.max(max,p.actor),100)+1
+      player={hash,actor,theme:0,sent:[],inbox:[]}
+      world.push(player)
+    }
+    player.name=name
+    player.personal=true
     fresh=true
   }
+  if(!player)return
   const {actor,inbox,sent,mine}=player
   const result=(data={ok:true},save=true)=>({data,save})
   if(action==='join'||action==='state'){
@@ -75,8 +77,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     const world=file?await new Response(file.stream).json():[]
     const result=change(world,hash,input.action,input,Date.now()>=release)
     if(!result){
-      const full=input.action==='join'&&!world.some(p=>p.hash===hash)
-      return res.status(409).json(full?{code:'NO_TEST_ACCOUNT'}:{})
+      return res.status(409).json({})
     }
     if(result.save){
       try{
