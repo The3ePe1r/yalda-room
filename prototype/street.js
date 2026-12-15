@@ -1,3 +1,15 @@
+// One public recreation complex off the original street. No housing coordinates change.
+export const CAMP_AREA=Object.freeze({id:'yalda',name:'کمپ شب‌نشینی',x:-40,z:28,entryX:-40,entryZ:12.24,minX:-54,maxX:-26,minZ:20,maxZ:40})
+export function campWalkable(x,z){
+  const c=CAMP_AREA
+  return Number.isFinite(x)&&Number.isFinite(z)&&(
+    Math.abs(x-c.entryX)<=3.4&&z>=11.5&&z<=c.minZ+.5||
+    x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ)
+}
+export function outdoorWalkable(x,z){
+  return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(
+    z>=3.35&&z<=(Math.abs(x-20)<9.36?19.39:12.24)||campWalkable(x,z))
+}
 // Alternate left and right from the first lot, without moving existing homes.
 export function lot(index){
   return index===0?0:Math.ceil(index/2)*(index%2?-1:1)
@@ -28,8 +40,7 @@ export function snowballPath(x,z,yaw,pitch,players=[]){
   let duration=.05,target=null,endX=x,endZ=z,endY=y
   for(let i=1;i<=24;i++){
     const t=i*.05,px=x+vx*t,pz=z+vz*t,py=y+vy*t-7*t*t
-    const limit=Math.abs(px-20)<9.36?19.39:12.24
-    if(pz<3.35||pz>limit||Math.abs(px)>1e7)break
+    if(!outdoorWalkable(px,pz))break
     duration=t;endX=px;endZ=pz;endY=Math.max(.08,py)
     if(py<=.08)break
     if(t>=.1&&py<1.95){

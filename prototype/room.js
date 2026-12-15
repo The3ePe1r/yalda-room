@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots} from './street.js'
+import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,campWalkable,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS} from './city.js'
 import {taxiController} from './taxi.js'
@@ -114,6 +114,8 @@ function neighborhood(data){
   const previousHome=layout?.homeAt
   publicDecor=data.decor||{}
   layout=street(data)
+  // The camp stays reachable even when few accounts have registered.
+  layout.left=Math.min(layout.left,-5)
   if(previousHome!==layout.homeAt)guestEntered=false
   showShelfDecor(guestDecor,layout.home!==data.actor?publicDecor[layout.home]:[])
   if(!weather){
@@ -122,6 +124,10 @@ function neighborhood(data){
     exteriorObstacleStart=obstacles.length
     plaza.value=market
     weather=landscape(scene,offset,solid,vents)
+    const campSign=group(CAMP_AREA.x-offset,2.85,13.1);exteriorMarkers.push(campSign)
+    campSign.rotation.y=Math.PI
+    sign(0,0,0,'کمپ شب‌نشینی',campSign).scale.set(1.65,1.35,1)
+    build(campSign,b=>{for(const x of [-1.52,1.52])b(x,-1.43,0,.16,2.86,.16,wood)})
     for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
       const marker=group(x-offset,2.7,19.61)
       exteriorMarkers.push(marker)
@@ -402,8 +408,10 @@ function stream(force=false){
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
 }
+export function campActivity(action){return weather?.campActivity?.(action,camera.position)??false}
 export function taxiRequest(place,label){
   if(!layout||camera.position.z<3.35||seated()||table.busy||tea.busy||delivery.placing)return false
+  if(camera.position.z>12.24&&campWalkable(camera.position.x+offset,camera.position.z))return false
   let x
   if(place==='square')x=20
   else if(place==='home')x=layout.origin*10
@@ -536,7 +544,7 @@ canvas.onpointerleave=()=>delivery.aim(-500,-500)
 export function seated(){return !!(camera.userData.seat||camera.userData.taxiRide)}
 export function near(){
   const {x,z}=camera.position
-  if(z>15 && Math.abs(x-market)<7.6)return x<market-2.5?'shop':x>market+2.5?'theme':'post'
+  if(z>15 && z<19.39 && Math.abs(x-market)<7.6)return x<market-2.5?'shop':x>market+2.5?'theme':'post'
   if(z>3.32)return 'street'
   if(Math.abs(x)>1.45 && z<-.22)return x<0?'left':'shelf'
   if(z>1 && Math.cos(camera.rotation.y)<0)return 'door'
@@ -564,6 +572,7 @@ function free(x,z){
   const post=Math.round(worldX/10)
   if(post!==2&&(post-2)%3===0&&Math.abs(worldX-post*10-2.2)<.26&&Math.abs(z-4.52)<.26)return false
   if(layout&&(x<woods[0].root.position.x+.5||x>woods[1].root.position.x-.5))return false
+  if(z>12.24&&campWalkable(worldX,z))return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
   if(Math.abs(worldX)>75&&Math.abs(Math.abs(worldX)%10-5)<.65&&(Math.abs(z-4.24)<.45||z>11.1))return false
   if(z>(Math.abs(x-market)<9.36?19.39:12.24))return false
   const passage=doorOpen||guestExitDoor()

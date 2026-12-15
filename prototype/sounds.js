@@ -59,6 +59,9 @@ export function renderCue(name){
       rustle(.01,.84,.13,80,480,.045)
       break
     }
+    case 'campStrings':
+      for(const [i,f] of [220,293.66,329.63,293.66,246.94].entries()){strike(i*.22,f,.12,.37);strike(i*.22,f*2,.045,.22);rustle(i*.22,.025,.04,1400,4500)}break
+    case 'campDrum': knock(0,102,.14);knock(.22,196,.11);knock(.42,196,.09);knock(.65,103,.15);break
     case 'campFire': crackle(0,19,.78,.038,490);rustle(0,.88,.075,150,1800,.035);break
     case 'rug': rustle(0,.22,.21,100,960,.022);knock(.023,81,.08);break
     case 'snow': rustle(0,.28,.21,130,2200,.036);crackle(.017,19,.15,.043,1940);knock(.02,92,.07);break

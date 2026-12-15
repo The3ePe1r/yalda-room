@@ -5,7 +5,7 @@ import {renderCue,rate} from './sounds.js'
 const cues=`rug stone snow sit doorOpen doorClose windowOpen windowClose
 heaterOn heaterOff cat glass saucer sugar drop sip pour bowl nuts cake
 orange melon seeds pick bag book pages letter stamp unwrap wrap mailbox
-parcel place theme arrival star tower yalda taxiEngine campFire`.split(/\s+/)
+parcel place theme arrival star tower yalda taxiEngine campFire campStrings campDrum`.split(/\s+/)
 test('every sound has a finite audible waveform with headroom',()=>{
   for(const name of cues){
     const pcm=renderCue(name)

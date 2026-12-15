@@ -1,6 +1,6 @@
 import {mist} from './effects.js'
-import {roadSamples,ROAD_STEP} from './street.js'
-import {CAMPS} from './city.js'
+import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
+import {SQUARE_FIRES,COMPLEX} from './city.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
@@ -396,6 +396,7 @@ function road(b,origin,left,right){
 function campScene(land,camp,offset,solid){
   const root=group(land,camp.x,0,camp.z)
   const rug=camp.kind==='rug'
+  if(camp.large)root.scale.setScalar(1.55)
   build(root,b=>{
     for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
       if(Math.hypot(i,j)>6)continue
@@ -421,7 +422,7 @@ function campScene(land,camp,offset,solid){
     b(-.72,.23,-.48,.39,.09,.34,blue)
     for(let j=0;j<3;j++)jewel(b,-.84+j*.12,.34,-.48,.105,red)
   })
-  solid(camp.x-offset,camp.z,.83,.83)
+  solid(camp.x-offset,camp.z,camp.large?1.65:.83,camp.large?1.65:.83)
   for(const seat of camp.seats){
     const target=group(root,seat.x-camp.x,0,seat.z-camp.z)
     target.userData.action='campSeat:'+seat.id
@@ -507,6 +508,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<32;j++){
       const x=rnd()*148-74,z=(j%2?1:-1)*(37+rnd()*25),h=z<0?4+rnd()*5:8+rnd()*11
+      if(z>0&&z<52&&Math.abs(x-CAMP_AREA.x)<26)continue
       for(let i=0;i<12;i++){
         const w=(13-i)*1.61
         b(x+i*.18,h*(i+.5)/12,z,w,h/12+.05,w,i>8?snow:'#475587',0,.78)
@@ -514,7 +516,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<90;j++){
       const x=rnd()*123-61,z=j%2?-13-rnd()*23:24+rnd()*14,h=z<0?1.3+rnd()*.85+Math.abs(z)*.04:2+rnd()*4+Math.abs(z)*.08
-      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19)continue
+      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&Math.abs(x-CAMP_AREA.x)<19)continue
       b(x,h/2,z,4,h,4,plaster[j%5])
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
@@ -543,13 +545,15 @@ export function landscape(scene,offset,solid,vents){
     // The street continues into streamed lots beyond the original boundaries.
   })
   for(let i=-7;i<=7;i++){
-    if(i>=1&&i<=3)continue
+    if(i>=1&&i<=3||i*10===CAMP_AREA.entryX)continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
   for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
   courtyard(group(land,20,0,14))
   boutique(group(land,25,0,21,Math.PI))
-  const campAnimations=CAMPS.map(camp=>campScene(land,camp,offset,solid))
+  const campAnimations=SQUARE_FIRES.map(camp=>campScene(land,camp,offset,solid))
+  const complex=complexCamp(land,offset,solid)
+  campAnimations.push(complex)
   solid(20-offset,14,3.54,3.54)
   for(const s of [-1,1]){
     cornerShop(group(land,20+s*10,0,16.56,-s*Math.PI/2),s)
@@ -615,6 +619,7 @@ export function landscape(scene,offset,solid,vents){
     flakes.instanceMatrix.needsUpdate=true
   }
   animate.rebase=delta=>{land.position.x+=delta}
+  animate.campActivity=complex.act
   return animate
 }
 
@@ -730,4 +735,249 @@ export function vacantPlot(root,at){
       pine(b,i*1.8+.45,2.38,1.18+rnd()*1.1)
     }
   })
+}
+
+
+// The sole camp destination. All objects reuse the original voxel primitives,
+// original pine model, palette, warm lanterns, and individually reserved seats.
+function complexCamp(land,offset,solid){
+  const c=COMPLEX,root=group(land,c.x,0,c.z),rand=random(41061)
+  const block=(x,z,w,d)=>solid(c.x+x-offset,c.z+z,w,d)
+  const action=(x,y,z,id,draw)=>{
+    const g=group(root,x,y,z)
+    g.userData.action='campActivity:'+id
+    build(g,draw)
+    return g
+  }
+  // An enclosed snowy garden with a short, detailed alley entrance.
+  build(root,b=>{
+    b(0,-.43,2,28.6,.80,20.8,'#a8b9dc')
+    for(let i=0;i<15;i++)for(let j=-5;j<=5;j++){
+      const z=-15.5+i*.625,x=j*.55
+      b(x,.018,z,.55,.05,.643,['#797fa1','#8990ae','#919abb'][Math.floor(rand()*3)])
+      if(rand()<.38)b(x,.051,z,.47,.025,.44,snow)
+    }
+    for(const s of [-1,1]){
+      for(let z=-14;z<-8;z+=.75)b(s*3.13,.08,z,.28,.16,.77,snow)
+      for(const z of [-12.5,-8.5]){
+        b(s*3.02,1.35,z,.16,2.7,.16,wood)
+        lamp(b,s*3.02,2.41,z,.43)
+      }
+    }
+    for(let x=-13.6;x<=13.6;x+=1.25){
+      for(const z of [-7.65,11.65]){
+        if(z<0&&Math.abs(x)<3.65)continue
+        b(x,.48,z,1.3,.96,.28,wood)
+        b(x,1.01,z,1.31,.14,.38,snow)
+        if(Math.round(x*10)%5===0)b(x,1.17,z,.18,.2,.18,gold)
+      }
+    }
+    for(const x of [-13.65,13.65])for(let z=-7;z<12;z+=1.3){
+      b(x,.47,z,.31,.94,1.32,wood);b(x,1.01,z,.41,.13,1.34,snow)
+    }
+    // Same evergreens and pottery as the village, outside the footpaths.
+    for(const x of [-12.5,12.5])for(const z of [-5.8,0,5.7,10.3]){
+      pine(b,x,z,3.8+rand()*2.9)
+      b(x,.07,z,1.52,.17,1.42,snow)
+    }
+    for(const x of [-10.5,-4,4,10.5]){
+      pine(b,x,10.8,3.7+rand()*2)
+      b(x,.21,10.8,.7,.42,.7,wood);vase(b,x,.47,10.8,.21)
+    }
+    // Flagstone walking paths connect the four zones.
+    for(let x=-11;x<=11;x+=.65)for(const z of [-.9,-.25,.4,1.05]){
+      b(x,.022,z,.63,.055,.63,['#797fa1','#8990ae','#919abb'][Math.floor(rand()*3)])
+    }
+    for(let z=-6;z<=9;z+=.65)for(const x of [-.65,0,.65]){
+      b(x,.024,z,.63,.055,.63,'#8990ae')
+    }
+    // Entrance arch and overhead garlands in the original alley style.
+    for(const x of [-3.15,3.15]){
+      b(x,1.55,-7.2,.25,3.1,.25,wood);lamp(b,x,2.7,-7.2,.48)
+    }
+    arch(b,0,2.05,-7.2,6.6,1.55,wood)
+    b(0,3.69,-7.2,6.85,.13,.43,snow)
+    for(let i=0;i<19;i++){
+      const x=-12+i*1.33
+      const y=3.55-.44*(1-Math.abs(x)/12)
+      b(x,y,1.5,1.35,.037,.04,dark)
+      b(x,y-.13,1.5,.15,.23,.15,i%3===0?'!#fbc879':i%3===1?'!#ea8296':'!#79d4bc')
+    }
+  })
+  // Obstacles match the furniture, fences and tree trunks.
+  block(0,11.65,28,.32)
+  for(const s of [-1,1]){
+    block(s*8.6,-7.65,10.2,.32);block(s*13.65,2.1,.32,19.5)
+    for(const z of [-5.8,0,5.7,10.3])block(s*12.5,z,.9,.9)
+    for(const z of [-12.5,-8.5])block(s*3.02,z,.23,.23)
+  }
+  for(const x of [-10.5,-4,4,10.5])block(x,10.8,.8,.8)
+  const fire=campScene(land,{x:c.x,z:c.z-2,kind:'rug',seats:[],large:true},offset,solid)
+  // 1. Traditional open-air tea terrace; rugs and pillows, samovar and tray.
+  function carpet(b,x,z,w,d){
+    b(x,.08,z,w,.16,d,wood)
+    const dx=.28,dz=.28,nx=Math.floor(w/dx),nz=Math.floor(d/dz)
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+      const edge=i<2||j<2||i>=nx-2||j>=nz-2
+      const pattern=(i+j)%6===0||(i-j)%6===0
+      b(x+(i-(nx-1)/2)*dx,.176,z+(j-(nz-1)/2)*dz,dx-.008,.045,dz-.008,edge?blue:pattern?gold:'#8f304b')
+    }
+  }
+  build(root,b=>{
+    carpet(b,-8,-2,6.5,5.7)
+    for(const z of [-4.3,.25]){
+      b(-8,.46,z,2.35,.24,.8,wood)
+      for(const x of [-8.75,-8,-7.25]){
+        b(x,.62,z,.61,.22,.59,blue)
+        jewel(b,x,.74,z,.16,gold)
+      }
+    }
+    b(-8,.42,-2,1.35,.53,2.1,wood)
+    b(-8,.71,-2,1.52,.13,2.27,dark)
+    b(-8,.94,-2.57,.54,.35,.48,gold)
+    b(-8,1.23,-2.57,.43,.27,.39,gold)
+    b(-8,1.42,-2.57,.32,.11,.32,cream)
+    b(-8,1.18,-2.22,.13,.10,.26,gold)
+    b(-8,.84,-1.55,.65,.11,.48,blue)
+    for(let i=0;i<4;i++)jewel(b,-8.23+(i%2)*.22,.97,-1.68+Math.floor(i/2)*.23,.17,red)
+    lamp(b,-10.65,.17,-4.45,.49);lamp(b,-5.35,.17,-4.45,.49)
+  })
+  block(-8,-2,1.52,2.27);block(-8,-4.3,2.35,.8);block(-8,.25,2.35,.8)
+  const kettle=action(-8,1.53,-2.57,'tea',b=>{
+    b(0,0,0,.43,.24,.38,dark);b(0,.15,0,.36,.065,.33,gold)
+    b(.27,0,0,.22,.10,.11,gold);b(-.25,.03,0,.14,.23,.12,gold)
+  })
+  const cup=action(-8,.83,-1.98,'tea',b=>{
+    b(0,0,0,.31,.065,.31,cream)
+    b(0,.15,0,.19,.24,.19,'#ae6944')
+    b(0,.27,0,.16,.034,.16,'#e1a56a')
+    b(.12,.15,0,.09,.13,.065,gold)
+  })
+  const stream=group(root,-8,1.19,-2.18)
+  build(stream,b=>b(0,0,0,.033,.5,.033,'!#c68b4c'));stream.visible=false
+  // 2. Snow-covered wooden gazebo with a genuinely walkable interior.
+  build(root,b=>{
+    carpet(b,8,-2,6.9,6.2)
+    for(const x of [4.8,11.2])for(const z of [-5,1]){
+      b(x,1.55,z,.24,3.1,.24,wood)
+      b(x,.19,z,.48,.38,.48,dark);lamp(b,x,2.68,z,.44)
+    }
+    for(const z of [-5,1])b(8,3.02,z,6.85,.26,.24,wood)
+    for(const x of [4.8,11.2])b(x,3.02,-2,.26,.26,6.45,wood)
+    for(let i=0;i<9;i++){
+      const w=7.6-i*.78,y=3.2+i*.205
+      b(8,y,-2,w,.24,6.9,'#774850')
+      b(8,y+.16,-2,w+.08,.11,7,snow)
+    }
+    b(8,.42,-2,1.35,.53,3.1,wood);b(8,.72,-2,1.57,.13,3.25,dark)
+    b(8,.83,-2,.68,.11,.69,blue)
+    for(let i=0;i<5;i++)jewel(b,7.77+i%3*.22,1,-2.16+Math.floor(i/3)*.25,.18,red)
+    for(let j=0;j<9;j++){
+      const x=5.1+j*.72
+      b(x,2.85,-5.1,.73,.035,.04,dark)
+      b(x,2.72,-5.1,.13,.22,.13,j%2?'!#ffd486':'!#d6a2a3')
+    }
+  })
+  block(8,-2,1.57,3.25)
+  for(const x of [4.8,11.2])for(const z of [-5,1])block(x,z,.48,.48)
+  // 3. Music corner with playable local string and drum cues.
+  build(root,b=>{
+    carpet(b,-7,6.2,8.5,6.3)
+    b(-7,.31,4.7,5.3,.41,1.65,wood)
+    b(-7,.57,4.7,5.5,.13,1.83,'#8f304b')
+    for(const x of [-9.3,-4.7]){b(x,.54,4.7,.6,.28,.63,blue);lamp(b,x,.72,4.7,.4)}
+  })
+  block(-7,4.7,5.5,1.83)
+  const strings=action(-8.1,.87,4.7,'strings',b=>{
+    b(0,0,0,.5,.28,.6,wood);b(0,.15,0,.44,.07,.5,cream)
+    b(0,.12,-.63,.13,.12,.95,wood);b(0,.17,-1.08,.22,.1,.18,dark)
+    for(const x of [-.045,-.015,.015,.045])b(x,.21,-.44,.012,.014,1.32,gold)
+    jewel(b,0,.2,.04,.16,dark)
+  })
+  const drum=action(-5.85,.93,4.8,'drum',b=>{
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8
+      b(Math.cos(a)*.38,Math.sin(a)*.38,0,.16,.17,.18,wood,0,a)
+    }
+    b(0,0,.06,.65,.65,.055,cream)
+    for(const x of [-.28,.28])jewel(b,x,.15,.11,.09,gold)
+  })
+  // 4. Snowplay arena: existing multiplayer snowballs plus local snowman.
+  build(root,b=>{
+    for(const x of [5.1,11.1])for(const z of [4.1,8.25]){
+      b(x,.18,z,1.58,.35,.73,'#9badd0')
+      b(x,.49,z,1.35,.36,.63,snow)
+      b(x,.77,z,.97,.22,.53,snow)
+    }
+    for(let i=0;i<7;i++){
+      b(8+i*.36,.08,9.3,.55,.17,1.15,snow)
+      b(8+i*.36,.16+i*.058,9.4,.51,.19,1.04,snow)
+    }
+    // Two small lantern posts, visible from the central fire.
+    lamp(b,4.55,.12,3.4,.48);lamp(b,11.55,.12,3.4,.48)
+  })
+  for(const x of [5.1,11.1])for(const z of [4.1,8.25])block(x,z,1.58,.73)
+  block(9.1,9.4,2.7,1.2)
+  const snowman=action(9.4,0,6.1,'snowman',b=>{
+    for(const [y,w] of [[.42,.85],[1.08,.62],[1.59,.48]]){
+      b(0,y,0,w,w,w,snow)
+      b(0,y,0,w*.83,w*1.08,w*.83,'#e9f1ff',0,.785)
+    }
+    b(0,1.4,0,.61,.13,.57,red);b(.21,1.2,.22,.15,.38,.12,red)
+    for(const x of [-.1,.1])b(x,1.65,.245,.07,.07,.06,dark)
+    b(0,1.52,.33,.09,.09,.23,'#d58b46')
+    b(0,1.87,0,.64,.10,.64,dark);b(0,2,0,.41,.23,.41,dark)
+    for(const s of [-1,1])b(s*.46,1.11,0,.42,.075,.07,wood,s*.6)
+  })
+  block(9.4,6.1,.92,.92)
+  // Reserved seating on every zone, each seat is a separate hit target.
+  for(const s of c.seats){
+    const target=group(root,s.x-c.x,0,s.z-c.z,s.yaw)
+    target.userData.action='campSeat:'+s.id
+    build(target,b=>{
+      b(0,.22,0,.86,.42,.61,wood)
+      b(0,.46,0,.89,.12,.64,s.kind==='logs'?snow:'#a52e43')
+      if(s.kind==='rug'){
+        b(0,.61,.24,.86,.31,.18,blue)
+        for(const x of [-.27,0,.27])jewel(b,x,.53,0,.11,gold)
+      }else{
+        b(0,.62,.24,.85,.25,.13,wood)
+        for(const x of [-.34,.34])b(x,.28,0,.12,.43,.56,dark)
+      }
+    })
+    solid(s.x-offset,s.z,.86,.75)
+  }
+  const warm=new T.PointLight(0xffbe83,2.6,8);warm.position.set(-8,2.3,-2);root.add(warm)
+  const roofLight=new T.PointLight(0xffb875,2.8,8);roofLight.position.set(8,2.7,-2);root.add(roofLight)
+  let playing=null,last=0,mode=0
+  const actions={tea:cup,strings,drum,snowman}
+  function animate(pos,t){
+    root.visible=Math.abs(pos.x-c.x-land.position.x)<65
+    warm.visible=roofLight.visible=root.visible
+    fire(pos,t)
+    if(!playing)return
+    if(!t){kettle.rotation.z=0;cup.position.y=.83;strings.rotation.z=0;drum.rotation.z=0;stream.visible=false;playing=null;return}
+    const u=Math.max(0,Math.min(1,(t-last)/1.45)),pulse=Math.sin(Math.PI*u)
+    if(playing==='tea'){
+      kettle.rotation.z=-.66*pulse;stream.visible=u>.23&&u<.72
+      cup.position.y=.83+.08*Math.sin(u*Math.PI)
+    }else if(playing==='strings')strings.rotation.z=.10*Math.sin(u*28)*pulse
+    else if(playing==='drum')drum.rotation.z=.10*Math.sin(u*35)*pulse
+    else if(playing==='snowman')snowman.scale.y=.74+.26*u
+    if(u>=1){stream.visible=false;kettle.rotation.z=0;cup.position.y=.83;strings.rotation.z=drum.rotation.z=0;playing=null}
+  }
+  let time=0
+  const tick=(pos,t)=>{time=t;animate(pos,t)}
+  tick.act=(id,pos)=>{
+    const target=actions[id]
+    if(!target||playing||Math.hypot(pos.x-(target.position.x+c.x+land.position.x),pos.z-(target.position.z+c.z))>3.7)return false
+    playing=id;last=time
+    if(id==='snowman'){
+      mode=(mode+1)%3
+      snowman.rotation.y=mode*Math.PI/5
+      snowman.scale.y=.74
+    }
+    return true
+  }
+  return tick
 }

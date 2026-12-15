@@ -1,6 +1,6 @@
 // Shared city primitives. The future district allocator is intentionally opt-in:
 // existing accounts and their world coordinates remain unchanged until migration approval.
-import {lot,roadCenter,ROAD_STEP} from './street.js'
+import {lot,roadCenter,ROAD_STEP,CAMP_AREA} from './street.js'
 export const DISTRICT_CAPACITY=32
 export const SQUARE={id:'square',name:'میدان انار',x:20,z:8}
 const names=['سرو','انارستان','چنار','ماهتاب','برف‌دانه','نارون','ترنج','فانوس']
@@ -48,13 +48,25 @@ export function nearbyDistricts(blocks,x,z,radius=100){
   return blocks.filter(d=>Math.hypot(d.x-x,d.z-z)<=radius)
 }
 // The first camps fit inside the current square, away from its fountain and shops.
-export const CAMPS=Object.freeze([
+export const SQUARE_FIRES=Object.freeze([
   {id:'tradition',name:'کمپ ترنج',kind:'rug',x:16.45,z:16.65},
   {id:'woodland',name:'کمپ سرو',kind:'logs',x:23.55,z:16.65}
 ].map(c=>Object.freeze({...c,seats:Object.freeze([-1,1].map((s,i)=>Object.freeze({
   id:c.id+'-'+i,x:c.x,z:c.z+s*1.17,yaw:s<0?Math.PI:0
 })))})))
-export const CAMP_SEATS=Object.freeze(CAMPS.flatMap(c=>c.seats))
+const seat=(zone,i,x,z,fx,fz,kind='rug')=>Object.freeze({id:'yalda-'+zone+'-'+i,zone,x,z,yaw:Math.atan2(x-fx,z-fz),kind})
+const ring=Array.from({length:8},(_,i)=>{
+  const a=i*Math.PI/4
+  return seat('fire',i,-40+Math.sin(a)*2.65,26+Math.cos(a)*2.65,-40,26,i%2?'logs':'rug')
+})
+const teaSeats=[-49.65,-46.35].flatMap((x,j)=>[24.5,26.1,27.7].map((z,i)=>seat('tea',j*3+i,x,z,-48,z)))
+const roofSeats=[-33.8,-30.2].flatMap((x,j)=>[24.8,26.4,28].map((z,i)=>seat('gazebo',j*3+i,x,z,-32,z,'logs')))
+const musicSeats=[[-50,35],[-47.8,36],[-45.6,36],[-43.4,35]].map(([x,z],i)=>seat('music',i,x,z,-47,32.8,'rug'))
+const snowSeats=[-33.7,-31.9].map((x,i)=>seat('snow',i,x,38,-32,34,'logs'))
+export const COMPLEX=Object.freeze({...CAMP_AREA,seats:Object.freeze([...ring,...teaSeats,...roofSeats,...musicSeats,...snowSeats])})
+// Only one destination. The old fires remain ordinary square seating.
+export const CAMPS=Object.freeze([COMPLEX])
+export const CAMP_SEATS=Object.freeze([...SQUARE_FIRES.flatMap(c=>c.seats),...COMPLEX.seats])
 export function campSeat(id){return CAMP_SEATS.find(s=>s.id===id)}
 // Called inside the existing compare-and-swap presence write. A lease is
 // inherited from the active presence row and disappears on leave/expiry.

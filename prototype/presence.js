@@ -1,4 +1,4 @@
-import {snowballPath} from './street.js'
+import {snowballPath,outdoorWalkable} from './street.js'
 import {claimCampSeat} from './city.js'
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
@@ -6,7 +6,7 @@ export function updatePresence(rows,player,input,now){
   const {x,z,yaw,seated,leave,home}=input
   const indoors=home!=null
   const validInside=Number.isSafeInteger(home)&&home>0&&Math.abs(x)<=4.5&&z>=-2.3&&z<3.35
-  const validOutside=z>=3.35&&z<=(Math.abs(x-20)<9.36?19.39:12.24)&&Math.abs(x)<=1e7
+  const validOutside=outdoorWalkable(x,z)
   if(!leave&&(![x,z,yaw].every(Number.isFinite)||(indoors?!validInside:!validOutside)))return
   const active=rows.filter(p=>now-p.at<12000)
   const others=active.filter(p=>p.actor!==actor)

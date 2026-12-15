@@ -674,14 +674,19 @@ test('city plan preserves all legacy addresses and allocates 32 unique two-sided
   assert.equal(plannedAddress(153,120).district,'district-1')
   assert.equal(district(3,40).lots.length,40)
 })
-test('camp locations and seat IDs are stable and remain in the existing walkable square',async()=>{
-  const {CAMPS,CAMP_SEATS}=await import('./city.js')
-  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,4)
-  for(const c of CAMPS){
-    assert.ok(Math.abs(c.x-20)<9.36&&c.z<19.39)
-    assert.ok(Math.hypot(c.x-20,c.z-14)>3)
-    for(const s of c.seats)assert.ok(s.z>3.35&&s.z<19.39)
-  }
+test('one camp destination, old square fires and all seats have stable valid positions',async()=>{
+  const {CAMPS,CAMP_SEATS,SQUARE_FIRES,COMPLEX}=await import('./city.js')
+  const {outdoorWalkable,campWalkable}=await import('./street.js')
+  assert.equal(CAMPS.length,1)
+  assert.equal(SQUARE_FIRES.length,2)
+  assert.equal(COMPLEX.seats.length,26)
+  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,30)
+  assert.ok(Math.abs(COMPLEX.x-20)>=40)
+  assert.deepEqual([...new Set(COMPLEX.seats.map(s=>s.zone))],['fire','tea','gazebo','music','snow'])
+  for(const s of CAMP_SEATS)assert.ok(outdoorWalkable(s.x,s.z))
+  for(let z=8;z<=26;z+=.2)assert.ok(outdoorWalkable(COMPLEX.x,z))
+  assert.equal(campWalkable(0,28),false)
+  assert.equal(campWalkable(COMPLEX.x+15,28),false)
 })
 test('camp seating is exclusive, rejects remote or indoor claims, and expires',async()=>{
   const {CAMP_SEATS}=await import('./city.js')
@@ -844,4 +849,37 @@ test('desktop shortcuts cover each panel, taxi actions and contextual interactio
   runInNewContext('releasing=false',ctx);ctx.lock();assert.equal(doc.pointerLockElement,canvas)
   assert.ok(html.includes('id="keyboardGuide"')&&html.includes('<kbd>M</kbd>')&&html.includes('<kbd>J</kbd>'))
   assert.match(room,/if\(expected&&action\.split/)
+})
+
+test('camp supports multiplayer seating and snowballs well beyond the old street edge',async()=>{
+  const {COMPLEX}=await import('./city.js')
+  const {updatePresence}=await import('./presence.js')
+  const {snowballPath}=await import('./street.js')
+  for(const s of COMPLEX.seats){
+    const packet={x:s.x,z:s.z,yaw:s.yaw,campSeat:s.id}
+    const a=updatePresence([],{actor:101,name:'A'},packet,1000)
+    assert.equal(a.campSeat,s.id)
+    assert.equal(updatePresence(a.rows,{actor:102,name:'B'},packet,1100).campSeat,null)
+  }
+  const p={x:-32,z:34,yaw:0}
+  const a=updatePresence([],{actor:101,name:'A'},p,1000)
+  assert.ok(a)
+  assert.equal(updatePresence([], {actor:101,name:'A'},{x:-20,z:34,yaw:0},1000),undefined)
+  const path=snowballPath(-32,34,0,0)
+  assert.ok(path.endZ<31&&path.endZ>=20)
+})
+test('new camp browser modules parse and preserve existing home layout',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {spawnSync}=await import('node:child_process')
+  const {fileURLToPath}=await import('node:url')
+  for(const name of ['room.js','ui.js','village.js','city.js','street.js','presence.js','sounds.js']){
+    const result=spawnSync(process.execPath,['--check',fileURLToPath(new URL(name,import.meta.url))],{encoding:'utf8'})
+    assert.equal(result.status,0,name+': '+result.stderr)
+  }
+  const r=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+  const v=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+  assert.match(r,/campWalkable\(worldX,z\)/)
+  assert.match(v,/SQUARE_FIRES\.map/)
+  assert.match(v,/complexCamp\(land,offset,solid\)/)
+  assert.equal(street({live:true,actor:122,homes:{122:'A'},themes:{}}).origin,lot(21))
 })
