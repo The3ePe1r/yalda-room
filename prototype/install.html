@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16182c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
+<title>نصب یلدانه</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 20%,#59243d,#19172c 65%);color:#ffe8bc;font:16px system-ui;line-height:1.9}
+main{width:min(440px,100%);padding:24px;text-align:center;border:1px solid #e6b170;border-radius:26px;background:linear-gradient(155deg,#492035,#20192d);box-shadow:0 16px 55px #0e091c99}
+h1{font-size:28px;color:#ffd380;margin:6px}img{width:88px;height:88px;image-rendering:pixelated}
+button,a{font:inherit;color:#ffe8bc}button{width:100%;margin:7px 0;padding:10px 12px;border:1px solid #e6b170;border-radius:12px;background:#302039;cursor:pointer}button.primary{background:#185456}a{display:block;margin:10px}
+[hidden]{display:none!important}.hint{font-size:14px;color:#d7c2ce}#gateStatus{color:#a7e8d8}
+</style>
+<script defer src="/pwa.js" data-hosted="true" data-install-page="true"></script>
+</head>
+<body>
+<main id="installGate">
+<img src="/logo.svg" alt="یلدانه" width="88" height="88">
+<h1>نصب یلدانه</h1>
+<p>یلدانه را به دستگاهت اضافه کن و از آیکون برنامه وارد کوچه شو.</p>
+<button type="button" class="primary" id="gateInstall">نصب یلدانه</button>
+<p class="hint">اندروید و رایانه: در Chrome یا Edge منوی سه‌نقطه را باز کن و «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.<br>آیفون: Safari ← اشتراک‌گذاری ← افزودن به صفحهٔ اصلی.</p>
+<p class="hint">اگر لینک را در تلگرام یا پیام‌رسان دیگری باز کردی، آن را در مرورگر اصلی دستگاه باز کن. در حالت ناشناس نصب نکن.</p>
+<button id="gateBackup" type="button" hidden>کپی کلید خصوصی خانهٔ قبلی</button>
+<p id="gateStatus" role="status" aria-live="polite"></p>
+<p id="pwaStatus" role="status"></p>
+<button type="button" id="updatePwa" hidden>به‌روزرسانی برنامه</button>
+<button type="button" id="gateContinue">ورود به بازی</button>
+<a href="/">باز کردن یلدانه</a>
+<div hidden><button type="button" id="installPwa">نصب</button><p id="installHelp">از منوی مرورگر نصب کن.</p></div>
+</main>
+</body></html>
