@@ -9,6 +9,7 @@
   const gateStatus=document.querySelector('#gateStatus')
   const gateBackup=document.querySelector('#gateBackup')
   const hosted=document.currentScript?.dataset.hosted==='true'
+  const installPage=document.currentScript?.dataset.installPage==='true'
   const modes=['fullscreen','standalone','minimal-ui','window-controls-overlay'].map(m=>matchMedia('(display-mode: '+m+')'))
   const installed=()=>navigator.standalone===true||modes.slice(1).some(m=>m.matches)||(modes[0].matches&&!document.fullscreenElement&&!document.webkitFullscreenElement)
   let promptEvent,registration,reloading=false,requestedUpdate=false,dismissed=false
@@ -26,10 +27,14 @@
       catch{window.prompt('کلید خصوصی را در جای امن ذخیره کن',key)}
     }
     document.querySelector('#gateContinue').addEventListener('click',()=>{
+      if(installPage){window.location.assign('/');return}
       closeGate()
       try{sessionStorage.setItem('yalda-install-dismissed','1')}catch{}
     })
-    if(!installed()&&!dismissed){
+    if(installPage){
+      gate.hidden=false
+      if(installed())gateStatus.textContent='برنامه نصب شده؛ از دکمهٔ ورود به بازی استفاده کن.'
+    }else if(!installed()&&!dismissed){
       gate.hidden=false
       document.documentElement.classList.add('pwa-required')
     }else closeGate()
@@ -39,12 +44,13 @@
     help.hidden=installed()||!!promptEvent
     update.hidden=!registration?.waiting
     if(hosted){
-      gateInstall.textContent=promptEvent?'نصب یلدانه':'راهنمای نصب یلدانه'
-      if(installed())closeGate()
+      gateInstall.textContent=promptEvent||typeof navigator.install==='function'?'نصب یلدانه':installPage?'راهنمای نصب از منوی مرورگر':'صفحهٔ نصب یلدانه'
+      gateInstall.hidden=installPage&&installed()
+      if(installed()&&!installPage)closeGate()
     }
   }
   window.addEventListener('beforeinstallprompt',event=>{
-    event.preventDefault()
+    // Keep browser-native install promotion enabled; retain the event for a tap.
     promptEvent=event
     display()
   })
@@ -52,8 +58,16 @@
   modes.forEach(m=>m.addEventListener?.('change',display))
   async function askInstall(){
     if(!promptEvent){
+      if(typeof navigator.install==='function'){
+        try{
+          await navigator.install()
+          gateStatus.textContent='اگر نصب تکمیل شد، یلدانه را از آیکون دستگاه باز کن.'
+          return
+        }catch{}
+      }
+      if(!installPage){window.location.assign('/install.html');return}
       help.hidden=false
-      gateStatus.textContent='در Chrome یا Edge از منوی مرورگر «نصب برنامه» را بزن. در Safari آیفون: اشتراک‌گذاری، سپس افزودن به صفحهٔ اصلی.'
+      gateStatus.textContent='از منوی سه‌نقطهٔ Chrome گزینهٔ Install app یا Add to Home screen را انتخاب کن. اگر گزینهٔ Open app هست، یلدانه قبلاً نصب شده. در آیفون از Safari استفاده کن. مرورگر داخل پیام‌رسان یا حالت ناشناس ممکن است نصب را پشتیبانی نکند.'
       return
     }
     const event=promptEvent
@@ -63,7 +77,7 @@
       const choice=await event.userChoice
       if(choice?.outcome==='accepted')gateStatus.textContent='یلدانه را از آیکون نصب‌شده باز کن تا وارد بازی شوی.'
       else gateStatus.textContent='برای بازی باید نصب را تأیید کنی.'
-    }catch{gateStatus.textContent='نصب از منوی مرورگر هم امکان‌پذیر است.'}
+    }catch{gateStatus.textContent='پنجرهٔ نصب در دسترس نبود؛ از منوی مرورگر نصب کن.';if(!installPage)window.location.assign('/install.html')}
     display()
   }
   install.addEventListener('click',askInstall)
@@ -94,6 +108,6 @@
     window.addEventListener('online',check)
     setInterval(check,120000)
     check()
-  }).catch(()=>{status.textContent='آماده‌سازی نصب کامل نشد؛ اتصال اینترنت را بررسی کن.'})
+  }).catch(()=>{status.textContent='آماده‌سازی نصب کامل نشد؛ اتصال اینترنت را بررسی کن.';if(installPage)gateStatus.textContent=status.textContent})
   display()
 })()
