@@ -49,7 +49,9 @@ async function api(action,data={},override){
       error.detail=detail
       throw error
     }
-    return r.json()
+    const result=await r.json()
+    if(result.code==='BAD_NAME')throw Error(result.error)
+    return result
   }
   const r=await fetch('/'+action,{method:'POST',headers:{Authorization:location.hash.slice(1)},body:JSON.stringify(data)})
   if(!r.ok){
@@ -262,17 +264,18 @@ async function sync(){
   const revision=doorRevision
   try{
     const requested=activeHome
-    const next=await api(hosted&&!state?'join':'state',state?{home:activeHome??state.actor}:{})
+    const next=await api(hosted&&!state?'join':'state',{...(state?{home:activeHome??state.actor}:{}),...(hosted?{visible:!document.hidden}:{})})
     if(requested!==activeHome||revision!==doorRevision||doorSaving)return
     if(next.serverTime){syncTime(next.serverTime);delete next.serverTime}
     if(next.setup){
+      if(state&&next.renameRequired){location.reload();return}
       creating=true
       $('#account').hidden=false
       $('#start').hidden=$('#copyPlate').hidden=true
-      $('#welcome').textContent=next.previous?'نامت رو انتخاب کن. پلاک و هدیه‌هات حفظ می‌شن.':'نام و پلاکت برای همسایه‌ها دیده می‌شه.'
+      $('#welcome').textContent=next.renameRequired?'نام کاربری قبلی مناسب نیست. نام جدید انتخاب کن؛ پلاک و هدیه‌ها محفوظ هستند.':next.previous?'نامت رو انتخاب کن. پلاک و هدیه‌هات حفظ می‌شن.':'نام و پلاکت برای همسایه‌ها دیده می‌شه.'
       $('#welcome').dataset.intro=$('#welcome').textContent
-      if(next.previous){
-        $('#nickname').value=next.previous
+      if(next.previous||next.renameRequired){
+        $('#nickname').value=next.previous||''
         $('#register').textContent='تأیید نام و ادامه'
       }
       return
@@ -477,6 +480,19 @@ $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()
 setInterval(()=>{if(!document.hidden&&!creating)sync()},hosted?6000:1100)
+if(hosted){
+  // The final best-effort renewal records the actual departure. Abrupt
+  // disconnects still expire on the server after the last successful heartbeat.
+  const finalHeartbeat=()=>{
+    if(!token||!state?.doors?.[state.actor])return
+    fetch('/api/game',{method:'POST',keepalive:true,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'doorHeartbeat',visible:true})}).catch(()=>{})
+  }
+  window.addEventListener('pagehide',finalHeartbeat)
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)finalHeartbeat()
+    else if(!creating)sync()
+  })
+}
 
 const verses=[
   ['یوسف گمگشته بازآید به کنعان غم مخور','کلبهٔ احزان شود روزی گلستان غم مخور','اگر از کسی دور افتادی، امشب برایش چند خط بنویس.'],
