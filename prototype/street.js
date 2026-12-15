@@ -19,6 +19,26 @@ export function street(data){
 // Rebase the active room without changing the player's world position.
 export function rebaseX(x,oldOffset,newOffset){return x+oldOffset-newOffset}
 export function nearDoor(x,z,offset,lot){return Math.abs(x+offset-lot*10)<.7&&z>=3.3&&z<=4.3}
+// Shared, bounded snowball trajectory in world coordinates. The server
+// supplies the origin and the eligible outdoor players, never the client.
+export function snowballPath(x,z,yaw,pitch,players=[]){
+  const angle=Math.max(-.55,Math.min(.65,pitch))
+  const vx=-Math.sin(yaw)*10*Math.cos(angle),vz=-Math.cos(yaw)*10*Math.cos(angle)
+  const vy=2+10*Math.sin(angle),y=1.35
+  let duration=.05,target=null,endX=x,endZ=z,endY=y
+  for(let i=1;i<=24;i++){
+    const t=i*.05,px=x+vx*t,pz=z+vz*t,py=y+vy*t-7*t*t
+    const limit=Math.abs(px-20)<9.36?19.39:12.24
+    if(pz<3.35||pz>limit||Math.abs(px)>1e7)break
+    duration=t;endX=px;endZ=pz;endY=Math.max(.08,py)
+    if(py<=.08)break
+    if(t>=.1&&py<1.95){
+      const hit=players.find(p=>p.home==null&&Math.hypot(p.x-px,p.z-pz)<.56)
+      if(hit){target=hit.actor;break}
+    }
+  }
+  return {x,z,y,vx,vz,vy,duration,endX,endZ,endY,target}
+}
 export function nearby({left,right},center){
   const slots=[]
   for(let i=Math.max(left,center-8);i<=Math.min(right,center+8);i++)slots.push(i)
