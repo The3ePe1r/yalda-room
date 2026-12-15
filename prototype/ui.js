@@ -2,7 +2,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {syncTime,outsidePosition,presencePosition,enterHouse,showNeighbors,travel,table,seated,update,toggle,near,life,delivery} from './room.js'
+import {syncTime,outsidePosition,presencePosition,enterHouse,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -92,7 +92,7 @@ function renderVisitControls(){
   for(const access of state.visitAccess||[]){
     const button=document.createElement('button')
     button.type='button'
-    button.textContent='ورود به خانهٔ '+access.name+' • پلاک '+Number(access.actor).toLocaleString('fa')
+    button.textContent='ورود به خانهٔ '+access.name+' • پلاک '+Number(access.actor).toLocaleString('fa')+(access.doorOpen?' • در باز':' • در بسته')
     button.onclick=()=>enterVisit(access.actor)
     links.append(button)
   }
@@ -156,7 +156,8 @@ async function enterVisit(host){
   if(busy||!state||(state.visitAccess||[]).every(v=>v.actor!==host))return
   busy=true
   try{
-    const next=await api('state',{home:host})
+    const next=await api('state',{home:host,enter:true})
+    if(next.error)throw Error(next.error)
     activeHome=host
     state=next
     update(state)
@@ -401,9 +402,22 @@ async function use(kind){
     return
   }
   if(kind==='door'||kind==='window'){
+    if(kind==='door'&&state.home!==state.actor)return note('فقط صاحب خانه می‌تواند در را باز یا بسته کند.')
+    if(kind==='door'&&busy)return
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
     play(kind+(open?'Open':'Close'))
+    if(kind==='door'){
+      busy=true
+      state.doorOpen=open
+      api('doorState',{open}).then(result=>{
+        if(result.error)throw Error(result.error)
+      }).catch(()=>{
+        state.doorOpen=!open
+        setDoorOpen(!open)
+        note('وضعیت در ذخیره نشد؛ دوباره تلاش کن.')
+      }).finally(()=>{busy=false})
+    }
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
   if(kind==='shop'){
