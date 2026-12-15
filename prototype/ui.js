@@ -654,6 +654,7 @@ if(hosted){
     if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??'street')))pendingEmote=null
     const sentEmote=pendingEmote
     const sentSnow=outdoors?pendingSnow:null
+    if(location)voice.listen()
     const packet=location?{...location,...voice.data(),chat:sent?.text||'',jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{})}:{leave:true}
     jump=false
     try{
