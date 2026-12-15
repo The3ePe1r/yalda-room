@@ -461,3 +461,28 @@ test('PWA installs with standard icons and uses network-only game assets',async(
   assert.match(await offline.text(),/اتصال اینترنت/)
   assert.match(read('./index.html'),/src="\/pwa.js"/)
 })
+
+test('hosted PWA gate does not initialize game until installed app mode',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const source=readFileSync(new URL('./pwa.js',import.meta.url),'utf8')
+    .replace("const loadGame=()=>import('/ui.js')","const loadGame=()=>{globalThis.loads++;return Promise.resolve()}")
+  function setup(initial=false){
+    const events={},elements={},modes=[]
+    const doc={currentScript:{dataset:{required:'true'}},documentElement:{classList:{add(){},remove(){}}},querySelector(id){return elements[id]??=( {hidden:false,textContent:'',addEventListener(type,fn){this[type]=fn}} )},addEventListener(type,fn){events[type]=fn}}
+    const context={document:doc,navigator:{},window:{addEventListener(type,fn){events[type]=fn}},localStorage:{getItem:()=>null},matchMedia(query){const m={matches:initial&&query.includes('standalone'),addEventListener(type,fn){this.change=fn}};modes.push(m);return m},loads:0}
+    runInNewContext(source,context)
+    return {context,events,elements,modes}
+  }
+  const browser=setup()
+  assert.equal(browser.context.loads,0)
+  browser.events.appinstalled()
+  assert.equal(browser.context.loads,0,'installation event in the original tab is not enough')
+  browser.modes[1].matches=true
+  browser.modes[1].change()
+  assert.equal(browser.context.loads,1)
+  assert.equal(browser.elements['#installGate'].hidden,true)
+  browser.modes[1].change()
+  assert.equal(browser.context.loads,1)
+  assert.equal(setup(true).context.loads,1)
+})
