@@ -117,7 +117,17 @@ export function controls(canvas,camera,delivery,hit,free){
     air=.66
     document.dispatchEvent(new Event('leap'))
   }
-  document.querySelector('#jump').onclick=jump
+  const jumpButton=document.querySelector('#jump')
+  // Secondary touch pointers do not reliably synthesize click events.
+  // Jump immediately on its own pointer, without interrupting the stick.
+  jumpButton.onpointerdown=e=>{
+    if(e.button!==0)return
+    e.preventDefault()
+    jump()
+  }
+  // Preserve keyboard, assistive technology and programmatic .click().
+  // Physical pointers already jumped on pointerdown.
+  jumpButton.onclick=e=>{if(e.detail===0)jump()}
   window.onkeydown=e=>{
     if(modal()||paused())return
     if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('photo')
@@ -156,11 +166,21 @@ export function controls(canvas,camera,delivery,hit,free){
     dx=x/l;dz=z/l
     stick.style.transform='translate('+dx*38+'px,'+dz*38+'px)'
   }
-  pad.onpointerdown=e=>{walking=e.pointerId;pad.setPointerCapture(walking);move(e)}
+  pad.onpointerdown=e=>{
+    if(walking!=null||e.button!==0||paused()||modal()||delivery.placing)return
+    e.preventDefault()
+    walking=e.pointerId
+    pad.setPointerCapture(walking)
+    move(e)
+  }
   pad.onpointermove=e=>{if(e.pointerId===walking)move(e)}
-  pad.onlostpointercapture=()=>{walking=null;dx=dz=0;stick.style.transform=''}
+  function releaseWalk(e){
+    if(e.pointerId!==walking)return
+    walking=null;dx=dz=0;stick.style.transform=''
+  }
+  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=releaseWalk
   canvas.onpointerdown=e=>{
-    if(paused()||modal())return
+    if(paused()||modal()||pointer||e.button!==0)return
     if(document.pointerLockElement===canvas)return hit(innerWidth/2,innerHeight/2)
     canvas.setPointerCapture(e.pointerId)
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,d:0}
@@ -178,10 +198,14 @@ export function controls(canvas,camera,delivery,hit,free){
     look(x*k,y*k)
   }
   canvas.onpointerup=e=>{
-    if(pointer?.id===e.pointerId&&pointer.d<8)hit(e.clientX,e.clientY)
+    if(pointer?.id!==e.pointerId)return
+    const tap=pointer.d<8
     pointer=null
+    if(tap)hit(e.clientX,e.clientY)
   }
-  canvas.onpointercancel=()=>pointer=null
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+    if(pointer?.id===e.pointerId)pointer=null
+  }
   const pressed=k=>Number(keys.has(k))
   return dt=>{
     if(paused()||modal()||delivery.placing){clear();return}
