@@ -232,7 +232,11 @@ dialog{background:linear-gradient(150deg,#37192e,#17192e 68%)}
 #social{top:72px}
 #social button{font-size:12px;padding:6px 10px}
 #voice[aria-pressed=true]{background:#96283d;border-color:#ffbf78}
-#emote{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:98px;font-size:12px;background:#281a32e8;border-radius:16px;z-index:3;touch-action:manipulation}
+#emote{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:98px;width:48px;height:48px;display:grid;place-items:center;padding:0;color:#ffe2aa;background:linear-gradient(155deg,#432b43e8,#21182de8);border:1px solid #e8b77a85;border-radius:50%;box-shadow:0 3px 12px #0d091b55;z-index:3;touch-action:manipulation}
+#emote:active{transform:scale(.92)}
+#emote svg{pointer-events:none}
+#voice[data-state=connected]{background:#22564b;border-color:#9de2b8}
+#voice[data-state=permission],#voice[data-state=connecting],#voice[data-state=retry]{border-color:#ffc67a;color:#ffe2aa}
 #emote[hidden],body.placing #emote,body.photo #emote,body:has(#menu:not([hidden])) #emote{display:none}
 .emote-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .emote-grid button{min-height:48px;white-space:normal;font-size:13px;touch-action:manipulation}
