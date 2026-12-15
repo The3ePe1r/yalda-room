@@ -21,7 +21,7 @@ No existing AGENTS.md or other specification was present in the inspected reposi
 - Delivered letters magically appear in the recipient's sky, visibly suspended until Yalda. Their text remains unreadable before the release.
 - At Yalda, letters descend into the recipient's house and become readable. The sky is part of the mailbox experience, not merely a notification icon.
 - Gifts can be opened immediately, including before Yalda. Recipients manually pick up and place gifts on a real three-dimensional alcove/shelf; delivery must not force automatic decorative placement.
-- Players can request to enter friends' houses; the owner must explicitly approve or reject each request and may revoke an active guest. Indoor presence is shared only with the owner and approved visitors.
+- Players can always enter their own home. Opening one's door allows other players to enter directly without requests; closing it blocks new entry. Existing guests can leave. Indoor presence is shared with the owner and guests.
 - Gatherings include eating food and Hafez fortunes.
 - Matches are used in candle/light interactions. Objects have distinct animations and sounds appropriate to their actions; one generic click effect is insufficient.
 
