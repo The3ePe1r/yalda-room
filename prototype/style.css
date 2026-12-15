@@ -243,3 +243,77 @@ body.placing #jump,body:has(#menu:not([hidden])) :is(#jump,#social,#feed){displa
 .visit-row{padding:10px;margin:7px 0;border:1px solid #e6ad6c66;border-radius:10px;background:#21152c}
 .visit-row p{margin:3px 0 9px;line-height:1.7}
 .visit-row button{margin:3px}
+
+
+/* Mobile inventory: fixed controls, a single native scrolling surface. */
+dialog[data-panel="inventory"]{
+  width:min(580px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - max(24px,env(safe-area-inset-top) + env(safe-area-inset-bottom) + 16px));
+  overflow:hidden;
+  margin:auto;
+}
+dialog[data-panel="inventory"] form{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  max-height:inherit;
+  min-height:0;
+  padding:clamp(12px,3vw,20px);
+  gap:8px;
+  overflow:hidden;
+}
+dialog[data-panel="inventory"] form>img{display:none}
+dialog[data-panel="inventory"] h2{flex:none;font-size:clamp(19px,4vw,25px);margin:0;line-height:1.35}
+dialog[data-panel="inventory"] section{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#b68357 transparent;
+  padding:2px 3px;
+}
+dialog[data-panel="inventory"] #inventory{
+  max-height:none;
+  overflow:visible;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));
+  align-items:start;
+  gap:8px;
+}
+.inventory-card{
+  min-width:0;
+  padding:10px;
+  border:1px solid #ffffff20;
+  background:#191525b8;
+  border-radius:11px;
+  text-align:right;
+}
+.inventory-card strong,.inventory-card small{display:block;overflow-wrap:anywhere}
+.inventory-card strong{font-size:15px;color:#ffe7c0}
+.inventory-card small{font-size:12px;color:#c3b4ba;margin:3px 0 8px}
+.inventory-actions{display:grid;grid-template-columns:1fr;gap:6px;min-width:0}
+dialog[data-panel="inventory"] button{
+  touch-action:pan-y;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  min-width:0;
+  font-size:14px;
+  min-height:44px;
+  padding:7px 9px;
+  line-height:1.5;
+}
+dialog[data-panel="inventory"] #close{flex:none;width:100%;margin:0;touch-action:manipulation}
+dialog[data-panel="inventory"] [role=alert]{flex:none;margin:0;font-size:13px}
+dialog[data-panel="inventory"] [role=alert]:empty{display:none}
+.inventory-empty{grid-column:1/-1;color:#e3c9b7;padding:15px;margin:0}
+@media (max-height:500px){
+  dialog[data-panel="inventory"]{width:min(720px,calc(100vw - 28px))}
+  dialog[data-panel="inventory"] form{padding:10px 14px;gap:6px}
+  dialog[data-panel="inventory"] #inventory{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:7px}
+  .inventory-card{padding:8px}
+}
