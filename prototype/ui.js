@@ -1,7 +1,7 @@
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {travel,table,seated,update,toggle,near,life,delivery} from './room.js'
+import {outsidePosition,showNeighbors,travel,table,seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -383,3 +383,27 @@ function visit(destination){
 $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
+
+// Only exchange outdoor game coordinates while playing.
+if(hosted){
+  let active=false,busy=false,last=0
+  async function presence(){
+    if(!state||busy)return
+    const location=outsidePosition()
+    if(!location){
+      showNeighbors([])
+      if(!active)return
+    }
+    busy=true
+    active=!!location
+    try{
+      const data=await api('presence',location||{leave:true})
+      showNeighbors(outsidePosition()?data.players:[])
+      last=Date.now()
+    }catch{
+      if(Date.now()-last>12000)showNeighbors([])
+    }finally{busy=false}
+  }
+  setInterval(presence,1600)
+  document.addEventListener('visibilitychange',presence)
+}

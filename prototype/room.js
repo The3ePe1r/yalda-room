@@ -1,10 +1,11 @@
+import {crowd} from './people.js'
 import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
 import {details,paint,teaTime} from './winter.js'
 import {controls,paused,prefs,touch} from './controls.js'
 import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
-import {plaza,build,wood,dark,gold,red,blue,parcel,present,envelope,jewel} from './models.js'
+import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
 import {street,nearby} from './street.js'
 import {frontage,landscape,extension} from './village.js'
@@ -112,6 +113,28 @@ function discard(root){
     }
   })
 }
+const people=crowd(scene,camera,sign,discard)
+export function outsidePosition(){
+  const {x,z}=camera.position
+  if(!layout||paused()||document.hidden||z<3.35)return null
+  return {x:x+offset,z,yaw:camera.rotation.y,seated:seated()}
+}
+export function showNeighbors(players){people.update(players,offset)}
+
+function directions(tile,at){
+  // The plaque faces the street (-Z). Increasing world X is to the right.
+  const side=Math.sign(2-at)
+  const board=group(2.2,0,0,tile)
+  build(board,b=>{
+    b(0,1.52,4.52,.118,3.04,.12,wood)
+    b(0,2.77,4.52,2.23,.59,.16,dark)
+    b(0,3.075,4.52,2.3,.063,.21,gold)
+    b(0,3.13,4.52,2.33,.06,.24,'#e1efff')
+    b(.801*side,2.77,4.63,.43,.075,.05,cream)
+    for(const dir of [-1,1])b(.922*side,2.77+dir*.077,4.63,.25,.07,.05,cream,dir*side*-.78)
+  })
+  sign(-.244*side,2.77,4.63,'میدان انار',board).scale.x=.92
+}
 function stream(force=false){
   if(!layout)return
   const next=Math.round((camera.position.x+offset)/10)
@@ -131,9 +154,10 @@ function stream(force=false){
   }
   for(const at of visible){
     const x=at*10-offset
-    if(Math.abs(at)>7&&!tiles.has(at)){
+    if(!tiles.has(at)&&Math.abs(at-center)<=8){
       const tile=group(x,0,0)
-      extension(tile,at)
+      if(Math.abs(at)>7)extension(tile,at)
+      if((at-2)%3===0&&at!==2)directions(tile,at)
       tiles.set(at,tile)
     }
     if(built.has(at)||!layout.homes.has(at))continue
@@ -251,6 +275,8 @@ export function near(){
 function free(x,z){
   if(z< -2.26 || (z<3.32 && Math.abs(x)>4.09))return false
   const worldX=x+offset
+  const post=Math.round(worldX/10)
+  if(post!==2&&(post-2)%3===0&&Math.abs(worldX-post*10-2.2)<.26&&Math.abs(z-4.52)<.26)return false
   if(layout&&(worldX<layout.left*10-4||worldX>layout.right*10+4))return false
   if(Math.abs(worldX)>75&&Math.abs(Math.abs(worldX)%10-5)<.65&&(Math.abs(z-4.24)<.45||z>11.1))return false
   if(z>(Math.abs(x-market)<9.36?19.39:12.24))return false
@@ -280,6 +306,7 @@ renderer.setAnimationLoop(now=>{
   const ms=elapsed
   advance(dt)
   stream()
+  people.tick(dt,still)
   life.tick(ms*.001,still)
   table.tick(ms*.001,still)
   tea.tick(ms*.001,still)

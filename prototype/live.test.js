@@ -87,3 +87,32 @@ test('new accounts extend both ends of a shared street, with bounded rendering',
   assert.equal(nearby(last,100).length,17)
   assert.ok(nearby(first,last.origin).includes(last.origin))
 })
+
+test('two browsers meet outdoors, leave, reconnect and expire independently of mail',async()=>{
+  const files=new Map()
+  const read=async key=>files.has(key)?{stream:files.get(key),blob:{etag:'v1'}}:null
+  const write=async(key,data)=>files.set(key,data)
+  const handle=createHandler({read,write})
+  async function call(key,body){
+    const res={setHeader(){},status(code){this.code=code;return this},json(body){this.body=body},end(){}}
+    await handle({headers:{authorization:'Bearer '+key},method:'POST',body},res)
+    return res.code||res.body
+  }
+  const a=crypto.randomUUID(),b=crypto.randomUUID()
+  const alice=await call(a,{action:'join',name:'آوا'})
+  const bob=await call(b,{action:'join',name:'کیان'})
+  const pos={action:'presence',x:20,z:8,yaw:0,actor:888}
+  assert.equal(await call(crypto.randomUUID(),pos),403)
+  assert.equal(await call(a,{...pos,z:2}),409)
+  assert.deepEqual((await call(a,pos)).players,[])
+  const [other]=(await call(b,pos)).players
+  assert.equal(other.actor,alice.actor)
+  assert.equal(other.hash,undefined)
+  assert.equal((await call(a,pos)).players[0].actor,bob.actor)
+  await call(b,{action:'presence',leave:true})
+  assert.deepEqual((await call(a,pos)).players,[])
+  assert.equal((await call(b,pos)).players.length,1)
+  assert.deepEqual((await call(a,{...pos,x:80})).players,[])
+  const {updatePresence}=await import('./presence.js')
+  assert.deepEqual(updatePresence([other],bob,pos,other.at+13000).players,[])
+})

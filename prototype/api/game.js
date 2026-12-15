@@ -1,3 +1,4 @@
+import {updatePresence} from '../presence.js'
 import {get,put} from '@vercel/blob'
 import {createHash,randomUUID} from 'node:crypto'
 
@@ -72,16 +73,25 @@ export function createHandler({read=get,write=put,wait=delay}={}){
   const hash=createHash('sha256').update(token).digest('hex')
   const input=req.body
   if(!input||typeof input!=='object')return res.status(400).end()
+  let player
+  if(input.action==='presence'){
+    const accounts=await read(key,{access:'private',useCache:false})
+    if(accounts)player=(await new Response(accounts.stream).json()).find(p=>p.hash===hash)
+    if(!player)return res.status(403).end()
+  }
+  const path=player?'street-presence-v1.json':key
   for(let n=0;n<8;n++){
-    const file=await read(key,{access:'private',useCache:false})
+    const file=await read(path,{access:'private',useCache:false})
     const world=file?await new Response(file.stream).json():[]
-    const result=change(world,hash,input.action,input,Date.now()>=release)
+    const nearby=player&&updatePresence(world,player,input,Date.now())
+    const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players}}):
+      change(world,hash,input.action,input,Date.now()>=release)
     if(!result){
       return res.status(409).json({})
     }
     if(result.save){
       try{
-        await write(key,JSON.stringify(world),{access:'private',addRandomSuffix:false,
+        await write(path,JSON.stringify(nearby?.rows||world),{access:'private',addRandomSuffix:false,
           ...(file?{allowOverwrite:true,ifMatch:strongETag(file.blob.etag)}:{allowOverwrite:false})})
       }catch(error){
         if(!isConflict(error))throw error

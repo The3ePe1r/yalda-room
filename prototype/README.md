@@ -127,3 +127,15 @@ mail, gifts and theme. Each new plate extends the same street. Only nearby lots
 are rendered. Copy the private key in settings to access the same
 home on another device. Signing out clears this browser only. Lost keys
 cannot be recovered from a display name or a public plate.
+
+### Outdoor presence
+
+The hosted client reports its game coordinates only outdoors. The same
+authenticated endpoint verifies the player against the private roster.
+A separate conditional Blob snapshot tracks positions. No letter or account
+fields are written to it. Only the nearest 20 players within 42 units are
+returned. The browser polls every 1.6 seconds and interpolates movement.
+Leaving or pausing sends a departure; missed departures expire from views
+after 12 seconds. Inactive records are pruned on the next presence write.
+This is small-group polling, not frame-accurate multiplayer. For larger
+audiences, measure Blob operations before considering a dedicated provider.
