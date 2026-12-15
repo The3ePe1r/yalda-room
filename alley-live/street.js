@@ -1,0 +1,22 @@
+// Alternate left and right from the first lot, without moving existing homes.
+export function lot(index){
+  return index===0?0:Math.ceil(index/2)*(index%2?-1:1)
+}
+export function street(data){
+  const homes=new Map(),plates=new Map()
+  // Keep the square accessible before the first homes opposite it are built.
+  let left=0,right=3
+  Object.entries(data.homes).forEach(([id,name],index)=>{
+    const at=lot(data.live?Number(id)-101:index)
+    homes.set(at,{id,name,index,theme:data.themes[id]||0,own:Number(id)===data.actor})
+    plates.set(id,at)
+    left=Math.min(left,at)
+    right=Math.max(right,at)
+  })
+  return {homes,plates,left,right,origin:plates.get(String(data.actor))}
+}
+export function nearby({left,right},center){
+  const slots=[]
+  for(let i=Math.max(left,center-8);i<=Math.min(right,center+8);i++)slots.push(i)
+  return slots
+}
