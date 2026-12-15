@@ -822,22 +822,26 @@ test('shared game dialogs write their title and content only inside the actual d
   }
   assert.equal(unlocked,4);assert.equal(saved,true)
 })
-test('desktop mouse toggle releases pointer lock and respects the explicit free mode',async()=>{
+test('desktop shortcuts cover each panel, taxi actions and contextual interactions, without a mouse toggle',async()=>{
   const {readFileSync}=await import('node:fs')
   const {runInNewContext}=await import('node:vm')
-  const source=readFileSync(new URL('./controls.js',import.meta.url),'utf8')
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
-  assert.match(html,/id="mouseMode"/)
-  assert.match(source,/e\.code==='Tab'&&!touch/)
-  const button={setAttribute(){}},canvas={requestPointerLock(){doc.pointerLockElement=canvas}},doc={pointerLockElement:canvas,body:{classList:{contains:()=>false,toggle(){}}},querySelector:id=>id==='#mouseMode'?button:id==='canvas'?canvas:null,exitPointerLock(){this.pointerLockElement=null}}
-  const code=source.slice(source.indexOf('let releasing=false'),source.indexOf('export function controls(')).replaceAll('export function','function')
-  const ctx={document:doc,touch:false,paused:()=>false}
-  runInNewContext(code,ctx)
-  ctx.toggleMouse()
-  assert.equal(doc.pointerLockElement,null)
-  ctx.lock()
-  assert.equal(doc.pointerLockElement,null)
-  runInNewContext('releasing=false',ctx)
-  ctx.toggleMouse()
-  assert.equal(doc.pointerLockElement,canvas)
+  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
+  const source=read('./controls.js'),html=read('./index.html'),room=read('./room.js')
+  assert.ok(!html.includes('id="mouseMode"')&&!source.includes('toggleMouse'))
+  const buttons={},calls=[],hits=[]
+  for(const id of ['#jump','#chat','#voice','#emote','#snowball','#bag','#taxiPhoneButton','#taxiBoard','#taxiExit','#taxiCancel'])buttons[id]={click:()=>calls.push(id)}
+  const canvas={requestPointerLock(){doc.pointerLockElement=canvas}},doc={pointerLockElement:canvas,querySelector:id=>buttons[id]??(id==='canvas'?canvas:null),exitPointerLock(){this.pointerLockElement=null}}
+  const code=source.slice(source.indexOf('let releasing=false'),source.indexOf('export function controls(')).replaceAll('export function','function').replaceAll('export const','const')
+  const keyHandler=source.slice(source.indexOf('  window.onkeydown='),source.indexOf('  function emit(detail)'))
+  const ctx={document:doc,touch:false,paused:()=>false,modal:()=>null,delivery:{placing:false},window:{},keys:new Set(),innerWidth:100,innerHeight:100,hit:(x,y,expected)=>hits.push(expected)}
+  runInNewContext(code+keyHandler,ctx)
+  for(const key of ['Space','KeyT','KeyV','KeyB','KeyF','KeyI','KeyM','KeyK','KeyJ','KeyX'])ctx.window.onkeydown({code:key,preventDefault(){}})
+  assert.equal(calls.length,10)
+  buttons['#taxiBoard'].hidden=true;ctx.window.onkeydown({code:'KeyK',preventDefault(){}});assert.equal(calls.length,10)
+  for(const key of ['KeyG','KeyL','KeyR','KeyQ','KeyO','KeyU'])ctx.window.onkeydown({code:key,preventDefault(){}})
+  assert.deepEqual(hits,['shop','post','box','shelf','door','window'])
+  ctx.unlockForUI();assert.equal(doc.pointerLockElement,null)
+  runInNewContext('releasing=false',ctx);ctx.lock();assert.equal(doc.pointerLockElement,canvas)
+  assert.ok(html.includes('id="keyboardGuide"')&&html.includes('<kbd>M</kbd>')&&html.includes('<kbd>J</kbd>'))
+  assert.match(room,/if\(expected&&action\.split/)
 })

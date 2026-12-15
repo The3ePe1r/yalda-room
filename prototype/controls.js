@@ -6,29 +6,20 @@ const panel=document.querySelector('#menu')
 const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')
 export function paused(){return portrait.matches||!panel.hidden}
 // A fast dialog close can precede the browser's pointerlockchange event.
-let releasing=false,mouseFree=false
-const mouseButton=document.querySelector('#mouseMode')
-function mouseStatus(){
-  if(!mouseButton)return
-  mouseButton.hidden=touch
-  const locked=!!document.pointerLockElement
-  mouseButton.textContent=locked?'آزاد کردن موس · Tab':'قفل موس · Tab'
-  mouseButton.setAttribute('aria-pressed',String(locked))
-  document.body.classList.toggle('mouse-free',!locked)
-}
-export function toggleMouse(){
-  if(touch||paused()||document.querySelector('dialog[open]')||document.body.classList.contains('placing'))return
-  if(document.pointerLockElement){mouseFree=true;unlockForUI()}
-  else{mouseFree=false;lock()}
-  mouseStatus()
-}
+let releasing=false
+// Each action has its own physical keyboard code (works with Persian layouts).
+export const shortcutButtons=Object.freeze({
+  Space:'#jump',KeyT:'#chat',KeyV:'#voice',KeyB:'#emote',KeyF:'#snowball',
+  KeyI:'#bag',KeyM:'#taxiPhoneButton',KeyK:'#taxiBoard',KeyJ:'#taxiExit',KeyX:'#taxiCancel'
+})
+export const shortcutTargets=Object.freeze({KeyG:'shop',KeyL:'post',KeyR:'box',KeyQ:'shelf',KeyO:'door',KeyU:'window'})
 export function unlockForUI(){
   if(!document.pointerLockElement)return
   releasing=true
   document.exitPointerLock()
 }
 export function lock(){
-  if(!touch && !mouseFree && !paused() && !releasing && !document.querySelector('dialog[open]')){
+  if(!touch && !paused() && !releasing && !document.querySelector('dialog[open]')){
     try{document.querySelector('canvas').requestPointerLock()?.catch(()=>{})}catch{}
   }
 }
@@ -55,8 +46,6 @@ export function controls(canvas,camera,delivery,hit,free){
     document.exitPointerLock?.()
   }
   document.querySelector('#pause').onclick=pause
-  mouseButton.onclick=()=>{clear();toggleMouse()}
-  mouseStatus()
   const root=document.documentElement
   const screenButton=document.querySelector('#fullscreen')
   const help=document.querySelector('#screenHelp')
@@ -126,7 +115,6 @@ export function controls(canvas,camera,delivery,hit,free){
     releasing=false
     wasLocked=locked
     clear()
-    mouseStatus()
   })
   window.addEventListener('blur',()=>{
     clear()
@@ -154,7 +142,6 @@ export function controls(canvas,camera,delivery,hit,free){
   jumpButton.onclick=e=>{if(e.detail===0)jump()}
   window.onkeydown=e=>{
     if(modal()||paused())return
-    if(e.code==='Tab'&&!touch){e.preventDefault();if(!e.repeat&&!delivery.placing){clear();toggleMouse()}return}
     if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('photo')
     if(delivery.placing){
       const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.code]
@@ -164,12 +151,20 @@ export function controls(canvas,camera,delivery,hit,free){
       return
     }
     if(['Escape','KeyP'].includes(e.code))return pause()
-    if(['Space','KeyT','KeyV','KeyB','KeyF'].includes(e.code)){
+    if(Object.hasOwn(shortcutButtons,e.code)){
       e.preventDefault()
-      if(!e.repeat)document.querySelector({Space:'#jump',KeyT:'#chat',KeyV:'#voice',KeyB:'#emote',KeyF:'#snowball'}[e.code]).click()
+      if(!e.repeat){
+        const button=document.querySelector(shortcutButtons[e.code])
+        if(button&&!button.hidden&&!button.disabled)button.click()
+        // Jump's desktop button is CSS-hidden, not hidden by attribute.
+      }
       return
     }
-    if(e.code==='KeyI')return emit('inventory')
+    if(Object.hasOwn(shortcutTargets,e.code)){
+      e.preventDefault()
+      if(!e.repeat)hit(innerWidth/2,innerHeight/2,shortcutTargets[e.code])
+      return
+    }
     keys.add(e.code)
     if(e.code==='KeyE'&&!e.repeat){e.preventDefault();hit(innerWidth/2,innerHeight/2)}
   }
@@ -226,7 +221,12 @@ export function controls(canvas,camera,delivery,hit,free){
     if(pointer?.id!==e.pointerId)return
     const tap=pointer.d<8
     pointer=null
-    if(tap)hit(e.clientX,e.clientY)
+    if(tap){
+      // A browser may reject re-locking after an asynchronous modal close.
+      // A fresh user click restores camera control without a separate toggle.
+      if(!touch&&!delivery.placing&&!document.pointerLockElement&&canvas.requestPointerLock)lock()
+      else hit(e.clientX,e.clientY)
+    }
   }
   canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(pointer?.id===e.pointerId)pointer=null

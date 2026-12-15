@@ -387,4 +387,6 @@ html.pwa-required body>:not(#installGate):not(script):not(style):not(link){displ
 
 #releaseUpdateBanner{position:fixed;z-index:2000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:#192a32;color:#e5f6e8;border:1px solid #8cc4b6;border-radius:12px;padding:12px 16px;font:14px body;box-shadow:0 6px 25px #0008;text-align:center;pointer-events:none}
 
-#mouseMode{font-size:12px;padding:6px 9px;white-space:nowrap;touch-action:manipulation}#mouseMode[hidden]{display:none!important}@media(pointer:coarse){#mouseMode{display:none!important}}body.mouse-free canvas{cursor:default}#gameDialog[open],#taxiPhone[open]{cursor:auto}#gameDialog input,#gameDialog textarea,#gameDialog select{touch-action:auto}#gameDialogContent{min-width:0}#gameDialogContent:empty{display:none}
+#gameDialog[open],#taxiPhone[open]{cursor:auto}#gameDialog input,#gameDialog textarea,#gameDialog select{touch-action:auto}#gameDialogContent{min-width:0}#gameDialogContent:empty{display:none}
+
+.key-guide{display:grid;grid-template-columns:minmax(75px,auto) 1fr;gap:7px 12px;align-items:center;text-align:right}.key-guide dt,.key-guide dd{margin:0}.key-guide kbd{display:inline-block;direction:ltr;font:12px monospace;background:#221a2d;border:1px solid #d5ab73;border-radius:6px;padding:4px 7px;color:#ffe4aa;white-space:normal}

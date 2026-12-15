@@ -490,11 +490,11 @@ export function toggle(which){
 }
 const advance=controls(canvas,camera,delivery,hit,free)
 const ray=new T.Raycaster()
-function hit(x,y){
+function hit(x,y,expected){
   if(camera.userData.taxiRide)return
   const action=delivery.aim(x,y)
   if(delivery.placing || (windowOpen && action)){
-    if(action)canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
+    if(action&&(!expected||action.split(':')[0]===expected))canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
     return
   }
   ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
@@ -503,6 +503,7 @@ function hit(x,y){
     for(let o=h.object;o;o=o.parent){
       if(o.userData.action){
         const action=o.userData.action
+        if(expected&&action.split(':')[0]!==expected&&!(expected==='door'&&action.startsWith('entry:')))return
         if(['hafez','anar','orange','nuts','seeds','melon','stove'].includes(action) && h.distance>3.5)return
         if(['hafez','anar','orange','nuts','seeds','melon'].includes(action) && (tea.busy||!table.take(o)))return
         if(action==='bakery'||action==='roaster'){

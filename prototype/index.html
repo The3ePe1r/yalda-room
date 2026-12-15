@@ -43,11 +43,11 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 @media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
 </style><link rel="stylesheet" href="/style.css">
 <canvas></canvas><i></i>
-<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag">کیف</button><button id="taxiPhoneButton" aria-label="گوشی تاکسی" title="گوشی تاکسی"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10 5h4M10 18.5h4"/></svg><span class="taxi-label">تاکسی</span></button><button id="mouseMode" type="button" aria-pressed="false" title="آزاد یا قفل کردن موس · Tab" aria-label="آزاد یا قفل کردن موس · Tab">موس · Tab</button><button id="pause" aria-label="مکث">مکث</button></header>
+<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag" title="کیف · I">کیف</button><button id="taxiPhoneButton" aria-label="گوشی تاکسی" title="گوشی تاکسی · M"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10 5h4M10 18.5h4"/></svg><span class="taxi-label">تاکسی</span></button><button id="pause" aria-label="مکث" title="مکث · Esc">مکث</button></header>
 <aside></aside>
 <div id="social" hidden><button id="chat">گفت‌وگو · T</button><button id="voice" aria-pressed="false">میکروفن · V</button><progress id="micLevel" max="1" value="0" hidden aria-label="شدت صدای ورودی میکروفون"></progress></div><button id="emote" hidden aria-label="حرکات نمایشی" title="حرکات نمایشی · B"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8 3.9a8.5 8.5 0 1 0 4.3 7.5"/><path d="M7.6 13.2c1 1.8 2.5 2.7 4.3 2.7 1.7 0 3.2-.9 4.2-2.7"/><path d="M8.5 9.5h.01m6.7 0h.01" stroke-width="2.4"/><path d="M19 2.5v6m-3-3h6"/></svg></button><button id="snowball" hidden aria-pressed="false" aria-label="برداشتن برف" title="برف‌بازی · F"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4.5l3 3 3-3M9 19.5l3-3 3 3M4.4 10.5l4.1-1.1-1.1-4.1M19.6 13.5l-4.1 1.1 1.1 4.1M4.4 13.5l4.1 1.1-1.1 4.1M19.6 10.5l-4.1-1.1 1.1-4.1"/></svg></button><div id="feed" aria-live="polite"></div><button id="jump" aria-label="پرش" title="Space">↥</button>
 <span id="note" role="status"></span>
-<div id="taxiStatus" hidden role="region" aria-label="وضعیت تاکسی"><div class="taxi-status-top"><strong id="taxiStatusLabel"></strong><small id="taxiRemaining"></small></div><progress id="taxiProgress" max="1" value="0" aria-label="پیشرفت تاکسی"></progress><div class="taxi-actions"><button type="button" id="taxiBoard" hidden>سوار شدن</button><button type="button" id="taxiExit" hidden>پیاده شدن</button><button type="button" id="taxiCancel" hidden>لغو</button></div></div>
+<div id="taxiStatus" hidden role="region" aria-label="وضعیت تاکسی"><div class="taxi-status-top"><strong id="taxiStatusLabel"></strong><small id="taxiRemaining"></small></div><progress id="taxiProgress" max="1" value="0" aria-label="پیشرفت تاکسی"></progress><div class="taxi-actions"><button type="button" id="taxiBoard" title="سوار شدن · K" hidden>سوار شدن</button><button type="button" id="taxiExit" title="پیاده شدن · J" hidden>پیاده شدن</button><button type="button" id="taxiCancel" title="لغو سفر · X" hidden>لغو</button></div></div>
 <div id="pad" aria-label="حرکت"><div id="stick"></div></div>
 <footer><button class="primary" id="act">گذاشتن هدیه</button></footer>
 <div id="rotate" role="status">برای بازی گوشی رو افقی کن</div>
@@ -120,7 +120,31 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     <details id="helpMenu"><summary>راهنمای کوچه</summary>
       <p>در کوچه و میدان، بازیکن‌های نزدیک نام، پلاک و حرکتت رو می‌بینن. برای خارج شدن از دید بقیه وارد خانه شو یا بازی رو مکث کن.</p>
       <p>با شست چپ راه برو و با کشیدن روی تصویر نگاه کن. برای تعامل به خود وسیله بزن.</p>
-      <p>روی کامپیوتر با WASD حرکت کن، با موس نگاه کن و با کلیک یا E انتخاب کن. با Tab موس را آزاد یا دوباره قفل کن؛ در حالت آزاد روی دکمه‌های بازی بزن. با I کیف رو باز کن و با Esc مکث کن.</p>
+      <p>کنترل‌های کامپیوتر — موس هنگام باز شدن پنجره‌ها خودکار آزاد می‌شود. بعد از بستن پنجره، نگاه با موس برمی‌گردد؛ اگر مرورگر اجازه نداد یک بار روی صحنه کلیک کن.</p>
+      <dl id="keyboardGuide" class="key-guide">
+        <dt><kbd>W A S D</kbd></dt><dd>حرکت</dd>
+        <dt><kbd>Mouse / ↑ ↓ ← →</kbd></dt><dd>نگاه کردن</dd>
+        <dt><kbd>E / Click</kbd></dt><dd>تعامل با وسیلهٔ روبه‌رو</dd>
+        <dt><kbd>Space</kbd></dt><dd>پرش</dd>
+        <dt><kbd>I</kbd></dt><dd>کیف و هدیه‌ها</dd>
+        <dt><kbd>T</kbd></dt><dd>چت</dd>
+        <dt><kbd>V</kbd></dt><dd>میکروفن</dd>
+        <dt><kbd>B</kbd></dt><dd>حرکات نمایشی</dd>
+        <dt><kbd>F</kbd></dt><dd>برف‌بازی</dd>
+        <dt><kbd>M</kbd></dt><dd>گوشی و تاکسی</dd>
+        <dt><kbd>K</kbd></dt><dd>سوار شدن به تاکسی</dd>
+        <dt><kbd>J</kbd></dt><dd>پیاده شدن از تاکسی</dd>
+        <dt><kbd>X</kbd></dt><dd>لغو تاکسی</dd>
+        <dt><kbd>G</kbd></dt><dd>هدیه‌سرا (روبه‌رو و نزدیک)</dd>
+        <dt><kbd>L</kbd></dt><dd>ادارهٔ پست (روبه‌رو و نزدیک)</dd>
+        <dt><kbd>R</kbd></dt><dd>صندوق (روبه‌رو و نزدیک)</dd>
+        <dt><kbd>Q</kbd></dt><dd>طاقچه و چیدن هدیه (روبه‌رو و نزدیک)</dd>
+        <dt><kbd>O</kbd></dt><dd>در (روبه‌رو و نزدیک)</dd>
+        <dt><kbd>U</kbd></dt><dd>پنجره (روبه‌رو و نزدیک)</dd>
+        <dt><kbd>↑ ↓ ← → / Enter</kbd></dt><dd>انتخاب و ثبت جای هدیه هنگام چیدن</dd>
+        <dt><kbd>H</kbd></dt><dd>حالت عکس</dd>
+        <dt><kbd>Esc / P</kbd></dt><dd>مکث یا بستن پنجره</dd>
+      </dl>
       <p>روی قند بزن تا توی چای بیفته، بعد استکان رو بردار. میوه و آجیل هم روی کرسیه. روی ظرف انار بزن تا پیاله پر بشه، بعد برای خوردن روی پیاله بزن. برای فال گرفتن دیوان سبز روی کرسی رو بردار. بخاری کنار در با لمس روشن و خاموش می‌شه.</p>
       <p>از در بیرون برو و ریسه‌های میدان رو پیدا کن. هدیه‌سرا، پست و خانهٔ رنگ کنار حوض هستن. بسته‌ها توی صندوق قرمز کنار در می‌رسن. برای چیدن هدیه به یکی از دو طاقچه نزدیک شو و روش بزن.</p>
     </details>
