@@ -332,3 +332,5 @@ dialog[data-panel="inventory"] [role=alert]:empty{display:none}
   dialog[data-panel="inventory"] #inventory{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:7px}
   .inventory-card{padding:8px}
 }
+
+#micLevel{display:block;width:100%;height:7px;accent-color:#9de2b8;margin-top:3px}#micLevel[hidden]{display:none}
