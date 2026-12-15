@@ -201,6 +201,22 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     const hash=createHash('sha256').update(token).digest('hex')
     const input=req.body
     if(!input||typeof input!=='object')return res.status(400).end()
+    if(input.action==='voiceConfig'){
+      const accounts=await read(key,{access:'private',useCache:false})
+      const world=accounts?await new Response(accounts.stream).json():[]
+      const player=world.find(p=>p.hash===hash&&p.personal)
+      if(!player||prohibitedName(player.name))return res.status(403).end()
+      const keyId=process.env.ALLEY_TURN_KEY_ID,secret=process.env.ALLEY_TURN_API_TOKEN
+      if(!keyId||!secret)return res.json({iceServers:[],relay:false})
+      try{
+        const response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+encodeURIComponent(keyId)+'/credentials/generate-ice-servers',{
+          method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({ttl:900}),signal:AbortSignal.timeout(6000)
+        })
+        if(!response.ok)return res.json({iceServers:[],relay:false})
+        const data=await response.json()
+        return res.json({iceServers:Array.isArray(data.iceServers)?data.iceServers:[],relay:true})
+      }catch{return res.json({iceServers:[],relay:false})}
+    }
     let player,accountsWorld
     if(input.action==='presence'){
       const accounts=await read(key,{access:'private',useCache:false})
