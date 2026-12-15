@@ -17,7 +17,7 @@ camera.rotation.order='YXZ'
 const drawWorld=finish(renderer,scene,camera)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 
-await document.fonts.load('30px title')
+await Promise.all([document.fonts.load('30px title'),document.fonts.load('30px body')])
 function texture(w,h,paint){
   const el=document.createElement('canvas')
   el.width=w;el.height=h
@@ -154,7 +154,7 @@ function discard(root){
     }
   })
 }
-const people=crowd(scene,camera,sign,discard)
+const people=crowd(scene,camera,discard)
 export function outsidePosition(){
   const {x,z}=camera.position
   if(!layout||paused()||document.hidden||z<3.35)return null
