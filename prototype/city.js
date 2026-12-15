@@ -1,7 +1,7 @@
 // Shared city primitives. The future district allocator is intentionally opt-in:
 // existing accounts and their world coordinates remain unchanged until migration approval.
 import {lot,roadCenter,ROAD_STEP} from './street.js'
-import {cityBlocks,cityCamp,cityRoads,projectRoad,GATE_X,LEGACY_THROUGH} from './alley-district-map.js'
+import {cityBlocks,cityCamp,districtRoads,projectRoad,GATE_X,LEGACY_THROUGH} from './alley-district-map.js'
 export const DISTRICT_CAPACITY=32
 export const SQUARE={id:'square',name:'میدان انار',x:20,z:8}
 const names=['سرو','انارستان','چنار','ماهتاب','برف‌دانه','نارون','ترنج','فانوس']
@@ -99,7 +99,7 @@ function routePoint(value){
 export function nearestCityRoad(value,maxPlate=LEGACY_THROUGH){
   const p=routePoint(value),legacy={x:p.x,z:roadCenter(p.x),legacy:true}
   let best=legacy,dist=Math.hypot(p.x-legacy.x,p.z-legacy.z)
-  const roads=cityRoads(maxPlate,roadCenter(GATE_X))
+  const roads=districtRoads(maxPlate,roadCenter(GATE_X))
   for(let i=0;i<roads.length;i++){
     const q=projectRoad(p,roads[i]),d=Math.hypot(q.x-p.x,q.z-p.z)
     if(d<dist){dist=d;best={...q,segment:i}}
@@ -111,7 +111,7 @@ export function taxiRoute(from,to){
   const maxPlate=Math.max(LEGACY_THROUGH,from?.maxPlate||0,to?.maxPlate||0)
   const a=nearestCityRoad(from,maxPlate),b=nearestCityRoad(to,maxPlate)
   if(a.legacy&&b.legacy)return legacyRoute(a.x,b.x)
-  const roads=cityRoads(maxPlate,roadCenter(GATE_X)),nodes=new Map(),links=new Map()
+  const roads=districtRoads(maxPlate,roadCenter(GATE_X)),nodes=new Map(),links=new Map()
   const key=p=>p.x.toFixed(7)+','+p.z.toFixed(7)
   const add=p=>{const k=key(p);nodes.set(k,p);if(!links.has(k))links.set(k,[]);return k}
   function connect(p,q,legacy=false){

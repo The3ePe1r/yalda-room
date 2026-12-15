@@ -11,7 +11,7 @@ import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,roadCenter} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery,campScene,districtGround,districtRoadGeometry,districtHouseStyle} from './village.js'
 import {campSeat,allCamps} from './city.js'
-import {DISTRICTS,cityBlock,cityBlocks,cityRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './alley-district-map.js'
+import {DISTRICTS,cityBlock,cityBlocks,districtRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './alley-district-map.js'
 import {taxiController} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -246,7 +246,7 @@ function syncCity(force=false){
   if(changed||!cityRoadRoot){
     if(cityRoadRoot)discard(cityRoadRoot)
     cityRoadRoot=group(0,0,0,cityRoot)
-    districtRoadGeometry(cityRoadRoot,cityRoads(layout.districtMax,roadCenter(GATE_X),view.z))
+    districtRoadGeometry(cityRoadRoot,districtRoads(layout.districtMax,roadCenter(GATE_X),view.z))
   }
   for(const [id,t] of cityTiles)if(!wanted.has(id)){
     discard(t.root);discard(t.camp.root);cityTiles.delete(id)
