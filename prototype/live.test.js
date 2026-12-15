@@ -158,6 +158,34 @@ test('street messages expire, jumps persist across polls and voice offers are sc
   assert.deepEqual(enter(2).messages,[])
 })
 
+test('emotes are validated, scoped, rate limited and expire',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  let rows=[],now=50000
+  function send(actor,input={}){
+    const result=updatePresence(rows,{actor,name:String(actor)},{x:0,z:6,yaw:0,...input},now)
+    if(result.save)rows=result.rows
+    return result.players
+  }
+  send(1,{emote:'wave'})
+  assert.equal(send(2)[0].emote.kind,'wave')
+  now+=200
+  send(1,{emote:'dance'})
+  assert.equal(send(2)[0].emote.kind,'wave')
+  now+=1100
+  send(1,{emote:'invalid'})
+  assert.equal(send(2)[0].emote.kind,'wave')
+  send(1,{emote:'dance'})
+  assert.equal(send(2)[0].emote.kind,'dance')
+  now+=6600
+  send(1)
+  assert.equal(send(2)[0].emote,null)
+  send(1,{home:1,z:2,emote:'sit'})
+  assert.deepEqual(send(2),[])
+  assert.equal(send(2,{home:1,z:2})[0].emote.kind,'sit')
+  send(1)
+  assert.equal(send(2)[0].emote,null)
+})
+
 test('open doors admit guests without requests; closed doors reject new entry',()=>{
   const world=[]
   const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
