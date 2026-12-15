@@ -485,6 +485,9 @@ function doorwayAction(action){
   lastEntry=performance.now()
   queueMicrotask(()=>canvas.dispatchEvent(new CustomEvent('use',{detail:action})))
 }
+function guestExitDoor(){
+  return !!layout&&layout.homeAt!==layout.origin&&guestEntered&&camera.position.z<3.35&&camera.position.z>1.8&&Math.abs(camera.position.x)<1.1
+}
 function free(x,z){
   if(layout&&camera.position.z>=3.35&&z<3.35){
     const at=Math.round((x+offset)/10),home=layout.homes.get(at)
@@ -500,8 +503,9 @@ function free(x,z){
   if(layout&&(x<woods[0].root.position.x+.5||x>woods[1].root.position.x-.5))return false
   if(Math.abs(worldX)>75&&Math.abs(Math.abs(worldX)%10-5)<.65&&(Math.abs(z-4.24)<.45||z>11.1))return false
   if(z>(Math.abs(x-market)<9.36?19.39:12.24))return false
-  if(Math.abs(z-3)<.28 && (!doorOpen||Math.abs(x)>.68))return false
-  if(doorOpen && Math.abs(x+.9)<.24 && z>2.8 && z<5)return false
+  const passage=doorOpen||guestExitDoor()
+  if(Math.abs(z-3)<.28 && (!passage||Math.abs(x)>.68))return false
+  if(passage && Math.abs(x+.9)<.24 && z>2.8 && z<5)return false
   return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
 }
 camera.position.set(0,1.59,2.17)
@@ -540,7 +544,7 @@ renderer.setAnimationLoop(now=>{
   table.tick(ms*.001,still)
   tea.tick(ms*.001,still)
   const ease=(a,b)=>still?b:T.MathUtils.damp(a,b,9,dt)
-  door.rotation.y=ease(door.rotation.y,doorOpen?-Math.PI/2:0)
+  door.rotation.y=ease(door.rotation.y,doorOpen||guestExitDoor()?-Math.PI/2:0)
   for(const [at,house] of built)if(house.remoteDoor)house.remoteDoor.rotation.y=ease(house.remoteDoor.rotation.y,layout.homes.get(at)?.open?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
