@@ -53,6 +53,7 @@ export function instance(file, now) {
     homes[100+Object.keys(homes).length]=name
   }
   const keys = new Map(Object.keys(homes).map(n=>[randomUUID(), Number(n)]))
+  const visiting=new Map()
   function request(actor, action, input) {
     const ready = now() >= release
     const mine = db.prepare('SELECT id,recipient,design,gift,posted FROM deliveries WHERE sender=? ORDER BY rowid DESC LIMIT 1').get(actor)
@@ -60,61 +61,21 @@ export function instance(file, now) {
     if(action==='state'){
       const home=input.home==null?actor:input.home
       if(!Number.isSafeInteger(home)||!homes[home])return
-      const grant=db.prepare('SELECT expires_at FROM visit_grants WHERE host=? AND visitor=? AND expires_at>?').get(home,actor,now())
       const doorOpen=!!db.prepare('SELECT is_open FROM door_state WHERE owner=?').get(home)?.is_open
-      if(home!==actor&&!grant){if(input.enter===true)return {error:'صاحب خانه هنوز اجازهٔ ورود نداده.'};return}
-      if(home!==actor&&input.enter===true&&!doorOpen)return {error:'در خانه بسته است. از صاحب خانه بخواه در را باز کند.'}
+      if(home!==actor){
+        if(input.enter===true){if(!doorOpen)return {error:'در خانه بسته است.'};visiting.set(actor,home)}
+        else if(visiting.get(actor)!==home)return
+      }
       const themes=Object.fromEntries(db.prepare('SELECT * FROM themes').all().map(row=>[row.owner,row.theme]))
       const sent=db.prepare('SELECT DISTINCT recipient FROM deliveries WHERE sender=? AND posted=1 ORDER BY recipient').all(actor).map(row=>row.recipient)
-      const visitRequests=db.prepare('SELECT id,visitor AS actor,visitor_name AS name,expires_at AS expiresAt FROM visit_requests WHERE host=? AND expires_at>? ORDER BY expires_at').all(actor,now())
-      const visitors=db.prepare('SELECT visitor AS actor,expires_at AS expiresAt FROM visit_grants WHERE host=? AND expires_at>? ORDER BY expires_at').all(actor,now()).map(v=>({...v,name:homes[v.actor]||'مهمان'}))
-      const visitAccess=db.prepare('SELECT host AS actor,expires_at AS expiresAt FROM visit_grants WHERE visitor=? AND expires_at>? ORDER BY expires_at').all(actor,now()).map(v=>({...v,name:homes[v.actor]||'خانهٔ دوست',doorOpen:!!db.prepare('SELECT is_open FROM door_state WHERE owner=?').get(v.actor)?.is_open}))
-      const visitPending=db.prepare('SELECT host,expires_at AS expiresAt FROM visit_requests WHERE visitor=? AND expires_at>? ORDER BY expires_at').all(actor,now()).map(v=>({...v,name:homes[v.host]||'خانهٔ دوست'}))
-      return {actor,home,homeName:homes[home],homes,themes,ready,sent,mine,inbox,received:inbox[0],visitRequests,visitors,visitAccess,visitPending,doorOpen}
+      const doors=Object.fromEntries(Object.keys(homes).map(id=>[id,!!db.prepare('SELECT is_open FROM door_state WHERE owner=?').get(Number(id))?.is_open]))
+      return {actor,home,homeName:homes[home],homes,themes,ready,sent,mine,inbox,received:inbox[0],doors,doorOpen}
     }
     if(action==='doorState'&&typeof input.open==='boolean'){
       db.prepare('INSERT INTO door_state(owner,is_open) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET is_open=excluded.is_open').run(actor,Number(input.open))
       return {doorOpen:input.open}
     }
-    if(action==='visitRequest'){
-      const to=input.to
-      if(!Number.isSafeInteger(to)||to===actor||!homes[to])return
-      const grant=db.prepare('SELECT expires_at FROM visit_grants WHERE host=? AND visitor=? AND expires_at>?').get(to,actor,now())
-      if(grant)return {accepted:true,host:to,expiresAt:grant.expires_at}
-      const pending=db.prepare('SELECT expires_at FROM visit_requests WHERE host=? AND visitor=? AND expires_at>?').get(to,actor,now())
-      if(pending)return {pending:true,host:to,expiresAt:pending.expires_at}
-      if(db.prepare('SELECT count(*) AS n FROM visit_requests WHERE visitor=? AND expires_at>?').get(actor,now()).n>=3)
-        return {error:'هم‌زمان فقط می‌تونی برای سه خانه درخواست بفرستی.'}
-      if(db.prepare('SELECT count(*) AS n FROM visit_grants WHERE host=? AND expires_at>?').get(to,now()).n>=8)
-        return {error:'ظرفیت مهمان‌های این خانه فعلاً پره.'}
-      db.prepare('INSERT INTO visit_requests VALUES(?,?,?,?,?)').run(randomUUID(),to,actor,homes[actor],now()+120000)
-      return {pending:true,host:to}
-    }
-    if(action==='visitRespond'){
-      if(typeof input.id!=='string'||typeof input.accept!=='boolean')return
-      const request=db.prepare('SELECT visitor FROM visit_requests WHERE id=? AND host=? AND expires_at>?').get(input.id,actor,now())
-      if(!request)return
-      if(input.accept){
-        const count=db.prepare('SELECT count(*) AS n FROM visit_grants WHERE host=? AND expires_at>? AND visitor<>?').get(actor,now(),request.visitor).n
-        if(count>=8)return {error:'ظرفیت مهمان‌های خانه پر شده.'}
-        db.prepare('INSERT INTO visit_grants VALUES(?,?,?) ON CONFLICT(host,visitor) DO UPDATE SET expires_at=excluded.expires_at')
-          .run(actor,request.visitor,now()+30*60*1000)
-      }
-      db.prepare('DELETE FROM visit_requests WHERE id=?').run(input.id)
-      return {accepted:input.accept,visitor:request.visitor}
-    }
-    if(action==='visitRevoke'){
-      const visitor=input.visitor
-      if(!Number.isSafeInteger(visitor)||visitor===actor)return
-      const revoked=db.prepare('DELETE FROM visit_grants WHERE host=? AND visitor=?').run(actor,visitor).changes>0
-      return {revoked,visitor}
-    }
-    if(action==='visitLeave'){
-      const host=input.host
-      if(!Number.isSafeInteger(host)||host===actor||!homes[host])return
-      const left=db.prepare('DELETE FROM visit_grants WHERE host=? AND visitor=?').run(host,actor).changes>0
-      return {left}
-    }
+    if(action==='visitLeave')return {left:visiting.delete(actor)}
     const received=inbox.find(item=>item.id===input.id)
     if(action==='theme' && [0,1,2,3].includes(input.theme)){
       db.prepare('INSERT INTO themes VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET theme=excluded.theme').run(actor,input.theme)
