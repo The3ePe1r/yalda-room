@@ -49,6 +49,19 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 <div id="pad" aria-label="حرکت"><div id="stick"></div></div>
 <footer><button class="primary" id="act">گذاشتن هدیه</button></footer>
 <div id="rotate" role="status">برای بازی گوشی رو افقی کن</div>
+<section id="installGate" hidden aria-labelledby="gateTitle">
+  <article class="install-card">
+    <img src="/logo.svg" width="100" height="100" alt="یلدانه">
+    <div class="crest">کـوچـهٔ انـار</div>
+    <h1 id="gateTitle">یلدانه رو نصب کن</h1>
+    <p>برای ورود به کوچه، بازی را به دستگاهت اضافه کن و از آیکون یلدانه وارد شو.</p>
+    <button class="primary" type="button" id="gateInstall">نصب یلدانه</button>
+    <p class="install-hint">اندروید و رایانه: منوی Chrome یا Edge ← نصب برنامه<br>آیفون: Safari ← اشتراک‌گذاری ← افزودن به صفحهٔ اصلی</p>
+    <button type="button" id="gateBackup" hidden>کپی کلید خصوصی خانهٔ قبلی</button>
+    <p class="install-hint">اگر قبلاً خانه داشتی، قبل از نصب کلید خصوصی‌ات را در جای امن ذخیره کن. در بعضی دستگاه‌ها نسخهٔ نصب‌شده به ورود با کلید نیاز دارد.</p>
+    <p id="gateStatus" role="status" aria-live="polite"></p>
+  </article>
+</section>
 <main id="menu">
   <article>
     <div class="brand"><img src="/logo.svg" alt="" width="90" height="90"><div><div class="crest">کـوچـهٔ انـار</div>
