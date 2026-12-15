@@ -58,6 +58,8 @@ export function crowd(scene,camera,sign,discard){
       const p=peers.get(info.actor)
       p.goal.set(info.x-offset,0,info.z)
       if(fresh||p.goal.distanceTo(p.root.position)>12)p.root.position.copy(p.goal)
+      if(!fresh&&info.jump&&info.jump!==p.jump)p.air=.66
+      p.jump=info.jump
       p.angle=info.yaw+Math.PI
       p.seated=info.seated
     }
@@ -67,6 +69,8 @@ export function crowd(scene,camera,sign,discard){
       const {root,goal,body,limbs,label}=p
       const gap=root.position.distanceTo(goal)
       root.position.lerp(goal,still?1:1-Math.exp(-dt*2.7))
+      p.air=Math.max(0,(p.air||0)-dt)
+      root.position.y=p.seated?0:6*p.air*(.66-p.air)
       const dist=root.position.distanceTo(camera.position)
       root.visible=camera.position.z>=3.35&&dist>1.65
       label.visible=dist<15

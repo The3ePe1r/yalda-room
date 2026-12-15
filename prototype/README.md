@@ -141,3 +141,7 @@ Leaving or pausing sends a departure; missed departures expire from views
 after 12 seconds. Inactive records are pruned on the next presence write.
 This is small-group polling, not frame-accurate multiplayer. For larger
 audiences, measure Blob operations before considering a dedicated provider.
+
+### Outdoor interactions
+Hosted sessions use the existing authenticated presence channel. T opens nearby chat, Space jumps and V opens microphone consent or disconnects. Messages expire from responses after 15 seconds. The private snapshot is pruned on subsequent writes, not by a scheduled deletion. Jump events appear on the next poll.
+Voice uses direct WebRTC audio with Google STUN for address discovery, no recording and no TURN relay. Restricted networks may fail. Four nearby participants per client and the 18-unit range are initial tuning choices. SDP is shared only with the addressed, opted-in nearby session. Range uses client-reported locations and is not a security boundary.

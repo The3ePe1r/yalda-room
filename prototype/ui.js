@@ -1,3 +1,4 @@
+import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
@@ -396,26 +397,76 @@ $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
 
-// Only exchange outdoor game coordinates while playing.
 if(hosted){
-  let active=false,busy=false,last=0
+  let active=false,busy=false,last=0,chat='',jump=false,lastChat=-Infinity
+  const seen=new Set()
+  const voice=voiceRoom($('#voice'),note,presence,outsidePosition,show)
+  function line(name,text){
+    const el=document.createElement('div')
+    el.textContent=name+' ◂ '+text
+    const feed=$('#feed')
+    feed.append(el)
+    if(feed.children.length>3)feed.firstChild.remove()
+    setTimeout(()=>el.remove(),8500)
+  }
+  $('#chat').onclick=()=>{
+    if(!outsidePosition()||dialog.open)return
+    show('گفت‌وگو در کوچه','<label>پیامت رو بازیکن‌های نزدیک می‌بینن<input name="message" maxlength="140" required autofocus autocomplete="off"></label>','ارسال',async f=>{
+      const text=f.get('message').trim()
+      if(!text)throw Error('یه پیام بنویس.')
+      if(chat||performance.now()-lastChat<1300)throw Error('یه لحظه صبر کن.')
+      chat=text
+      presence()
+    })
+  }
+  document.addEventListener('leap',()=>{if(outsidePosition()){jump=true;presence()}})
+  function clearStreet(){
+    voice.stop()
+    $('#feed').replaceChildren()
+    showNeighbors([])
+    chat=''
+    jump=false
+  }
   async function presence(){
     if(!state||busy)return
     const location=outsidePosition()
     if(!location){
-      showNeighbors([])
+      clearStreet()
       if(!active)return
     }
     busy=true
     active=!!location
+    const sent=chat
+    const packet=location?{...location,...voice.data(),chat,jump}:{leave:true}
+    jump=false
     try{
-      const data=await api('presence',location||{leave:true})
-      showNeighbors(outsidePosition()?data.players:[])
+      const data=await api('presence',packet)
       last=Date.now()
+      if(!outsidePosition()){clearStreet();return}
+      if(sent){
+        chat=''
+        lastChat=performance.now()
+        line('من',sent)
+      }
+      showNeighbors(data.players)
+      voice.update(state.actor,data.players)
+      for(const player of data.players)for(const m of player.messages||[]){
+        const key=player.actor+'-'+m.at
+        if(seen.has(key))continue
+        seen.add(key)
+        setTimeout(()=>seen.delete(key),30000)
+        line(player.name,m.text)
+      }
     }catch{
-      if(Date.now()-last>12000)showNeighbors([])
+      if(sent){chat='';note('ارسال پیام تأیید نشد.')}
+      if(Date.now()-last>12000)clearStreet()
     }finally{busy=false}
   }
+  setInterval(()=>{
+    const outside=!!outsidePosition()
+    if(!outside&&!$('#social').hidden)clearStreet()
+    $('#social').hidden=!outside
+  },150)
   setInterval(presence,1600)
   document.addEventListener('visibilitychange',presence)
 }

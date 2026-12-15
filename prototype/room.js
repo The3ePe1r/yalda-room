@@ -273,7 +273,7 @@ function hit(x,y){
           if(camera.position.distanceTo(counter)>4.5||tea.busy||!table.sample(action,counter))return
         }
         if(action==='sit'){
-          if(camera.userData.seat || h.distance>3.7)return
+          if(camera.position.y>1.63 || camera.userData.seat || h.distance>3.7)return
           const target=o.getWorldPosition(new T.Vector3())
           const outside=target.z>4
           target.y=outside?1.39:1.24

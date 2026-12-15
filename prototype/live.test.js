@@ -132,3 +132,28 @@ test('tree lines move independently, preserve the square and never shift a home'
     assert.equal(after.right,Math.max(before.right,at))
   }
 })
+
+test('street messages expire, jumps persist across polls and voice offers are scoped',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  let rows=[],now=50000
+  function enter(actor,input={}){
+    const res=updatePresence(rows,{actor,name:String(actor)},{x:0,z:6,yaw:0,...input},now)
+    if(res.save)rows=res.rows
+    return res.players.find(p=>p.actor===1)
+  }
+  const voice='a'.repeat(36),session='b'.repeat(36)
+  enter(2,{voice:session})
+  enter(1,{voice,chat:'سلام',jump:true,signals:[{to:2,session,type:'offer',sdp:'v=0'}]})
+  assert.equal(enter(2,{voice:session}).signal.type,'offer')
+  assert.equal(enter(3,{voice}).signal,undefined)
+  assert.equal(enter(2,{voice:session,x:23}).signal,undefined)
+  assert.equal(enter(2,{x:50}),undefined)
+  assert.equal(enter(2).voice,null)
+  now+=200
+  enter(1,{chat:'spam'})
+  const other=enter(2)
+  assert.equal(other.jump,50000)
+  assert.deepEqual(other.messages.map(m=>m.text),['سلام'])
+  for(let i=0;i<3;i++){now+=6000;enter(1)}
+  assert.deepEqual(enter(2).messages,[])
+})

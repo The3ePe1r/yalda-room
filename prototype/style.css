@@ -228,3 +228,12 @@ dialog{background:linear-gradient(150deg,#37192e,#17192e 68%)}
  #menu #start{margin:4px 0}
  #menu #settings label{padding:5px 0}
 }
+#social,#feed,#jump{position:fixed;right:max(14px,env(safe-area-inset-right))}
+#social{top:72px}
+#social button{font-size:12px;padding:6px 10px}
+#voice[aria-pressed=true]{background:#96283d;border-color:#ffbf78}
+#feed{top:122px;max-width:min(36vw,340px);pointer-events:none}
+#feed div{background:#21162bdd;border-right:3px solid #e8ab68;border-radius:8px;margin-bottom:4px;padding:4px 9px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#jump{bottom:26px;border-radius:50%;width:58px;height:58px;font-size:26px;background:#281a32bc}
+@media(pointer:fine){#jump{display:none}}
+body.placing #jump,body:has(#menu:not([hidden])) :is(#jump,#social,#feed){display:none}

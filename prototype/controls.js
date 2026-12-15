@@ -111,6 +111,13 @@ export function controls(canvas,camera,delivery,hit,free){
   })
   window.addEventListener('blur',()=>{clear();pause()})
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();pause()}})
+  let air=0
+  function jump(){
+    if(air||modal()||paused()||delivery.placing||camera.userData.seat)return
+    air=.66
+    document.dispatchEvent(new Event('leap'))
+  }
+  document.querySelector('#jump').onclick=jump
   window.onkeydown=e=>{
     if(modal()||paused())return
     if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('photo')
@@ -122,6 +129,11 @@ export function controls(canvas,camera,delivery,hit,free){
       return
     }
     if(['Escape','KeyP'].includes(e.code))return pause()
+    if(['Space','KeyT','KeyV'].includes(e.code)){
+      e.preventDefault()
+      if(!e.repeat)document.querySelector({Space:'#jump',KeyT:'#chat',KeyV:'#voice'}[e.code]).click()
+      return
+    }
     if(e.code==='KeyI')return emit('inventory')
     keys.add(e.code)
     if(e.code==='KeyE'&&!e.repeat){e.preventDefault();hit(innerWidth/2,innerHeight/2)}
@@ -178,6 +190,7 @@ export function controls(canvas,camera,delivery,hit,free){
     const v=new T.Vector3(dx+pressed('KeyD')-pressed('KeyA'),0,dz+pressed('KeyS')-pressed('KeyW'))
     const seat=camera.userData.seat
     if(seat){
+      air=0
       velocity.setScalar(0)
       if(v.lengthSq()>.01)seat.leaving=true
       const goal=seat.leaving?seat.origin:seat.target
@@ -200,11 +213,12 @@ export function controls(canvas,camera,delivery,hit,free){
     }
     // Count actual travel so walking against a wall is silent.
     phase+=Math.hypot(p.x-startX,p.z-startZ)*3.1
-    if(Math.floor(previous/Math.PI)!==Math.floor(phase/Math.PI)){
+    if(!air&&Math.floor(previous/Math.PI)!==Math.floor(phase/Math.PI)){
       const surface=p.z<3.32?'rug':p.z<5.55?'snow':'stone'
       document.dispatchEvent(new CustomEvent('gameSound',{detail:surface}))
     }
-    p.y=1.59+(prefs.motion?.009*Math.min(3,velocity.length())*Math.sin(phase*2):0)
+    air=Math.max(0,air-dt)
+    p.y=1.59+6*air*(.66-air)+(prefs.motion?.009*Math.min(3,velocity.length())*Math.sin(phase*2):0)
     if(document.pointerLockElement)delivery.aim(innerWidth/2,innerHeight/2)
   }
 }
