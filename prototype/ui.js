@@ -2,7 +2,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {syncTime,outsidePosition,presencePosition,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -534,6 +534,30 @@ if(hosted){
   let active=false,busy=false,last=0,chat=null,jump=false,lastChat=-Infinity,scope=null
   const seen=new Set()
   let pendingEmote=null,lastEmote=-Infinity
+  let packed=false,pendingSnow=null,lastSnow=-Infinity
+  const seenSnow=new Set()
+  const snowButton=$('#snowball')
+  function packSnow(value){
+    packed=value
+    setPackedSnow(value)
+    snowButton.setAttribute('aria-pressed',String(value))
+    snowButton.title=value?'پرتاب گلوله برفی · F':'برداشتن برف · F'
+    snowButton.setAttribute('aria-label',snowButton.title)
+  }
+  function snowAction(){
+    if(!outsidePosition()||dialog.open||delivery.placing||seated())return
+    if(pendingSnow||performance.now()-lastSnow<1100)return
+    if(!packed){packSnow(true);play('snow');note('گلوله آماده‌ست؛ نشانه بگیر و دوباره بزن.');return}
+    const shot=throwSnowball()
+    if(!shot)return
+    packSnow(false)
+    lastSnow=performance.now()
+    pendingSnow={id:crypto.randomUUID(),pitch:shot.pitch}
+    play('snow')
+    presence()
+  }
+  snowButton.onpointerdown=e=>{if(e.button===0){e.preventDefault();snowAction()}}
+  snowButton.onclick=e=>{if(e.detail===0)snowAction()}
   const emotes={wave:'👋 دست تکون دادن',dance:'♫ رقصیدن',laugh:'😄 خندیدن',bow:'سلام کردن',sit:'نشستن'}
   const emoteLocation=()=>{const pos=state&&presencePosition(state.home);return pos?(pos.home??'street'):null}
   $('#emote').onclick=()=>{
@@ -560,6 +584,8 @@ if(hosted){
       chat=null
       jump=false
       pendingEmote=null
+      pendingSnow=null
+      packSnow(false)
       scope=current
     }
     return current
@@ -591,6 +617,8 @@ if(hosted){
     chat=null
     jump=false
     pendingEmote=null
+    pendingSnow=null
+    packSnow(false)
     showNeighbors([])
   }
   async function presence(){
@@ -607,12 +635,14 @@ if(hosted){
     const sent=chat?.loc===current?chat:null
     if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??'street')))pendingEmote=null
     const sentEmote=pendingEmote
-    const packet=location?{...location,...voice.data(),chat:sent?.text||'',jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{})}:{leave:true}
+    const sentSnow=outdoors?pendingSnow:null
+    const packet=location?{...location,...voice.data(),chat:sent?.text||'',jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{})}:{leave:true}
     jump=false
     try{
       const data=await api('presence',packet)
       last=Date.now()
       if(sentEmote===pendingEmote)pendingEmote=null
+      if(sentSnow===pendingSnow)pendingSnow=null
       if(emoteLocation()!==current){refreshScope();showNeighbors([]);return}
       if(!location){clearStreet();return}
       if(sent&&chat===sent){
@@ -622,6 +652,14 @@ if(hosted){
       }
       showNeighbors(data.players)
       voice.update(state.actor,data.players)
+      if(outdoors)for(const player of data.players)for(const shot of player.snowballs||[]){
+        const key=player.actor+'-'+shot.id
+        if(seenSnow.has(key))continue
+        seenSnow.add(key)
+        setTimeout(()=>seenSnow.delete(key),15000)
+        playSnowball(shot)
+        if(shot.target===state.actor){play('snow');note('یه گلوله برفی بهت خورد!')}
+      }
       for(const player of data.players)for(const m of player.messages||[]){
         const key=player.actor+'-'+m.at
         if(seen.has(key))continue
@@ -631,6 +669,7 @@ if(hosted){
       }
     }catch(err){
       if(sent&&chat===sent){chat=null;note('ارسال پیام تأیید نشد.')}
+      if(sentSnow&&pendingSnow===sentSnow){pendingSnow=null;note('پرتاب برای بقیه تأیید نشد.')}
       if(err.status===403&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
       if(Date.now()-last>12000)clearStreet()
     }finally{busy=false}
@@ -639,6 +678,7 @@ if(hosted){
     const current=refreshScope()
     $('#social').hidden=current==null||delivery.placing
     $('#emote').hidden=emoteLocation()==null||delivery.placing
+    snowButton.hidden=current!=='street'||delivery.placing
   },150)
   setInterval(presence,1600)
   document.addEventListener('visibilitychange',presence)
