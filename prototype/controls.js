@@ -109,7 +109,12 @@ export function controls(canvas,camera,delivery,hit,free){
     releasing=false
     wasLocked=locked
   })
-  window.addEventListener('blur',()=>{clear();pause()})
+  window.addEventListener('blur',()=>{
+    clear()
+    // Native microphone permission prompts may blur the browser briefly.
+    if(document.documentElement.dataset.micPermission==='pending')return
+    pause()
+  })
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();pause()}})
   let air=0
   function jump(){
