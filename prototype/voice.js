@@ -1,7 +1,7 @@
 // Audio stays peer-to-peer. The presence channel only carries session descriptions.
 export function voiceRoom(button,notify,refresh,location,show){
   const peers=new Map()
-  let session=null,stream,pending=false
+  let session=null,stream,pending=false,generation=0
   function remove(id){
     const peer=peers.get(id)
     peer.pc.close()
@@ -9,6 +9,7 @@ export function voiceRoom(button,notify,refresh,location,show){
     peers.delete(id)
   }
   function stop(){
+    generation++
     session=null
     for(const id of peers.keys())remove(id)
     stream?.getTracks().forEach(t=>t.stop())
@@ -19,14 +20,17 @@ export function voiceRoom(button,notify,refresh,location,show){
   button.onclick=()=>{
     if(session){stop();refresh();return}
     if(!location()||pending)return
-    show('صدای کوچه','<p>با روشن کردن میکروفن، تا چهار بازیکن نزدیک که صداشون روشنه صدات رو می‌شنون. اتصال مستقیمه و ممکنه نشانی اینترنتی‌ات برای اون‌ها مشخص بشه. با مکث یا برگشت به خونه تماس قطع می‌شه.</p>','روشن کردن میکروفن',start)
+    const scope=location()
+    show(scope==='street'?'صدای کوچه':'صدای خانه','<p>با روشن کردن میکروفن، تا چهار بازیکن نزدیک در همین محیط که صداشون روشنه صدات رو می‌شنون. اتصال مستقیمه و ممکنه نشانی اینترنتی‌ات برای اون‌ها مشخص بشه. با مکث یا تغییر خانه و کوچه تماس قطع می‌شه.</p>','روشن کردن میکروفن',()=>start(scope))
   }
-  async function start(){
+  async function start(scope){
+    if(!scope||location()!==scope||pending)return
     pending=true
+    const request=++generation
     try{
       if(!window.RTCPeerConnection)throw Error()
       const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
-      if(!location()){mic.getTracks().forEach(t=>t.stop());return}
+      if(location()!==scope||request!==generation){mic.getTracks().forEach(t=>t.stop());return}
       stream=mic
       session=crypto.randomUUID()
       stream.getAudioTracks()[0].onended=stop
