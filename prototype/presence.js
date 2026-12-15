@@ -42,7 +42,7 @@ export function updatePresence(rows,player,input,now){
     for(const s of input.signals.slice(0,4)){
       if(!s||!others.some(p=>p.actor===s.to&&sameRoom(p)&&p.voice&&p.voice===s.session&&distance(p)<18))continue
       if(['offer','answer'].includes(s.type)&&typeof s.sdp==='string'&&s.sdp.startsWith('v=0')&&s.sdp.length<12000)
-        self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp})
+        self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp,...(typeof s.exchange==='string'&&/^[a-f0-9-]{36}$/.test(s.exchange)?{exchange:s.exchange}:{})})
     }
   }
   const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||old.home!==self.home||
