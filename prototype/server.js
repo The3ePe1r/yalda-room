@@ -10,6 +10,7 @@ const assets = {
   '/':'index.html', '/room.js':'room.js', '/ui.js':'ui.js',
   '/app.webmanifest':'app.webmanifest',
   '/logo.svg':'logo.svg',
+  '/street.js':'street.js',
   '/sounds.js':'sounds.js',
   '/effects.js':'effects.js','/lighting.js':'lighting.js','/feast.js':'feast.js','/winter.js':'winter.js','/controls.js':'controls.js','/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
   '/three.module.js':'node_modules/three/build/three.module.js',

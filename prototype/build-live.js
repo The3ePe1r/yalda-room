@@ -1,6 +1,6 @@
 import {mkdirSync,copyFileSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
-for(const file of ['controls','effects','feast','house','lighting','magic','models','room','sounds','ui','village','winter'].map(f=>f+'.js').concat(['app.webmanifest','index.html','logo.svg','style.css']))copyFileSync(file,'dist/'+file)
+for(const file of ['street','controls','effects','feast','house','lighting','magic','models','room','sounds','ui','village','winter'].map(f=>f+'.js').concat(['app.webmanifest','index.html','logo.svg','style.css']))copyFileSync(file,'dist/'+file)
 for(const name of ['core','module'])copyFileSync('node_modules/three/build/three.'+name+'.js','dist/three.'+name+'.js')
 for(const name of ['body','title'])copyFileSync('fonts/'+name+'.woff2','dist/'+(name==='body'?'font':'title')+'.woff2')
 import {readFileSync,writeFileSync} from 'node:fs'

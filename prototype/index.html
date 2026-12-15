@@ -63,6 +63,13 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     </div>
     <button class="primary" id="start" disabled>ورود به خانه</button>
     <button id="copyPlate" disabled>کپی آدرس عمومی خانه</button>
+    <details id="routes" hidden><summary>رفتن به یک پلاک یا میدان</summary>
+      <button type="button" id="homeRoute">جلوی خانهٔ من</button>
+      <button type="button" id="squareRoute">میدان انار</button>
+      <input id="routePlate" inputmode="numeric" placeholder="شمارهٔ پلاک دوستت" aria-label="پلاک مقصد">
+      <button type="button" id="goRoute">رفتن به پلاک</button>
+      <p id="routeNote" role="status"></p>
+    </details>
     <details><summary>تنظیمات بازی</summary>
       <div id="identity" hidden>
         <p>کلید خصوصی برای ورود از دستگاه دیگه‌ست. هر کسی این کلید رو داشته باشه به نامه‌هات دسترسی داره.</p>

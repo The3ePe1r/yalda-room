@@ -72,3 +72,18 @@ test('conditional writes normalize weak ETags and retry a concurrent claim',asyn
   assert.equal(attempts,2)
   assert.equal(res.body.actor,102)
 })
+
+import {lot,street,nearby} from './street.js'
+test('new accounts extend both ends of a shared street, with bounded rendering',()=>{
+  const homes=Object.fromEntries(Array.from({length:10001},(_,i)=>[101+i,'Home']))
+  const first=street({live:true,actor:101,homes,themes:{}})
+  const last=street({live:true,actor:10101,homes,themes:{}})
+  assert.equal(first.homes.size,10001)
+  assert.equal(first.plates.get('116'),-8)
+  assert.equal(first.plates.get('117'),8)
+  assert.equal(last.origin,lot(10000))
+  assert.equal(first.right,last.origin)
+  assert.equal(last.homes.get(0).id,'101')
+  assert.equal(nearby(last,100).length,17)
+  assert.ok(nearby(first,last.origin).includes(last.origin))
+})

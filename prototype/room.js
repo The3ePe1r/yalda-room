@@ -6,7 +6,8 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {frontage,landscape} from './village.js'
+import {street,nearby} from './street.js'
+import {frontage,landscape,extension} from './village.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
@@ -64,13 +65,14 @@ export const table=feast(scene,camera,solid)
 const tea=teaTime(scene,camera)
 // Only indoor solids participate in the overhead shadow pass.
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
-const lots=[0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60,-70,70]
+let layout,center
+const tiles=new Map()
 let released=false,weather,offset=0,market=20
 const built=new Map(),vents=[]
 function neighborhood(data){
-  const neighbors=Object.entries(data.homes).filter(([id])=>Math.floor((Number(id)-101)/15)===Math.floor((data.actor-101)/15)||!data.live)
+  layout=street(data)
   if(!weather){
-    offset=lots[neighbors.findIndex(([id])=>Number(id)===data.actor)]
+    offset=10*layout.origin
     market-=offset
     plaza.value=market
     weather=landscape(scene,offset,solid,vents)
@@ -98,31 +100,70 @@ function neighborhood(data){
       plaque.scale.set(1.22,1.22,1)
     }
   }
-  neighbors.forEach(([id,name],index)=>{
-    const theme=data.themes[id]||0
-    const old=built.get(id)
-    if(old){
-      if(old.theme!==theme){
-        paint(old.house,theme)
-        if(Number(id)===data.actor)paint(interior,theme)
-        old.theme=theme
-      }
-      return
-    }
-    const x=lots[index]-offset, own=Number(id)===data.actor
-    const house=group(x,0,3)
-    frontage(house,index,own)
-    vents.push(house.userData.vent)
-    paint(house,theme)
-    built.set(id,{house,theme})
-    if(own)paint(interior,theme)
-    sign(x,2.78,3.53,name,scene,id)
-    if(own){
-      const plaque=group(0,2.74,2.74)
-      plaque.rotation.y=Math.PI
-      sign(0,0,0,name,plaque,id)
+  stream(true)
+}
+function discard(root){
+  root.removeFromParent()
+  root.traverse(o=>{
+    if(o.isInstancedMesh)o.dispose()
+    if(Array.isArray(o.material)){
+      o.geometry.dispose()
+      for(const mat of new Set(o.material)){mat.map?.dispose();mat.dispose()}
     }
   })
+}
+function stream(force=false){
+  if(!layout)return
+  const next=Math.round((camera.position.x+offset)/10)
+  if(next===center&&!force)return
+  center=next
+  const visible=new Set(nearby(layout,center))
+  for(const [at,tile] of tiles)if(!visible.has(at)){discard(tile);tiles.delete(at)}
+  // Keep the player's interior and facade intact while visiting the square.
+  visible.add(layout.origin)
+  for(const [at,old] of built){
+    const home=layout.homes.get(at)
+    if(!visible.has(at)||old.name!==home?.name||old.theme!==home.theme){
+      discard(old.house)
+      if(old.inside)discard(old.inside)
+      built.delete(at)
+    }
+  }
+  for(const at of visible){
+    const x=at*10-offset
+    if(Math.abs(at)>7&&!tiles.has(at)){
+      const tile=group(x,0,0)
+      extension(tile,at)
+      tiles.set(at,tile)
+    }
+    if(built.has(at)||!layout.homes.has(at))continue
+    const {id,name,index,theme,own}=layout.homes.get(at)
+    const house=group(x,0,3)
+    frontage(house,index,own)
+    paint(house,theme)
+    sign(0,2.78,.53,name,house,id)
+    let inside
+    if(own){
+      paint(interior,theme)
+      inside=group(0,2.74,2.74)
+      inside.rotation.y=Math.PI
+      sign(0,0,0,name,inside,id)
+    }
+    built.set(at,{house,theme,name,inside})
+  }
+  vents.length=0
+  for(const {house} of built.values())vents.push(house.userData.vent)
+}
+export function travel(place){
+  if(!layout||table.busy||tea.busy||delivery.placing)return false
+  const slot=layout.plates.get(place)
+  if(place!=='square'&&place!=='home'&&slot==null)return false
+  delete camera.userData.seat
+  const square=place==='square'
+  camera.position.set(square?market:place==='home'?0:slot*10-offset,1.59,square?8:7)
+  camera.rotation.set(.05,square?Math.PI:0,0,'YXZ')
+  stream()
+  return true
 }
 const door=group(-.9,0,3)
 for(let i=0;i<9;i++)box(.1+i*.2,1.24,0,.195,2.48,.1,i%2?wood:'#703437',door)
@@ -209,7 +250,10 @@ export function near(){
 }
 function free(x,z){
   if(z< -2.26 || (z<3.32 && Math.abs(x)>4.09))return false
-  if(Math.abs(x+offset)>71.5 || z>(Math.abs(x-market)<9.36?19.39:12.24))return false
+  const worldX=x+offset
+  if(layout&&(worldX<layout.left*10-4||worldX>layout.right*10+4))return false
+  if(Math.abs(worldX)>75&&Math.abs(Math.abs(worldX)%10-5)<.65&&(Math.abs(z-4.24)<.45||z>11.1))return false
+  if(z>(Math.abs(x-market)<9.36?19.39:12.24))return false
   if(Math.abs(z-3)<.28 && (!doorOpen||Math.abs(x)>.68))return false
   if(doorOpen && Math.abs(x+.9)<.24 && z>2.8 && z<5)return false
   return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
@@ -235,6 +279,7 @@ renderer.setAnimationLoop(now=>{
   if(!paused())elapsed+=dt*1000
   const ms=elapsed
   advance(dt)
+  stream()
   life.tick(ms*.001,still)
   table.tick(ms*.001,still)
   tea.tick(ms*.001,still)

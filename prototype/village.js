@@ -412,7 +412,7 @@ export function landscape(scene,offset,solid,vents){
       const x=rnd()*99-49
       if(Math.abs(x%10)>3 && Math.abs(x%10)<7)pine(b,x,-11-rnd()*16,3+rnd()*3)
     }
-    for(const s of [-1,1])for(let i=0;i<10;i++)pine(b,s*(73+rnd()*4),i*1.7,5+rnd()*5)
+    // The street continues into streamed lots beyond the original boundaries.
   })
   for(let i=-7;i<=7;i++){
     if(i>=1&&i<=3)continue
@@ -484,4 +484,32 @@ export function landscape(scene,offset,solid,vents){
     }
     flakes.instanceMatrix.needsUpdate=true
   }
+}
+
+// Additional street tiles use the same local ten-metre grid as the first block.
+export function extension(tile,slot){
+  const side=Math.sign(slot)
+  build(tile,b=>{
+    b(0,-.46,3,10,.8,185,'#a8b9dc')
+    for(let i=0;i<12;i++){
+      const x=-5+(i+.5)*10/12
+      for(let j=-4;j<=4;j++){
+        b(x,.018,8+j*.55,.805,.05,.53,['#797fa1','#8990ae','#919abb'][Math.abs(slot+i+j)%3])
+        if((slot+3*i+j)%5===0)b(x,.051,8+j*.55,.53,.025,.44,snow)
+      }
+      for(const s of [-1,1])b(x,.01,8+s*2.8,.834,.155,.31,snow)
+    }
+    const edge=-4.92*side
+    b(edge,.48,-2,.41,1.04,10,wood)
+    b(edge,1,-2,.52,.11,10,snow)
+    pine(b,edge,-8,4)
+    pine(b,edge,11.86,3.8)
+    b(edge,1.56,4.24,.15,3.12,.15,wood)
+    lamp(b,edge,2.52,4.24,.42)
+    for(const z of [-17,26])pine(b,1,z,6)
+    b(0,1.72,-14,8,3.5,4,'#81494a')
+    b(0,3.55,-14,8.35,.2,4.3,snow)
+    for(let j=-2;j<=2;j++)b(j*1.41,2,-11.97,.69,.78,.12,'!#ffc368')
+  })
+  frontage(group(tile,0,0,13,Math.PI),Math.abs(slot)+13,false)
 }

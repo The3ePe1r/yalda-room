@@ -1,7 +1,7 @@
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {table,seated,update,toggle,near,life,delivery} from './room.js'
+import {travel,table,seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -188,6 +188,7 @@ async function sync(){
       $('#account').hidden=true
       $('#start').hidden=$('#copyPlate').hidden=false
       $('#identity').hidden=!hosted
+      $('#routes').hidden=false
       $('#start').disabled=false
       const copy=$('#copyPlate')
       const plate='پلاک '+next.actor.toLocaleString('fa')
@@ -369,3 +370,16 @@ document.addEventListener('bowlReady',()=>{play('bowl');note('پیاله پر ش
 document.addEventListener('bite',e=>play(e.detail))
 
 document.addEventListener('teaDrop',()=>play('drop'))
+
+function visit(destination){
+  if(!travel(destination)){
+    $('#routeNote').textContent='پلاک پیدا نشد یا هنوز مشغول کاری هستی.'
+    return
+  }
+  $('#routes').open=false
+  $('#routeNote').textContent=''
+  $('#start').click()
+}
+$('#squareRoute').onclick=()=>visit('square')
+$('#homeRoute').onclick=()=>visit('home')
+$('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))

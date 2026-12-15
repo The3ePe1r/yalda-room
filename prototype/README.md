@@ -123,7 +123,7 @@ The single conditional JSON snapshot is intended for small audiences only.
 ### Personal homes
 
 Choose a public display name on first use. A prior browser keeps its plate,
-mail, gifts and theme. Each street holds 15 houses. Public plate numbers
-work across streets. Copy the private key in settings to access the same
+mail, gifts and theme. Each new plate extends the same street. Only nearby lots
+are rendered. Copy the private key in settings to access the same
 home on another device. Signing out clears this browser only. Lost keys
 cannot be recovered from a display name or a public plate.
