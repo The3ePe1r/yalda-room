@@ -74,7 +74,9 @@ change room ownership, inventory, mail or the release clock.
 
 Select the confectionery or nut stall at the sides of the square to sample
 a pistachio sweet or nuts. These are free local interactions. The tower
-follows the same two test times as the HUD. The houses seen through the
+and HUD share Tehran wall time. The hosted game resyncs on state reads.
+Two chimes play on each hour during active play if audio is on. The test
+release clock remains independent. The houses seen through the
 window are scenery and do not allocate additional public addresses.
 
 The two-sided sign hangs from the entrance garland. The two street-facing

@@ -10,6 +10,7 @@ const assets = {
   '/':'index.html', '/room.js':'room.js', '/ui.js':'ui.js',
   '/app.webmanifest':'app.webmanifest',
   '/logo.svg':'logo.svg',
+  '/tehran.js':'tehran.js',
   '/people.js':'people.js',
   '/street.js':'street.js',
   '/sounds.js':'sounds.js',

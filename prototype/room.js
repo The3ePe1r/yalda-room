@@ -1,3 +1,4 @@
+import {ticker} from './tehran.js'
 import {crowd} from './people.js'
 import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
@@ -68,7 +69,7 @@ const tea=teaTime(scene,camera)
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
 let layout,center
 const tiles=new Map()
-let released=false,weather,offset=0,market=20
+let weather,offset=0,market=20
 const built=new Map(),vents=[]
 function neighborhood(data){
   layout=street(data)
@@ -213,7 +214,6 @@ const sky=heavens(scene)
 let doorOpen=false,windowOpen=true
 export function update(data){
   painted=false
-  released=data.ready
   neighborhood(data)
   delivery.update(data)
 }
@@ -295,6 +295,9 @@ function resize(){
 }
 window.addEventListener('resize',resize)
 resize()
+let serverOffset=0
+export function syncTime(ms){serverOffset=ms-Date.now()}
+const readClock=ticker(),displayTime=document.querySelector('#time')
 let last=0
 let elapsed=0,painted=false
 window.addEventListener("resize",()=>painted=false)
@@ -316,7 +319,10 @@ renderer.setAnimationLoop(now=>{
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
-  weather?.(camera.position,still?0:ms*.001,released,table.fire.on)
+  const time=readClock(Date.now()+serverOffset)
+  if(displayTime.textContent!==time.label)displayTime.textContent=time.label
+  if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
+  weather?.(camera.position,still?0:ms*.001,time,table.fire.on)
   clock.value=still?0:ms*.001
   drawWorld(prefs.quality)
   if(!tea.busy&&!table.busy)delivery.overlay(renderer)

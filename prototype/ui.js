@@ -1,7 +1,7 @@
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {outsidePosition,showNeighbors,travel,table,seated,update,toggle,near,life,delivery} from './room.js'
+import {syncTime,outsidePosition,showNeighbors,travel,table,seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -183,6 +183,7 @@ async function sync(){
   loading=true
   try{
     const next=await api(hosted&&!state?'join':'state')
+    if(next.serverTime){syncTime(next.serverTime);delete next.serverTime}
     if(next.setup){
       creating=true
       $('#account').hidden=false
@@ -218,7 +219,6 @@ async function sync(){
     state=next
     $('#name').textContent=state.homes[state.actor]
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
-    $('#time').textContent=state.ready?'شب یلدا':hosted?'تا شب یلدا':'آزمایشی • ۱۷:۵۹'
     update(state);inventory()
   }catch(err){console.error(err.message);if(!state)$('#welcome').textContent=hosted?err.message:'با لینک کامل ترمینال وارد شو'}
   finally{loading=false}

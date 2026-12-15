@@ -100,6 +100,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
         continue
       }
     }
+    if(input.action==='join'||input.action==='state')result.data.serverTime=Date.now()
     return res.json(result.data)
   }
 }

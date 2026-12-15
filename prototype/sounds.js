@@ -123,6 +123,15 @@ export function renderCue(name){
     case 'theme':rustle(0,.34,.23,750,4500,.09);rustle(.222,.32,.19,420,3300,.084);break
     case 'arrival':knock(0,167,.199);ring(.064,957,.112);ring(.17,961,.073);break
     case 'star':ring(0,1460,.066);ring(.091,2190,.041);break
+    case 'tower':
+      for(const at of [0,.71]){
+        strike(at,293.66,.14,1.26)
+        strike(at,588,.078,1.1)
+        strike(at,707,.052,.84)
+        strike(at,1177,.034,.43)
+        knock(at,180,.055)
+      }
+      break
     case 'yalda':ring(0,524,.133);ring(.18,785,.105);ring(.46,1049,.091);pages(.59,3);break
     default:throw Error('Unknown sound '+name)
   }

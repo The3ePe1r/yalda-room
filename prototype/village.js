@@ -453,10 +453,10 @@ export function landscape(scene,offset,solid,vents){
   flakes.frustumCulled=false;flakes.raycast=()=>{}
   scene.add(flakes)
   const m=new T.Matrix4()
-  return (pos,t,ready,heating)=>{
-    // The test clock switches from 17:59 to 18:00.
-    minute.rotation.z=ready?0:-Math.PI/30
-    hour.rotation.z=ready?Math.PI:Math.PI-Math.PI/360
+  return (pos,t,time,heating)=>{
+    // The clock is viewed from negative Z.
+    minute.rotation.z=time.minute
+    hour.rotation.z=time.hour
     sky.position.copy(pos)
     let count=0
     if(t>0)for(const [x,y,z,own] of vents){
