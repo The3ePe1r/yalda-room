@@ -8,7 +8,7 @@ import {titles} from './models.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('dialog'),form=$('form')
-let state, timer, busy=false, loading=false, held=false, activeHome=null
+let state, timer, busy=false, loading=false, held=false, activeHome=null, doorSaving=false, doorRevision=0
 function note(msg){
   clearTimeout(timer)
   $('#note').textContent=msg
@@ -236,12 +236,13 @@ if(hosted){
   }
 }
 async function sync(){
-  if(loading)return
+  if(loading||doorSaving)return
   loading=true
+  const revision=doorRevision
   try{
     const requested=activeHome
     const next=await api(hosted&&!state?'join':'state',state?{home:activeHome??state.actor}:{})
-    if(requested!==activeHome)return
+    if(requested!==activeHome||revision!==doorRevision||doorSaving)return
     if(next.serverTime){syncTime(next.serverTime);delete next.serverTime}
     if(next.setup){
       creating=true
@@ -281,6 +282,7 @@ async function sync(){
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
     update(state);inventory();renderVisitControls()
   }catch(err){
+    if(revision!==doorRevision||doorSaving)return
     console.error(err.message)
     if(state&&activeHome!==state.actor&&(err.status===409||err.status===403)){
       const former=activeHome
@@ -301,7 +303,12 @@ async function sync(){
 async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
-  if(type==='entry')return enterVisit(Number(id))
+  if(type==='entry'){
+    const target=Number(id)
+    // The owner never passes through the guest authorization flow.
+    if(target===state.actor&&Number(state.home??state.actor)===state.actor)return use('door')
+    return enterVisit(target)
+  }
   if(type==='leaveHome')return leaveVisit()
   kind=type
   if(id && !held){active=id;inventory()}
@@ -349,24 +356,27 @@ async function use(kind){
     return
   }
   if(kind==='door'||kind==='window'){
-    if(kind==='door'&&state.home!==state.actor)return leaveVisit()
+    if(kind==='door'&&Number(state.home??state.actor)!==state.actor)return leaveVisit()
     if(kind==='door'&&busy)return
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
     play(kind+(open?'Open':'Close'))
     if(kind==='door'){
       busy=true
+      doorSaving=true
+      doorRevision++
       state.doorOpen=open
       api('doorState',{open}).then(result=>{
         if(result.error)throw Error(result.error)
         state.doorOpen=result.doorOpen
         state.doors={...state.doors,[state.actor]:result.doorOpen}
         update(state)
+        renderVisitControls()
       }).catch(()=>{
         state.doorOpen=!open
         setDoorOpen(!open)
         note('وضعیت در ذخیره نشد؛ دوباره تلاش کن.')
-      }).finally(()=>{busy=false})
+      }).finally(()=>{doorRevision++;doorSaving=false;busy=false})
     }
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
