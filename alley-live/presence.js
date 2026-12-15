@@ -1,0 +1,38 @@
+// A short-lived snapshot, completely separate from letters and house records.
+export function updatePresence(rows,player,input,now){
+  const {actor,name}=player
+  const {x,z,yaw,seated,leave}=input
+  if(!leave&&(![x,z,yaw].every(Number.isFinite)||Math.abs(x)>1e7||z<3.35||
+    z>(Math.abs(x-20)<9.36?19.39:12.24)))return
+  const active=rows.filter(p=>now-p.at<12000)
+  const others=active.filter(p=>p.actor!==actor)
+  if(leave)return {rows:others,save:others.length!==rows.length,players:[]}
+  const round=v=>Math.round(v*20)/20
+  const self={actor,name,look:player.look??actor%5,x:round(x),z:round(z),yaw:round(yaw%(2*Math.PI)),seated:!!seated,at:now}
+  const old=active.find(p=>p.actor===actor)
+  // Events survive a missed poll. Sender identity and timestamps are server-owned.
+  self.messages=(old?.messages||[]).filter(m=>now-m.at<15000)
+  const text=typeof input.chat==='string'?input.chat.trim().slice(0,140):''
+  if(text&&now-(self.messages.at(-1)?.at??-Infinity)>=1000)
+    self.messages=[...self.messages.slice(-5),{text,at:now}]
+  self.jump=input.jump&&!seated&&now-(old?.jump??-Infinity)>650?now:old?.jump
+  self.voice=/^[a-f0-9-]{36}$/.test(String(input.voice))&&typeof input.voice==='string'?input.voice:null
+  const distance=p=>Math.hypot(p.x-x,p.z-z)
+  self.signals=[]
+  if(self.voice&&Array.isArray(input.signals)){
+    for(const s of input.signals.slice(0,4)){
+      if(!s||!others.some(p=>p.actor===s.to&&p.voice&&p.voice===s.session&&distance(p)<18))continue
+      if(['offer','answer'].includes(s.type)&&typeof s.sdp==='string'&&s.sdp.startsWith('v=0')&&s.sdp.length<12000)
+        self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp})
+    }
+  }
+  const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||
+    JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
+  const save=changed||!old||now-old.at>=6000||['look','x','z','yaw','seated'].some(k=>self[k]!==old[k])
+  const players=others.filter(p=>distance(p)<42).sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,...p})=>{
+    const audible=self.voice&&distance(p)<18&&voice
+    return {...p,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
+      signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
+  })
+  return {rows:[...others,self],save,players}
+}
