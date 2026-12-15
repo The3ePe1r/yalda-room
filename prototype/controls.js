@@ -139,9 +139,9 @@ export function controls(canvas,camera,delivery,hit,free){
       return
     }
     if(['Escape','KeyP'].includes(e.code))return pause()
-    if(['Space','KeyT','KeyV'].includes(e.code)){
+    if(['Space','KeyT','KeyV','KeyB'].includes(e.code)){
       e.preventDefault()
-      if(!e.repeat)document.querySelector({Space:'#jump',KeyT:'#chat',KeyV:'#voice'}[e.code]).click()
+      if(!e.repeat)document.querySelector({Space:'#jump',KeyT:'#chat',KeyV:'#voice',KeyB:'#emote'}[e.code]).click()
       return
     }
     if(e.code==='KeyI')return emit('inventory')
