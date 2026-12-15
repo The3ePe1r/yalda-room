@@ -590,10 +590,11 @@ if(hosted){
       presence()
     }
   }
-  const voice=voiceRoom($('#voice'),note,presence,emoteLocation,show)
+  const voice=voiceRoom($('#voice'),note,presence,emoteLocation,show,()=>api('voiceConfig'),$('#micLevel'))
   function refreshScope(){
     const current=emoteLocation()
     if(current!==scope){
+      if(current==null&&voice.pending)return scope
       voice.stop()
       $('#feed').replaceChildren()
       seen.clear()
@@ -643,6 +644,7 @@ if(hosted){
     const location=presencePosition(state.home)
     const outdoors=!!outsidePosition()
     if(!location){
+      if(voice.pending)return
       clearStreet()
       if(!active)return
     }
