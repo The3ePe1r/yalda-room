@@ -100,11 +100,16 @@ test('local homes only admit visitors after the owner approves them',async t=>{
   const owner=(await call(ownerKey,'state')).data
   const guest=(await call(guestKey,'state')).data
   assert.equal((await call(guestKey,'state',{home:owner.actor})).status,403)
+  assert.equal((await call(guestKey,'state',{home:owner.actor,enter:true})).data.error,'صاحب خانه هنوز اجازهٔ ورود نداده.')
   assert.equal((await call(guestKey,'visitRequest',{to:owner.actor})).data.pending,true)
   const request=(await call(ownerKey,'state')).data.visitRequests[0]
   assert.equal(request.actor,guest.actor)
   assert.equal((await call(ownerKey,'visitRespond',{id:request.id,accept:true})).data.accepted,true)
-  assert.equal((await call(guestKey,'state',{home:owner.actor})).data.home,owner.actor)
+  assert.equal((await call(guestKey,'state',{home:owner.actor,enter:true})).data.error,'در خانه بسته است. از صاحب خانه بخواه در را باز کند.')
+  await call(ownerKey,'doorState',{open:true})
+  const entered=(await call(guestKey,'state',{home:owner.actor,enter:true})).data
+  assert.equal(entered.home,owner.actor)
+  assert.equal(entered.doorOpen,true)
   assert.equal((await call(ownerKey,'state')).data.visitors[0].actor,guest.actor)
   await call(ownerKey,'visitRevoke',{visitor:guest.actor})
   assert.equal((await call(guestKey,'state',{home:owner.actor})).status,403)
