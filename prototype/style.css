@@ -334,3 +334,17 @@ dialog[data-panel="inventory"] [role=alert]:empty{display:none}
 }
 
 #micLevel{display:block;width:100%;height:7px;accent-color:#9de2b8;margin-top:3px}#micLevel[hidden]{display:none}
+
+/* Installation screen works in either orientation, before WebGL loads. */
+#installGate[hidden]{display:none}
+html.pwa-required body>:not(#installGate):not(script):not(style):not(link){display:none!important}
+#installGate{position:fixed;inset:0;z-index:1000;overflow:auto;display:grid;place-items:center;padding:20px max(16px,env(safe-area-inset-right)) 20px max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 20%,#59243d,#19172c 65%);color:#ffe8bc;text-align:center;overscroll-behavior:contain}
+.install-card{width:min(440px,100%);margin:auto;padding:26px 22px;background:linear-gradient(155deg,#492035,#20192d);border:1px solid #e6b170;box-shadow:0 16px 55px #0e091c99,inset 0 0 0 4px #271526;border-radius:26px}
+.install-card img{image-rendering:pixelated;width:88px;height:88px}
+.install-card h1{font:36px title;color:#ffd380;margin:8px 0}
+.install-card p{line-height:1.9;white-space:normal;margin:9px 0;font-size:15px}
+.install-card button{display:block;width:100%;min-height:48px;margin:12px auto;touch-action:manipulation;font-size:17px}
+.install-card button[hidden]{display:none}
+.install-card .install-hint{color:#d7c2ce;font-size:13px}
+#gateStatus{color:#a7e8d8}
+@media(max-height:500px){.install-card{padding:14px 18px}.install-card img{width:55px;height:55px}.install-card h1{font-size:28px}.install-card p{font-size:13px;margin:6px 0}}
