@@ -90,3 +90,39 @@ export function taxiPosition(route,distance){
   const direction=Math.sign(b.x-a.x)||1,lookX=x+direction*.05
   return {x,z,yaw:Math.atan2(-(lookX-x),-(roadCenter(lookX)-z)),arrived:d>=route.length}
 }
+
+// Local MVP state machine: the car travels to pickup, waits, drives and drops off.
+// A later server-owned trip can use the same path and transitions.
+export function makeTaxiTrip(spawn,pickup,destination){
+  return {phase:'approaching',approach:taxiRoute(spawn,pickup),journey:taxiRoute(pickup,destination),distance:0,elapsed:0}
+}
+export function taxiTripPose(trip){
+  return taxiPosition(trip.phase==='approaching'?trip.approach:trip.journey,
+    trip.phase==='approaching'||trip.phase==='riding'?trip.distance:
+    ['arrived','exiting','complete'].includes(trip.phase)?trip.journey.length:0)
+}
+export function taxiTripAction(trip,action){
+  if(action==='cancel'&&['approaching','waiting'].includes(trip.phase))return {...trip,phase:'cancelled'}
+  if(action==='board'&&trip.phase==='waiting')return {...trip,phase:'boarding',elapsed:0,distance:0}
+  if(action==='exit'&&trip.phase==='arrived')return {...trip,phase:'exiting',elapsed:0}
+  return trip
+}
+export function advanceTaxiTrip(trip,dt){
+  if(!Number.isFinite(dt)||dt<0)throw new RangeError('time')
+  dt=Math.min(.25,dt)
+  let {phase,elapsed,distance}=trip
+  if(phase==='approaching'||phase==='riding'){
+    const route=phase==='approaching'?trip.approach:trip.journey
+    distance=Math.min(route.length,distance+dt*(phase==='approaching'?8:10))
+    if(distance>=route.length){phase=phase==='approaching'?'waiting':'arrived';elapsed=0}
+  }else if(phase==='waiting'){
+    elapsed+=dt;if(elapsed>=45)phase='cancelled'
+  }else if(phase==='boarding'){
+    elapsed+=dt;if(elapsed>=.9){phase='riding';distance=0;elapsed=0}
+  }else if(phase==='arrived'){
+    elapsed+=dt;if(elapsed>=8){phase='exiting';elapsed=0}
+  }else if(phase==='exiting'){
+    elapsed+=dt;if(elapsed>=.9)phase='complete'
+  }
+  return {...trip,phase,elapsed,distance}
+}

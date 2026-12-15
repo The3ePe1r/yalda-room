@@ -720,3 +720,46 @@ test('stable live architecture index is based on the plate and not missing earli
   assert.equal(layout.homes.get(lot(19)).index,19)
   assert.equal(layout.homes.get(lot(17)).index,17)
 })
+
+test('taxi state machine waits for boarding, drives to destination, and exits without teleport',async()=>{
+  const {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip}=await import('./city.js')
+  let trip=makeTaxiTrip(-15,0,40)
+  assert.equal(taxiTripPose(trip).x,-15)
+  assert.equal(taxiTripAction(trip,'board'),trip)
+  let prev=-15
+  for(let i=0;i<100&&trip.phase==='approaching';i++){
+    trip=advanceTaxiTrip(trip,.1)
+    const x=taxiTripPose(trip).x
+    assert.ok(x>=prev&&x-prev<=1);prev=x
+  }
+  assert.equal(trip.phase,'waiting')
+  assert.equal(taxiTripPose(trip).x,0)
+  assert.equal(taxiTripAction(trip,'cancel').phase,'cancelled')
+  trip=taxiTripAction(trip,'board')
+  assert.equal(trip.phase,'boarding')
+  assert.equal(taxiTripAction(trip,'cancel'),trip)
+  for(let i=0;i<10;i++)trip=advanceTaxiTrip(trip,.1)
+  assert.equal(trip.phase,'riding')
+  prev=taxiTripPose(trip).x
+  for(let i=0;i<100&&trip.phase==='riding';i++){
+    trip=advanceTaxiTrip(trip,.1)
+    const x=taxiTripPose(trip).x
+    assert.ok(x>=prev&&x-prev<=1.01);prev=x
+  }
+  assert.equal(trip.phase,'arrived')
+  assert.equal(taxiTripPose(trip).x,40)
+  trip=taxiTripAction(trip,'exit')
+  for(let i=0;i<10;i++)trip=advanceTaxiTrip(trip,.1)
+  assert.equal(trip.phase,'complete')
+})
+test('unclaimed taxis time out and arrived passengers automatically exit',async()=>{
+  const {makeTaxiTrip,advanceTaxiTrip,taxiTripAction}=await import('./city.js')
+  let trip=makeTaxiTrip(0,0,0)
+  trip=advanceTaxiTrip(trip,.1)
+  assert.equal(trip.phase,'waiting')
+  for(let i=0;i<181;i++)trip=advanceTaxiTrip(trip,.25)
+  assert.equal(trip.phase,'cancelled')
+  trip=taxiTripAction(advanceTaxiTrip(makeTaxiTrip(0,0,0),.1),'board')
+  for(let i=0;i<50;i++)trip=advanceTaxiTrip(trip,.25)
+  assert.equal(trip.phase,'complete')
+})

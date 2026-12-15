@@ -118,7 +118,7 @@ export function controls(canvas,camera,delivery,hit,free){
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(document.documentElement.dataset.micPermission!=='pending')pause()}})
   let air=0
   function jump(){
-    if(air||modal()||paused()||delivery.placing||camera.userData.seat)return
+    if(air||modal()||paused()||delivery.placing||camera.userData.seat||camera.userData.taxiRide)return
     air=.66
     document.dispatchEvent(new Event('leap'))
   }
@@ -217,6 +217,7 @@ export function controls(canvas,camera,delivery,hit,free){
     const p=camera.position
     look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*2,(pressed('ArrowDown')-pressed('ArrowUp'))*dt)
     const v=new T.Vector3(dx+pressed('KeyD')-pressed('KeyA'),0,dz+pressed('KeyS')-pressed('KeyW'))
+    if(camera.userData.taxiRide){air=0;velocity.setScalar(0);return}
     const seat=camera.userData.seat
     if(seat){
       air=0

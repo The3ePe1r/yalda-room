@@ -10,7 +10,8 @@ import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel}
 import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
-import {campSeat} from './city.js'
+import {campSeat,CAMPS} from './city.js'
+import {taxiController} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
@@ -401,12 +402,26 @@ function stream(force=false){
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
 }
+export function taxiRequest(place,label){
+  if(!layout||camera.position.z<3.35||seated()||table.busy||tea.busy||delivery.placing)return false
+  let x
+  if(place==='square')x=20
+  else if(place==='home')x=layout.origin*10
+  else if(place.startsWith('camp:'))x=CAMPS.find(c=>c.id===place.slice(5))?.x
+  else {const slot=layout.plates.get(place);if(slot!=null)x=slot*10}
+  if(!Number.isFinite(x))return false
+  pendingCampSeat=null
+  return taxi.request(camera.position.x+offset,x,layout.left*10-4,layout.right*10+4,label)
+}
+export function taxiAction(action){return taxi.action(action)}
+export function taxiInfo(){return taxi.info()}
 export function travel(place){
   if(!layout||table.busy||tea.busy||delivery.placing)return false
   const slot=layout.plates.get(place)
   if(place!=='square'&&place!=='home'&&slot==null)return false
   delete camera.userData.seat
   pendingCampSeat=null
+  taxi.abort()
   const square=place==='square'
   camera.position.set(square?market:place==='home'?layout.origin*10-offset:slot*10-offset,1.59,square?8:7)
   camera.rotation.set(.05,square?Math.PI:0,0,'YXZ')
@@ -416,6 +431,7 @@ export function travel(place){
 export function outsideDoor(host){
   const slot=layout?.plates.get(String(host))
   if(slot==null)return false
+  taxi.abort()
   delete camera.userData.seat
   camera.position.set(slot*10-offset,1.59,3.8)
   camera.rotation.set(.05,Math.PI,0,'YXZ')
@@ -428,6 +444,7 @@ export function canWalkEntry(host){
 }
 export function enterHouse(){
   if(!layout)return false
+  taxi.abort()
   delete camera.userData.seat
   windowOpen=true
   // neighborhood() has already rebased the camera. Preserve its exact
@@ -474,6 +491,7 @@ export function toggle(which){
 const advance=controls(canvas,camera,delivery,hit,free)
 const ray=new T.Raycaster()
 function hit(x,y){
+  if(camera.userData.taxiRide)return
   const action=delivery.aim(x,y)
   if(delivery.placing || (windowOpen && action)){
     if(action)canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
@@ -514,7 +532,7 @@ function hit(x,y){
   }
 }
 canvas.onpointerleave=()=>delivery.aim(-500,-500)
-export function seated(){return !!camera.userData.seat}
+export function seated(){return !!(camera.userData.seat||camera.userData.taxiRide)}
 export function near(){
   const {x,z}=camera.position
   if(z>15 && Math.abs(x-market)<7.6)return x<market-2.5?'shop':x>market+2.5?'theme':'post'
@@ -552,6 +570,9 @@ function free(x,z){
   if(passage && Math.abs(x+.9)<.24 && z>2.8 && z<5)return false
   return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
 }
+const taxi=taxiController(scene,camera,()=>offset,free,message=>document.dispatchEvent(new CustomEvent('taxiNote',{detail:message})),name=>document.dispatchEvent(new CustomEvent('gameSound',{detail:name})))
+window.addEventListener('offline',()=>taxi.abort())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)taxi.abort()})
 camera.position.set(0,1.59,2.17)
 camera.rotation.x=-.164
 function resize(){
@@ -577,6 +598,7 @@ renderer.setAnimationLoop(now=>{
   const ms=elapsed
   moveWoods(dt,still)
   advance(dt)
+  if(!paused()&&!document.hidden)taxi.tick(dt,still)
   if(layout&&layout.homeAt!==layout.origin){
     if(camera.position.z<3.35)guestEntered=true
     else if(guestEntered||camera.position.z>4.3||Math.abs(camera.position.x)>1.5)doorwayAction('walkLeave')

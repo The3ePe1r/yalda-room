@@ -451,8 +451,27 @@ function campScene(land,camp,offset,solid){
     build(particle,b=>b(0,0,0,.035,.035,.035,i%2?'!#ffd17b':'!#ff9748'))
     return particle
   })
+  const smokeGeometry=new T.BoxGeometry(.14,.14,.14)
+  const smokeMaterial=new T.MeshBasicMaterial({color:'#aaaac1',transparent:true,opacity:.18,depthWrite:false})
+  const smoke=Array.from({length:5},()=>{
+    const p=new T.Mesh(smokeGeometry,smokeMaterial)
+    p.raycast=()=>{};root.add(p);return p
+  })
+  const glow=new T.PointLight(0xff9d54,2.2,3.7)
+  glow.position.set(0,.52,0);root.add(glow)
+  let crackleAt=-1
   return (pos,t)=>{
     root.visible=Math.abs(pos.x-(camp.x+land.position.x))<55
+    const close=Math.hypot(pos.x-camp.x-land.position.x,pos.z-camp.z)<4.4
+    glow.intensity=root.visible?(2.2+.22*Math.sin(t*7)):0
+    if(t&&close&&t-crackleAt>3.5&&!document.hidden){
+      crackleAt=t;document.dispatchEvent(new CustomEvent('gameSound',{detail:'campFire'}))
+    }
+    for(const [i,p] of smoke.entries()){
+      const f=(t*.24+i/5)%1
+      p.position.set(.56*f*f+.11*Math.sin(t+i),.76+f*1.8,.12*Math.cos(t+i))
+      p.scale.setScalar(.6+f*2.7);p.visible=!!t&&f<.94
+    }
     fire.scale.y=t?1+.16*Math.sin(t*7+camp.x):1
     fire.rotation.y=t*.27
     for(const [i,p] of sparks.entries()){

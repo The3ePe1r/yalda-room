@@ -54,6 +54,12 @@ export function renderCue(name){
   }
   function bubble(t,f,v){strike(t,f,v,.086,f*2.7);rustle(t,.048,v)}
   switch(name){
+    case 'taxiEngine': {
+      layer(0,.86,.075,.05,.6,(t,u)=>Math.sin(2*Math.PI*(58*t+5*t*t))+.32*Math.sin(2*Math.PI*117*t))
+      rustle(.01,.84,.13,80,480,.045)
+      break
+    }
+    case 'campFire': crackle(0,19,.78,.038,490);rustle(0,.88,.075,150,1800,.035);break
     case 'rug': rustle(0,.22,.21,100,960,.022);knock(.023,81,.08);break
     case 'snow': rustle(0,.28,.21,130,2200,.036);crackle(.017,19,.15,.043,1940);knock(.02,92,.07);break
     case 'stone': knock(0,115,.135);knock(.085,169,.079);rustle(.06,.17,.097);break

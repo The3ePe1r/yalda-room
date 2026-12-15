@@ -2,9 +2,10 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {requestCampSeat,confirmCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiAction,taxiInfo,requestCampSeat,confirmCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
+import {CAMPS} from './city.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('dialog'),form=$('form')
@@ -546,6 +547,59 @@ async function visit(destination){
 $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
+
+// Separate in-game phone: safe DOM construction for player-supplied names.
+const phone=$('#taxiPhone'),phoneSearch=$('#taxiSearch'),phoneList=$('#taxiDestinations')
+const normalizeTaxi=s=>String(s).trim().toLowerCase().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)&15)).replace(/ي/g,'ی').replace(/ك/g,'ک')
+function renderTaxiDestinations(){
+  if(!state)return
+  const choices=[{id:'home',name:'خانهٔ من',detail:'پلاک '+state.actor},
+    {id:'square',name:'میدان انار',detail:'مرکز کوچه'},
+    ...CAMPS.map(c=>({id:'camp:'+c.id,name:c.name,detail:'دورهمی یلدایی'})),
+    ...Object.entries(state.homes).filter(([id])=>Number(id)!==state.actor).map(([id,name])=>({id,name,detail:'پلاک '+id}))]
+  const query=normalizeTaxi(phoneSearch.value)
+  const filtered=choices.filter(c=>normalizeTaxi(c.name+' '+c.detail).includes(query))
+  phoneList.replaceChildren()
+  for(const c of filtered.slice(0,80)){
+    const b=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('small')
+    b.type='button';name.textContent=c.name;meta.textContent=c.detail;b.append(name,meta)
+    b.onclick=()=>{
+      if(taxiInfo()){$('#taxiPhoneNote').textContent='یک سفر فعال داری.';return}
+      if(!taxiRequest(c.id,c.name)){$('#taxiPhoneNote').textContent='اول از خانه بیرون بیا و مطمئن شو مشغول کاری نیستی.';return}
+      phone.close()
+      note('درخواست ثبت شد؛ تاکسی در راهه.')
+    }
+    phoneList.append(b)
+  }
+  if(!filtered.length){const p=document.createElement('p');p.textContent='مقصدی پیدا نشد.';phoneList.append(p)}
+  if(filtered.length>80){const p=document.createElement('p');p.textContent='برای مقصدهای بیشتر نام یا پلاک را جست‌وجو کن.';phoneList.append(p)}
+}
+$('#taxiPhoneButton').onclick=()=>{
+  if(!state||paused()||dialog.open||phone.open||delivery.placing)return
+  phoneSearch.value=''
+  $('#taxiPhoneNote').textContent=''
+  renderTaxiDestinations()
+  phone.showModal();unlockForUI()
+}
+phoneSearch.oninput=renderTaxiDestinations
+$('#taxiPhoneClose').onclick=()=>phone.close()
+phone.addEventListener('close',()=>lock())
+document.addEventListener('taxiNote',e=>note(e.detail))
+$('#taxiBoard').onclick=()=>{if(!taxiAction('board'))note('به در تاکسی نزدیک‌تر شو و دوباره بزن.');lock()}
+$('#taxiExit').onclick=()=>{taxiAction('exit');lock()}
+$('#taxiCancel').onclick=()=>{taxiAction('cancel');lock()}
+const taxiLabels={approaching:'تاکسی در راه است',waiting:'تاکسی منتظر توست',boarding:'در حال سوار شدن',riding:'در مسیر',arrived:'به مقصد رسیدی',exiting:'در حال پیاده شدن'}
+setInterval(()=>{
+  const info=taxiInfo(),hud=$('#taxiStatus')
+  hud.hidden=!info
+  if(!info)return
+  $('#taxiStatusLabel').textContent=(taxiLabels[info.phase]||'سفر')+' · '+info.label
+  $('#taxiRemaining').textContent=['approaching','riding'].includes(info.phase)?Math.ceil(info.remaining).toLocaleString('fa')+' واحد باقی‌مانده':''
+  $('#taxiProgress').value=info.progress
+  $('#taxiBoard').hidden=info.phase!=='waiting'
+  $('#taxiExit').hidden=info.phase!=='arrived'
+  $('#taxiCancel').hidden=!['approaching','waiting'].includes(info.phase)
+},150)
 
 if(hosted){
   let active=false,busy=false,last=0,chat=null,jump=false,lastChat=-Infinity,scope=null
