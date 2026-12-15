@@ -109,6 +109,11 @@ export function crowd(scene,camera,discard){
       p.jump=info.jump
       p.angle=info.yaw+Math.PI
       p.seated=info.seated
+      if(info.emote&&info.emote.at!==p.emoteAt){
+        p.emoteAt=info.emote.at
+        p.emote=info.emote.kind
+        p.emoteTime=Math.min(6.5,Math.max(0,info.emote.remaining/1000||0))
+      }
     }
   }
   function tick(dt,still){
@@ -126,10 +131,38 @@ export function crowd(scene,camera,discard){
       label.position.y=p.seated?1.99:2.14
       label.material.opacity=dist>12?Math.max(0,(15-dist)/3):1
       body.rotation.y=p.angle
-      body.position.y=p.seated?-.15:0
-      const walk=still||p.seated?0:Math.min(1,gap*3)
+      p.emoteTime=Math.max(0,(p.emoteTime||0)-dt)
+      const emote=p.emoteTime>0?p.emote:null
+      const t=6.5-p.emoteTime
+      const sit=p.seated||(emote==='sit'&&gap<.18&&!p.air)
+      body.position.y=sit?-.15:0
+      body.rotation.x=0
+      body.rotation.z=0
+      const walk=still||sit?0:Math.min(1,gap*3)
       p.phase+=dt*9
-      for(const {limb,arm,s} of limbs)limb.rotation.x=p.seated?(arm?-.31:-1.35):s*(arm?1:-1)*.52*walk*Math.sin(p.phase)
+      if(emote==='dance'&&!sit){
+        body.rotation.z=.12*Math.sin(t*8)
+        body.position.y+=.045*(1+Math.sin(t*12))
+      }
+      if(emote==='laugh')body.rotation.x=.13+.075*Math.sin(t*15)
+      if(emote==='bow'&&!sit)body.rotation.x=.38*Math.max(0,Math.sin(t*2.8))
+      for(const {limb,arm,s} of limbs){
+        limb.rotation.x=sit?(arm?-.31:-1.35):s*(arm?1:-1)*.52*walk*Math.sin(p.phase)
+        limb.rotation.z=0
+        if(emote==='wave'&&arm&&s===1){
+          limb.rotation.x=-.35
+          limb.rotation.z=s*(2.35+.28*Math.sin(t*10))
+        }else if(emote==='dance'&&arm&&!sit){
+          limb.rotation.z=s*(1.15+.65*Math.sin(t*8+s))
+          limb.rotation.x=.45*Math.sin(t*8+s)
+        }else if(emote==='laugh'&&arm){
+          limb.rotation.x=-1.05+.14*Math.sin(t*15)
+          limb.rotation.z=s*.2
+        }else if(emote==='bow'&&arm&&!sit){
+          limb.rotation.x=-.3
+        }
+      }
+      label.position.y=sit?1.99:2.14
     }
   }
   return {tick,update}
