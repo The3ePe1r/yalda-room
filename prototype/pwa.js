@@ -12,7 +12,7 @@
   const installPage=document.currentScript?.dataset.installPage==='true'
   const modes=['fullscreen','standalone','minimal-ui','window-controls-overlay'].map(m=>matchMedia('(display-mode: '+m+')'))
   const installed=()=>navigator.standalone===true||modes.slice(1).some(m=>m.matches)||(modes[0].matches&&!document.fullscreenElement&&!document.webkitFullscreenElement)
-  let promptEvent,registration,reloading=false,requestedUpdate=false,dismissed=false
+  let promptEvent,registration,reloading=false,requestedUpdate=false,dismissed=false,installInProgress=false,installConfirmed=false
   const closeGate=()=>{
     dismissed=true
     gate.hidden=true
@@ -44,19 +44,27 @@
     help.hidden=installed()||!!promptEvent
     update.hidden=!registration?.waiting
     if(hosted){
-      gateInstall.textContent=promptEvent||typeof navigator.install==='function'?'نصب یلدانه':installPage?'راهنمای نصب از منوی مرورگر':'صفحهٔ نصب یلدانه'
-      gateInstall.hidden=installPage&&installed()
+      gateInstall.textContent=installInProgress?'در حال باز کردن نصب…':promptEvent||typeof navigator.install==='function'?'نصب یلدانه':installPage?'راهنمای نصب از منوی مرورگر':'صفحهٔ نصب یلدانه'
+      gateInstall.disabled=installInProgress
+      install.disabled=installInProgress
+      gateInstall.hidden=installPage&&(installed()||installConfirmed)
+      if(installPage&&registration&&!installConfirmed){
+        status.textContent=registration.waiting?'نسخهٔ جدید آمادهٔ فعال‌سازی است.':registration.active?'Service Worker فعال است.': 'Service Worker در حال آماده‌سازی است.'
+        if(promptEvent)status.textContent+=' مرورگر آمادهٔ نمایش پنجرهٔ نصب است.'
+      }
       if(installed()&&!installPage)closeGate()
     }
   }
   window.addEventListener('beforeinstallprompt',event=>{
-    // Keep browser-native install promotion enabled; retain the event for a tap.
+    // Only the dedicated install page owns the custom prompt; elsewhere keep browser promotion.
+    if(installPage)event.preventDefault()
     promptEvent=event
     display()
   })
-  window.addEventListener('appinstalled',()=>{promptEvent=null;status.textContent='یلدانه نصب شد.';gateStatus.textContent='نصب انجام شد! از صفحهٔ اصلی یا فهرست برنامه‌ها، یلدانه را باز کن.';display()})
+  window.addEventListener('appinstalled',()=>{promptEvent=null;installConfirmed=true;status.textContent='مرورگر نصب یلدانه را تأیید کرد.';gateStatus.textContent='نصب انجام شد! از صفحهٔ اصلی یا فهرست برنامه‌ها، یلدانه را باز کن.';display()})
   modes.forEach(m=>m.addEventListener?.('change',display))
   async function askInstall(){
+    if(installInProgress)return
     if(!promptEvent){
       if(typeof navigator.install==='function'){
         try{
@@ -67,18 +75,20 @@
       }
       if(!installPage){window.location.assign('/install.html');return}
       help.hidden=false
-      gateStatus.textContent='از منوی سه‌نقطهٔ Chrome گزینهٔ Install app یا Add to Home screen را انتخاب کن. اگر گزینهٔ Open app هست، یلدانه قبلاً نصب شده. در آیفون از Safari استفاده کن. مرورگر داخل پیام‌رسان یا حالت ناشناس ممکن است نصب را پشتیبانی نکند.'
+      gateStatus.textContent=(registration?.waiting?'نسخهٔ جدید منتظر فعال‌سازی است؛ ابتدا دکمهٔ به‌روزرسانی را بزن. ':!registration?.active&&'serviceWorker' in navigator?'آماده‌سازی نصب هنوز تأیید نشده است. ':'')+'مرورگر هنوز پنجرهٔ نصب را ارائه نکرده است. از منوی Chrome یا Edge گزینهٔ Install app یا Add to Home screen را انتخاب کن. اگر Open app را می‌بینی، برنامه از قبل نصب شده است. در آیفون از Safari و منوی اشتراک‌گذاری استفاده کن. در پیام‌رسان یا حالت ناشناس نصب ممکن است در دسترس نباشد.'
       return
     }
     const event=promptEvent
     promptEvent=null
+    installInProgress=true
+    display()
     try{
       await event.prompt()
       const choice=await event.userChoice
       if(choice?.outcome==='accepted')gateStatus.textContent='یلدانه را از آیکون نصب‌شده باز کن تا وارد بازی شوی.'
-      else gateStatus.textContent='برای بازی باید نصب را تأیید کنی.'
+      else gateStatus.textContent='نصب لغو شد؛ می‌توانی در مرورگر بازی کنی یا از منوی مرورگر دوباره نصب را امتحان کنی.'
     }catch{gateStatus.textContent='پنجرهٔ نصب در دسترس نبود؛ از منوی مرورگر نصب کن.';if(!installPage)window.location.assign('/install.html')}
-    display()
+    finally{installInProgress=false;display()}
   }
   install.addEventListener('click',askInstall)
   gateInstall.addEventListener('click',askInstall)
