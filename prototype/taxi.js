@@ -1,6 +1,6 @@
 import * as T from './three.module.js'
 import {build,group,wood,dark,gold} from './models.js'
-import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip,taxiRoute,taxiPosition,remoteTaxiPose,missedTaxiTransition} from './city.js'
+import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip,taxiRoute,taxiPosition,remoteTaxiPose,missedTaxiTransition,taxiDoorAngle} from './city.js'
 import {roadCenter} from './street.js'
 
 // Low-poly pixel sedan, open sightlines from the passenger seat.
@@ -154,9 +154,8 @@ export function taxiController(scene,camera,offset,free,notify,sound){
         sound('taxiEngine');engine=.94
       }
     }
-    const open=['boarding','waiting','arrived','exiting'].includes(trip.phase)
     for(const [i,door] of doors.entries()){
-      const s=i===0?-1:1,desired=open&&(trip.phase==='waiting'||s===side)?-s*1.15:0
+      const s=i===0?-1:1,desired=taxiDoorAngle(s,trip.phase,side)
       door.rotation.y=still?desired:T.MathUtils.damp(door.rotation.y,desired,10,dt)
     }
     if(prev!==trip.phase&&trip.phase!=='complete')changed()
@@ -239,10 +238,9 @@ export function remoteTaxis(scene,camera,offset,discard){
       c.root.position.set(c.x-offset(),0,c.z);c.root.rotation.y=c.yaw
       c.root.visible=camera.position.z>=3.35&&Math.hypot(c.x-offset()-camera.position.x,c.z-camera.position.z)<65
       for(const wheel of c.wheels)wheel.rotation.x-=Math.hypot(c.x-prevX,c.z-prevZ)/.27
-      const open=['waiting','boarding','arrived','exiting'].includes(p.phase)
       for(const [i,door] of c.doors.entries()){
         const side=i===0?-1:1
-        const target=open&&(p.phase==='waiting'||side===p.side)?-side*1.15:0
+        const target=taxiDoorAngle(side,p.phase,p.side)
         door.rotation.y=still?target:T.MathUtils.damp(door.rotation.y,target,10,dt)
       }
     }

@@ -41,13 +41,16 @@ function box(x,y,z,w,h,d,color,p){
 }
 
 function sign(x,y,z,label,p,number){
-  const map=texture(240,64,c=>{
+  const map=texture(480,128,c=>{
+    c.scale(2,2)
     c.fillStyle='#30182a';c.fillRect(0,0,240,64)
-    c.strokeStyle='#edb366';c.lineWidth=3;c.strokeRect(4,4,232,56)
-    c.fillStyle='#ffe2a1';c.font='34px title';c.textAlign='center';c.fillText(label,120,number?37:43,205)
+    c.strokeStyle='#edb366';c.lineWidth=2;c.strokeRect(4,4,232,56)
+    c.direction='rtl';c.textAlign='center';c.textBaseline='middle'
+    c.fillStyle='#ffe2a1';c.font=number?'24px title':'29px title'
+    c.fillText(String(label),120,number?23:33,210)
     if(number){
-      c.font='17px title';c.textAlign='left';c.fillStyle='#8fe2cc'
-      c.fillText('پلاک '+Number(number).toLocaleString('fa'),12,53)
+      c.font='15px body';c.fillStyle='#a5e5d7'
+      c.fillText('پلاک '+Number(number).toLocaleString('fa'),120,47,210)
     }
   })
   const edge=new T.MeshLambertMaterial({color:dark})

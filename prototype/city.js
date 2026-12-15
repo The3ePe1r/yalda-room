@@ -197,3 +197,10 @@ export function missedTaxiTransition(previous,next){
   }
   return null
 }
+
+// Door panels extend from their hinge along local +Z, so a positive
+// Y rotation moves their trailing edge toward local +X (right/outside).
+export function taxiDoorAngle(side,phase,passengerSide){
+  const open=['waiting','boarding','arrived','exiting'].includes(phase)
+  return open&&(phase==='waiting'||side===passengerSide)?side*1.15:0
+}

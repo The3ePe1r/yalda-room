@@ -1030,3 +1030,41 @@ test('observers still see boarding and exiting when a short taxi phase was misse
   assert.equal(taxiPassengerPose(departing,remoteTaxiPose(exit,.45)).inside,.5)
   assert.equal(missedTaxiTransition(ride,{...ride,x:20}),null)
 })
+
+test('both taxi doors swing outward in local and remote cars',async()=>{
+  const {taxiDoorAngle}=await import('./city.js')
+  const {readFileSync}=await import('node:fs')
+  for(const side of [-1,1]){
+    for(const phase of ['waiting','boarding','arrived','exiting']){
+      const angle=taxiDoorAngle(side,phase,side)
+      // The trailing edge is 0.73 units along +Z from its hinge.
+      const hinge=side*.72,edge=hinge+.73*Math.sin(angle)
+      assert.ok(Math.abs(edge)>Math.abs(hinge)+.6)
+      assert.equal(Math.sign(edge-hinge),side)
+    }
+    for(const phase of ['approaching','riding','departing'])assert.equal(taxiDoorAngle(side,phase,side),0)
+    assert.equal(taxiDoorAngle(side,'boarding',-side),0)
+  }
+  const s=readFileSync(new URL('./taxi.js',import.meta.url),'utf8')
+  assert.match(s,/taxiDoorAngle\(s,trip.phase,side\)/)
+  assert.match(s,/taxiDoorAngle\(side,p.phase,p.side\)/)
+})
+test('bundled OFL Persian fonts, versioned font URLs and refreshed HUD preserve all controls',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {createHash}=await import('node:crypto')
+  const read=p=>readFileSync(new URL(p,import.meta.url))
+  const html=read('./index.html').toString(),css=read('./style.css').toString(),build=read('./build-live.js').toString(),room=read('./room.js').toString()
+  for(const name of ['body','title']){
+    const bytes=read('./fonts/'+name+'.woff2')
+    assert.equal(bytes.subarray(0,4).toString(),'wOF2')
+    const hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
+    assert.equal(hash,name==='body'?'c9824c872b3b4f2eb13a102748f8ef1a6ef97da0':'65b427f86eba2cfa45900de247bc7cf3294cd1e5')
+  }
+  assert.match(read('./fonts/OFL.txt').toString(),/SIL OPEN FONT LICENSE/i)
+  assert.match(html,/class="game-hud"/)
+  for(const id of ['name','plate','time','bag','taxiPhoneButton','pause','chat','voice','jump','emote','snowball','gameDialog','gameDialogContent','gameDialogTitle','taxiPhone','taxiBoard','taxiExit','taxiCancel'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1)
+  assert.match(build,/woff2/)
+  assert.match(css,/text-shadow:none!important/)
+  assert.match(room,/c\.fillText\(String\(label\),120,number\?23:33,210\)/)
+  assert.match(room,/c\.fillText\('پلاک '\+Number\(number\)\.toLocaleString\('fa'\),120,47,210\)/)
+})

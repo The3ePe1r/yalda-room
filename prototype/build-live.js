@@ -3,6 +3,7 @@ mkdirSync('dist',{recursive:true})
 for(const file of ['release-update','pwa','voice','tehran','people','street','city','taxi','controls','effects','feast','house','lighting','magic','models','room','sounds','camp-music','ui','village','winter'].map(f=>f+'.js').concat(['app.webmanifest','index.html','logo.svg','style.css','sw.js','refresh.html','install.html']))copyFileSync(file,'dist/'+file)
 for(const name of ['core','module'])copyFileSync('node_modules/three/build/three.'+name+'.js','dist/three.'+name+'.js')
 for(const name of ['body','title'])copyFileSync('fonts/'+name+'.woff2','dist/'+(name==='body'?'font':'title')+'.woff2')
+copyFileSync('fonts/OFL.txt','dist/font-license.txt')
 import {readFileSync,writeFileSync} from 'node:fs'
 writeFileSync('dist/ui.js',readFileSync('ui.js','utf8').replace('const hosted=false','const hosted=true'))
 
@@ -20,7 +21,7 @@ hash.update(readFileSync('dist/sw.js'))
 const revision=hash.digest('hex').slice(0,20)
 // Give every module in the graph the same version, not only the entrypoint.
 // Old tabs can finish a session; a new navigation cannot mix cached revisions.
-const assets=new Set(readdirSync('dist').filter(name=>/\.(js|css)$/.test(name)&&name!=='sw.js'))
+const assets=new Set(readdirSync('dist').filter(name=>/\.(js|css|woff2)$/.test(name)&&name!=='sw.js'))
 const stamp=(source,pattern)=>source.replace(pattern,(match,prefix,name,suffix)=>assets.has(name)?prefix+name+'?v='+revision+suffix:match)
 for(const name of assets){
   if(!name.endsWith('.js'))continue
@@ -31,8 +32,8 @@ for(const name of assets){
 for(const name of ['index.html','install.html']){
   const path='dist/'+name
   const source=readFileSync(path,'utf8')
-  writeFileSync(path,stamp(source,/(src="\/|href="\/)([\w.-]+\.(?:js|css))(")/g).replaceAll('__YALDANE_REVISION__',revision).replaceAll('__YALDANE_RELEASE__',revision.slice(0,8)))
+  writeFileSync(path,stamp(stamp(source,/(src="\/|href="\/)([\w.-]+\.(?:js|css))(")/g),/(url\(\/)([\w.-]+\.woff2)(\))/g).replaceAll('__YALDANE_REVISION__',revision).replaceAll('__YALDANE_RELEASE__',revision.slice(0,8)))
 }
 writeFileSync('dist/sw.js',readFileSync('dist/sw.js','utf8').replace('__YALDANE_BUILD__',revision))
-writeFileSync('dist/release.json',JSON.stringify({revision,edition:'camp-night-music',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
+writeFileSync('dist/release.json',JSON.stringify({revision,edition:'ui-refresh-taxi-doors',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
 if(!readFileSync('dist/index.html','utf8').includes('/ui.js?v='+revision)||!readFileSync('dist/ui.js','utf8').includes('./room.js?v='+revision))throw Error('Versioned module graph was not built')
