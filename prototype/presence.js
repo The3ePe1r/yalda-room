@@ -1,3 +1,4 @@
+import {snowballPath} from './street.js'
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
   const {actor,name}=player
@@ -27,6 +28,13 @@ export function updatePresence(rows,player,input,now){
   if(previous&&now-previous.at<6500)self.emote=previous
   if(emotes.includes(input.emote)&&now-(previous?.at??-Infinity)>=1000)
     self.emote={kind:input.emote,at:now}
+  self.snowballs=indoors?[]:(old?.home==null?old?.snowballs||[]:[]).filter(s=>now-s.at<7000)
+  const shot=input.snowball
+  if(!indoors&&!seated&&shot&&typeof shot.id==='string'&&/^[a-f0-9-]{36}$/.test(shot.id)&&Number.isFinite(shot.pitch)&&
+    !self.snowballs.some(s=>s.id===shot.id)&&now-(self.snowballs.at(-1)?.at??-Infinity)>=1000){
+    const path=snowballPath(x,z,yaw,shot.pitch,others.filter(p=>p.home==null))
+    self.snowballs=[...self.snowballs.slice(-4),{...path,id:shot.id,at:now}]
+  }
   self.voice=/^[a-f0-9-]{36}$/.test(String(input.voice))&&typeof input.voice==='string'?input.voice:null
   const distance=p=>Math.hypot(p.x-x,p.z-z)
   self.signals=[]
@@ -39,12 +47,13 @@ export function updatePresence(rows,player,input,now){
   }
   const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||old.home!==self.home||
     JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
+    JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
   const save=changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
   const players=others.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<42)
     .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,...p})=>{
       const audible=self.voice&&distance(p)<18&&voice
-      return {...p,emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
+      return {...p,snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
     })
   return {rows:[...others,self],save,players}
