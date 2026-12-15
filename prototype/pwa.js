@@ -8,38 +8,39 @@
   const gateInstall=document.querySelector('#gateInstall')
   const gateStatus=document.querySelector('#gateStatus')
   const gateBackup=document.querySelector('#gateBackup')
-  const required=document.currentScript?.dataset.required==='true'
-  const modes=['fullscreen','standalone','minimal-ui'].map(m=>matchMedia('(display-mode: '+m+')'))
+  const hosted=document.currentScript?.dataset.hosted==='true'
+  const modes=['fullscreen','standalone','minimal-ui','window-controls-overlay'].map(m=>matchMedia('(display-mode: '+m+')'))
   const installed=()=>navigator.standalone===true||modes.slice(1).some(m=>m.matches)||(modes[0].matches&&!document.fullscreenElement&&!document.webkitFullscreenElement)
-  let promptEvent,registration,reloading=false,requestedUpdate=false,started=false
-  const loadGame=()=>import('/ui.js')
-  function openGame(){
-    if(!required||started||!installed())return
-    started=true
+  let promptEvent,registration,reloading=false,requestedUpdate=false,dismissed=false
+  const closeGate=()=>{
+    dismissed=true
     gate.hidden=true
     document.documentElement.classList.remove('pwa-required')
-    loadGame().catch(()=>{
-      gate.hidden=false
-      document.documentElement.classList.add('pwa-required')
-      gateStatus.textContent='بازی بارگیری نشد؛ اتصال اینترنت را بررسی و صفحه را دوباره باز کن.'
-    })
   }
-  if(required){
+  if(hosted){
     let key
-    try{key=localStorage.getItem('alley-key')}catch{}
+    try{key=localStorage.getItem('alley-key');dismissed=sessionStorage.getItem('yalda-install-dismissed')==='1'}catch{}
     gateBackup.hidden=!key||!(/^[a-f0-9-]{36}$/).test(key)
     gateBackup.onclick=async()=>{
       try{await navigator.clipboard.writeText(key);gateStatus.textContent='کلید خصوصی کپی شد؛ فقط برای خودت ذخیره‌اش کن.'}
       catch{window.prompt('کلید خصوصی را در جای امن ذخیره کن',key)}
     }
+    document.querySelector('#gateContinue').addEventListener('click',()=>{
+      closeGate()
+      try{sessionStorage.setItem('yalda-install-dismissed','1')}catch{}
+    })
+    if(!installed()&&!dismissed){
+      gate.hidden=false
+      document.documentElement.classList.add('pwa-required')
+    }else closeGate()
   }
   const display=()=>{
     install.hidden=installed()
     help.hidden=installed()||!!promptEvent
     update.hidden=!registration?.waiting
-    if(required){
+    if(hosted){
       gateInstall.textContent=promptEvent?'نصب یلدانه':'راهنمای نصب یلدانه'
-      openGame()
+      if(installed())closeGate()
     }
   }
   window.addEventListener('beforeinstallprompt',event=>{
