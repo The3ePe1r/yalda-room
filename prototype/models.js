@@ -20,15 +20,17 @@ stone.onBeforeCompile=shader=>{
     vec3 p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
     float moon=max(dot(n,normalize(vec3(-.6,.9,.42))),0.);
     vec3 light=vec3(.32,.33,.51)+vec3(.34,.38,.48)*moon;
-    vec3 v=vec3(0.,2.52,0.)-p;
+    vec3 local=p;
+    if(p.z<3.5)local.x-=10.*floor((p.x+5.)/10.);
+    vec3 v=vec3(0.,2.52,0.)-local;
     light+=vec3(1.05,.58,.23)*max(.0,.48+dot(n,normalize(v)))*4.3/(2.+dot(v,v));
-    vec3 l=vec3(sign(p.x)*1.48,2.52,-2.16)-p;
+    vec3 l=vec3(sign(local.x)*1.48,2.52,-2.16)-local;
     light+=vec3(1.,.44,.12)*1.12/(.48+dot(l,l));
     vec3 a=vec3(plaza+sign(p.x-plaza)*2.52,2.2,13.55)-p;
     light+=vec3(1.,.53,.19)*3./(1.+dot(a,a));
-    vec3 f=vec3(sign(p.x)*1.48,2.38,3.54)-p;
+    vec3 f=vec3(sign(local.x)*1.48,2.38,3.54)-local;
     light+=vec3(1.,.46,.13)*1.85/(.65+dot(f,f));
-    vec3 hearth=vec3(-2.67,.52,1.93)-p;
+    vec3 hearth=vec3(-2.67,.52,1.93)-local;
     light+=vec3(1.,.32,.06)*.58*heat/(.44+dot(hearth,hearth));
     vColor.rgb*=light;
   `)
