@@ -436,6 +436,12 @@ test('PWA installs with standard icons and uses network-only game assets',async(
     const png=Buffer.from(icons[size],'base64')
     assert.equal(png.readUInt32BE(16),size)
     assert.equal(png.readUInt32BE(20),size)
+    const {inflateSync}=await import('node:zlib')
+    let at=8,parts=[]
+    while(at+12<=png.length){const n=png.readUInt32BE(at);if(png.toString('ascii',at+4,at+8)==='IDAT')parts.push(png.subarray(at+8,at+8+n));at+=n+12}
+    const bitDepth=png[24]
+    assert.equal(png[25],3)
+    assert.equal(inflateSync(Buffer.concat(parts)).length,(Math.ceil(size*bitDepth/8)+1)*size)
   }
   const handlers={},deleted=[]
   let online=true,requestOptions
@@ -483,4 +489,18 @@ test('PWA install prompt never blocks recovery or normal game bootstrap',async()
   assert.equal(setup(true).elements['#installGate'].hidden,true)
   assert.match(read('./index.html'),/type="module" src="\/ui.js"/)
   assert.ok(!read('./build-live.js').includes(".replace('<script type=\"module\" src=\"/ui.js\"></script>','')"))
+})
+
+test('native install entrypoint is lightweight and preserves existing app identity',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
+  const install=read('./install.html'),manifest=JSON.parse(read('./app.webmanifest'))
+  assert.match(install,/rel="manifest" href="\/app.webmanifest"/)
+  assert.match(install,/data-install-page="true"/)
+  assert.ok(!install.includes('/ui.js'))
+  assert.ok(read('./build-live.js').includes("'install.html'"))
+  assert.equal(manifest.id,'/')
+  assert.equal(manifest.start_url,'/')
+  assert.equal(manifest.prefer_related_applications,false)
+  assert.ok(!read('./pwa.js').includes('event.preventDefault()'))
 })
