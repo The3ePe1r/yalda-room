@@ -40,13 +40,20 @@ export function change(world,hash,action,input,ready,now=Date.now()){
         player.visitingHome=requestedHome
       }else if(player.visitingHome!==requestedHome)return
     }
-    const homes={},themes={},doors={}
-    for(const p of world){homes[p.actor]=p.name;themes[p.actor]=p.theme;doors[p.actor]=!!p.doorOpen}
+    const homes={},themes={},doors={},decor={}
+    for(const p of world){
+      homes[p.actor]=p.name;themes[p.actor]=p.theme;doors[p.actor]=!!p.doorOpen
+      // Only publicly visible, placed decoration models. Never share letters,
+      // gift IDs, senders, or unplaced/ unopened packages.
+      if(p.doorOpen||p.actor===requestedHome)decor[p.actor]=(p.inbox||[])
+        .filter(i=>i.opened&&i.collected&&Number.isInteger(i.slot)&&i.slot>=0&&i.slot<24&&Number.isInteger(i.gift)&&i.gift>=0&&i.gift<20)
+        .map(({slot,gift})=>({slot,gift}))
+    }
     const visible=inbox.map(({body,...item})=>item)
     return result({
       live:true,actor,home:requestedHome,homeName:host.name,homes,themes,ready,sent,
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
-      inbox:visible,doors,doorOpen:!!host.doorOpen
+      inbox:visible,doors,decor,doorOpen:!!host.doorOpen
     },fresh||entered)
   }
   const {id,gift,body,design,to,slot,theme}=input
