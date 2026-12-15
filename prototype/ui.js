@@ -160,7 +160,7 @@ async function enterVisit(host){
     activeHome=host
     state=next
     update(state)
-    if(!enterHouse())throw Error('ورود به خانه انجام نشد.')
+    if(!enterHouse(state.actor))throw Error('ورود به خانه انجام نشد.')
     renderVisitControls()
     $('#routes').open=false
     $('#start').click()
