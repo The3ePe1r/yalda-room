@@ -421,3 +421,43 @@ test('presence API admits only entered guests and isolates homes',async()=>{
   assert.equal(await call(guestToken,{...position,x:1}),403)
   assert.deepEqual((await call(ownerToken,position)).players,[])
 })
+
+test('PWA installs with standard icons and uses network-only game assets',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
+  const manifest=JSON.parse(read('./app.webmanifest'))
+  assert.equal(manifest.display,'fullscreen')
+  assert.equal(manifest.orientation,'landscape')
+  const icons=JSON.parse(read('./pwa-icons.json'))
+  for(const size of [192,512]){
+    assert.ok(manifest.icons.some(i=>i.sizes===size+'x'+size&&i.src==='/icon-'+size+'.png'))
+    const png=Buffer.from(icons[size],'base64')
+    assert.equal(png.readUInt32BE(16),size)
+    assert.equal(png.readUInt32BE(20),size)
+  }
+  const handlers={},deleted=[]
+  let online=true,requestOptions
+  runInNewContext(read('./sw.js'),{
+    self:{location:{origin:'https://test.invalid'},addEventListener:(type,fn)=>handlers[type]=fn,clients:{claim:async()=>{}},skipWaiting:async()=>{}},
+    caches:{keys:async()=>['yalda-alley-old','unrelated'],delete:async key=>deleted.push(key)},
+    URL,Response,fetch:async(req,options)=>{requestOptions=options;if(!online)throw Error('offline');return new Response('fresh')}
+  })
+  let pending
+  handlers.activate({waitUntil:p=>pending=p});await pending
+  assert.deepEqual(deleted,['yalda-alley-old'])
+  function fetchEvent(path,method='GET',mode='cors'){
+    pending=undefined
+    handlers.fetch({request:{url:'https://test.invalid'+path,method,mode},respondWith:p=>pending=p})
+    return pending
+  }
+  assert.equal(await (await fetchEvent('/ui.js')).text(),'fresh')
+  assert.equal(requestOptions.cache,'no-store')
+  assert.equal(fetchEvent('/api/game','POST'),undefined)
+  assert.equal(fetchEvent('/api/game'),undefined)
+  online=false
+  const offline=await fetchEvent('/','GET','navigate')
+  assert.equal(offline.status,503)
+  assert.match(await offline.text(),/اتصال اینترنت/)
+  assert.match(read('./index.html'),/src="\/pwa.js"/)
+})
