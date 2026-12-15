@@ -8,8 +8,8 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,snowballPath} from './street.js'
-import {frontage,landscape,extension,grove,vacantPlot} from './village.js'
+import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots} from './street.js'
+import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
@@ -104,7 +104,7 @@ function moveWoods(dt,still){
     end.root.visible=Math.abs(camera.position.x-p.x)<82
   }
 }
-const tiles=new Map()
+const tiles=new Map(),horizon=new Map()
 let weather,offset=0,market=20,exteriorObstacleStart=0
 const exteriorMarkers=[]
 const built=new Map(),vents=[]
@@ -157,6 +157,8 @@ function neighborhood(data){
     for(const end of woods){end.root.position.x+=delta;if(end.target!==null)end.target+=delta}
     for(const tile of tiles.values())discard(tile)
     tiles.clear()
+    for(const tile of horizon.values())discard(tile)
+    horizon.clear()
     for(const old of built.values()){discard(old.house);if(old.inside)discard(old.inside)}
     built.clear()
     camera.position.x=rebaseX(camera.position.x,offset+delta,offset)
@@ -283,6 +285,14 @@ function stream(force=false){
   const next=Math.round((camera.position.x+offset)/10)
   if(next===center&&!force)return
   center=next
+  // Landscape persists beyond either street end and is independent of home count.
+  const distant=new Set(scenerySlots(center))
+  for(const [at,tile] of horizon)if(!distant.has(at)){discard(tile);horizon.delete(at)}
+  for(const at of distant)if(!horizon.has(at)){
+    const tile=group(at*10-offset,0,0)
+    scenery(tile,at)
+    horizon.set(at,tile)
+  }
   const visible=new Set(nearby(layout,center))
   for(const [at,tile] of tiles)if(!visible.has(at)){discard(tile);tiles.delete(at)}
   // Keep the player's lot and the currently authorized host lot available.
@@ -309,8 +319,13 @@ function stream(force=false){
       }
       tiles.set(at,tile)
     }
-    if(built.has(at)||!layout.homes.has(at))continue
     const tile=tiles.get(at)
+    if(!layout.homes.has(at)&&tile&&!tile.userData.trees){
+      const trees=group(0,0,0,tile)
+      vacantPlot(trees,at)
+      tile.userData.trees=trees
+    }
+    if(built.has(at)||!layout.homes.has(at))continue
     if(tile?.userData.trees){
       discard(tile.userData.trees)
       delete tile.userData.trees
