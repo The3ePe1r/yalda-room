@@ -306,7 +306,8 @@ export function update(data){
 export function setDoorOpen(open){doorOpen=!!open;return doorOpen}
 export function toggle(which){
   if(which==='window')return windowOpen=!windowOpen
-  if(Math.abs(camera.position.z-3)<.27 && Math.abs(camera.position.x)<1)return null
+  // Opening is always safe; only prevent closing on the player's body.
+  if(doorOpen&&Math.abs(camera.position.z-3)<.27 && Math.abs(camera.position.x)<1)return null
   return doorOpen=!doorOpen
 }
 const advance=controls(canvas,camera,delivery,hit,free)
