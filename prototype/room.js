@@ -10,6 +10,7 @@ import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel}
 import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
+import {campSeat} from './city.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
@@ -192,11 +193,37 @@ export function outsidePosition(){
   if(!layout||paused()||document.hidden||z<3.35)return null
   return {x:x+offset,z,yaw:camera.rotation.y,seated:seated()}
 }
+let pendingCampSeat=null
+export function requestCampSeat(id){
+  const seat=campSeat(id),pos=outsidePosition()
+  if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
+  pendingCampSeat=id
+  return true
+}
+export function confirmCampSeat(requested,granted){
+  const active=camera.userData.seat
+  if(active?.campSeat===requested){
+    if(granted!==requested)active.leaving=true
+    return granted===requested
+  }
+  if(pendingCampSeat!==requested)return false
+  pendingCampSeat=null
+  const seat=campSeat(granted),pos=outsidePosition()
+  if(granted!==requested||!seat||!pos||seated()||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
+  camera.userData.seat={origin:camera.position.clone(),target:new T.Vector3(seat.x-offset,1.39,seat.z),campSeat:seat.id}
+  camera.rotation.set(-.09,seat.yaw,0,'YXZ')
+  return true
+}
 export function presencePosition(home){
   const {x,z}=camera.position
-  if(!layout||paused()||document.hidden)return null
-  const position={x,z,yaw:camera.rotation.y,seated:seated()}
-  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset}
+  if(!layout||paused()||document.hidden){pendingCampSeat=null;if(camera.userData.seat?.campSeat)camera.userData.seat.leaving=true;return null}
+  const active=camera.userData.seat
+  const candidate=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat
+  const seat=campSeat(candidate)
+  if(pendingCampSeat&&(!seat||z<3.35||Math.hypot(x+offset-seat.x,z-seat.z)>2.2))pendingCampSeat=null
+  const requested=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat
+  const position={x,z,yaw:camera.rotation.y,seated:seated()&&!(active?.campSeat&&active.leaving)}
+  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset,...(requested?{campSeat:requested}:{})}
 }
 let snowPeers=[]
 export function showNeighbors(players){snowPeers=players;people.update(players,offset)}
@@ -379,6 +406,7 @@ export function travel(place){
   const slot=layout.plates.get(place)
   if(place!=='square'&&place!=='home'&&slot==null)return false
   delete camera.userData.seat
+  pendingCampSeat=null
   const square=place==='square'
   camera.position.set(square?market:place==='home'?layout.origin*10-offset:slot*10-offset,1.59,square?8:7)
   camera.rotation.set(.05,square?Math.PI:0,0,'YXZ')
@@ -464,6 +492,7 @@ function hit(x,y){
           const counter=new T.Vector3(market+side*8.74,1.52,Math.max(13,Math.min(19.2,h.point.z)))
           if(camera.position.distanceTo(counter)>4.5||tea.busy||!table.sample(action,counter))return
         }
+        if(action.startsWith('campSeat:')&&h.distance>3.7)return
         if(action==='sit'){
           if(camera.position.y>1.63 || camera.userData.seat || h.distance>3.7)return
           const target=o.getWorldPosition(new T.Vector3())

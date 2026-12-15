@@ -235,7 +235,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const world=file?await new Response(file.stream).json():[]
       const now=Date.now()
       const nearby=player&&updatePresence(world,player,input,now)
-      const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players}}):
+      const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
         change(world,hash,input.action,input,now>=release,now)
       if(!result)return res.status(409).json({})
       if(player&&input.home!=null){

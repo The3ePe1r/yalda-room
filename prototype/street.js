@@ -9,7 +9,7 @@ export function street(data){
   const home=Number(data.home??data.actor)
   Object.entries(data.homes).forEach(([id,name],index)=>{
     const at=lot(data.live?Number(id)-101:index)
-    homes.set(at,{id,name,index,theme:data.themes[id]||0,own:Number(id)===data.actor,inside:Number(id)===home,open:!!data.doors?.[id]})
+    homes.set(at,{id,name,index:data.live?Number(id)-101:index,theme:data.themes[id]||0,own:Number(id)===data.actor,inside:Number(id)===home,open:!!data.doors?.[id]})
     plates.set(id,at)
     left=Math.min(left,at)
     right=Math.max(right,at)

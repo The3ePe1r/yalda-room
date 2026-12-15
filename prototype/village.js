@@ -1,5 +1,6 @@
 import {mist} from './effects.js'
 import {roadSamples,ROAD_STEP} from './street.js'
+import {CAMPS} from './city.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
@@ -85,6 +86,27 @@ export function frontage(p,index,own,dynamicDoor=false){
     }else{
       for(let i=-4;i<=4;i++)b(i,4,.02,.56,.45,.43,c)
       for(let i=-4;i<=4;i++)b(i,4.26,.02,.65,.1,.51,snow)
+    }
+    // Roof and facade variants stay inside the lot and keep every doorway unchanged.
+    const variant=Math.abs(index)%6
+    if(variant===0||variant===3){
+      for(const s of [-1,1]){
+        b(s*3.3,3.98,-2.7,1.35,.24,2.1,accent)
+        for(let j=0;j<4;j++)b(s*3.3,4.14+j*.18,-2.7,1.42-j*.28,.19,2.13-j*.35,j%2?snow:wood)
+      }
+    }else if(variant===1||variant===4){
+      const h=3.9+(index%3===1?2.54:1.9)
+      for(let j=0;j<5;j++){
+        b(0,3.89+j*.12,-5.7,3.3-j*.5,.13,.74,accent)
+        b(0,4.02+j*.12,-5.7,3.35-j*.5,.08,.78,snow)
+      }
+      for(const x of [-3.65,3.65])b(x,3.91,.22,.38,.48,.38,c)
+    }else{
+      for(const s of [-1,1]){
+        b(s*3.55,3.96,-1.7,.44,.55,.44,accent)
+        b(s*3.55,4.28,-1.7,.55,.13,.55,snow)
+        b(s*3.55,4.44,-1.7,.22,.22,.22,gold)
+      }
     }
     // The flue centre matches the rotated stove pipe at (-2.98, 2.45).
     const x=-2.98,z=-.55
@@ -370,6 +392,77 @@ function road(b,origin,left,right){
   }
 }
 
+// Small, deliberately asymmetric camps: no geometry in the through-road.
+function campScene(land,camp,offset,solid){
+  const root=group(land,camp.x,0,camp.z)
+  const rug=camp.kind==='rug'
+  build(root,b=>{
+    for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+      if(Math.hypot(i,j)>6)continue
+      b(i*.18,.067,j*.18,.179,.033,.179,rug?(i%3===0||j%3===0?gold:'#8f304b'):'#8293ae')
+    }
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6
+      b(Math.sin(a)*.37,.13,Math.cos(a)*.37,.19,.24,.21,i%2?dark:'#55536a',0,a)
+    }
+    for(const a of [-.65,.65])b(0,.21,0,.57,.13,.15,wood,0,a)
+    for(const side of [-1,1]){
+      const x=side*.73
+      b(x,.13,.22,.32,.23,.35,wood)
+      lamp(b,x,.24,.22,.25)
+      if(rug){b(x,.15,-.25,.25,.23,.25,blue);jewel(b,x,.29,-.25,.12,red)}
+      else b(x,.12,-.36,.27,.25,.28,snow)
+    }
+    // Tea tray, samovar and seasonal fruit, kept off the footpath.
+    b(.72,.22,-.48,.46,.12,.43,wood)
+    b(.72,.36,-.48,.32,.23,.29,gold)
+    b(.72,.53,-.48,.23,.14,.23,gold)
+    b(.9,.39,-.48,.13,.06,.06,gold)
+    b(-.72,.23,-.48,.39,.09,.34,blue)
+    for(let j=0;j<3;j++)jewel(b,-.84+j*.12,.34,-.48,.105,red)
+  })
+  solid(camp.x-offset,camp.z,.83,.83)
+  for(const seat of camp.seats){
+    const target=group(root,seat.x-camp.x,0,seat.z-camp.z)
+    target.userData.action='campSeat:'+seat.id
+    build(target,b=>{
+      if(rug){
+        b(0,.2,0,.85,.39,.57,wood)
+        b(0,.43,0,.9,.13,.6,'#a52e43')
+        b(0,.5,seat.z<camp.z?-.22:.22,.86,.27,.18,blue)
+        for(const x of [-.28,0,.28])jewel(b,x,.52,0,.105,gold)
+      }else{
+        b(0,.21,0,.82,.4,.55,wood)
+        for(const x of [-.39,.39])b(x,.22,0,.06,.37,.45,'#bc8962')
+        b(0,.43,0,.78,.09,.42,snow)
+      }
+    })
+    solid(seat.x-offset,seat.z,.8,.55)
+  }
+  const fire=group(root,0,.19,0)
+  build(fire,b=>{
+    for(let j=0;j<9;j++){
+      const a=j*2.4,r=.19*(1-j/12)
+      b(Math.sin(a)*r,.14+j*.045,Math.cos(a)*r,.19-j*.009,.3,.17-j*.008,j%3===0?'!#ffe697':'!#ef7533',.14*Math.sin(a),a)
+    }
+  })
+  const sparks=Array.from({length:6},(_,i)=>{
+    const particle=group(root)
+    build(particle,b=>b(0,0,0,.035,.035,.035,i%2?'!#ffd17b':'!#ff9748'))
+    return particle
+  })
+  return (pos,t)=>{
+    root.visible=Math.abs(pos.x-(camp.x+land.position.x))<55
+    fire.scale.y=t?1+.16*Math.sin(t*7+camp.x):1
+    fire.rotation.y=t*.27
+    for(const [i,p] of sparks.entries()){
+      const f=(t*.68+i/6)%1
+      p.position.set(.18*Math.sin(t+i)+f*.27,.42+f*1.05,.17*Math.cos(t+i))
+      p.scale.setScalar(Math.max(.12,1-f))
+    }
+  }
+}
+
 export function landscape(scene,offset,solid,vents){
   const rnd=random(451)
   scene.background=new T.Color('#14204e')
@@ -437,6 +530,7 @@ export function landscape(scene,offset,solid,vents){
   for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
   courtyard(group(land,20,0,14))
   boutique(group(land,25,0,21,Math.PI))
+  const campAnimations=CAMPS.map(camp=>campScene(land,camp,offset,solid))
   solid(20-offset,14,3.54,3.54)
   for(const s of [-1,1]){
     cornerShop(group(land,20+s*10,0,16.56,-s*Math.PI/2),s)
@@ -474,6 +568,7 @@ export function landscape(scene,offset,solid,vents){
     // The clock is viewed from negative Z.
     minute.rotation.z=time.minute
     hour.rotation.z=time.hour
+    for(const update of campAnimations)update(pos,t)
     sky.position.copy(pos)
     let count=0
     if(t>0)for(const [x,y,z,own] of vents){

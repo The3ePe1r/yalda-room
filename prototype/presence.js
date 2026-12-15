@@ -1,4 +1,5 @@
 import {snowballPath} from './street.js'
+import {claimCampSeat} from './city.js'
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
   const {actor,name}=player
@@ -14,6 +15,9 @@ export function updatePresence(rows,player,input,now){
   const self={actor,name,x:round(x),z:round(z),yaw:round(yaw%(2*Math.PI)),seated:!!seated,at:now}
   if(indoors)self.home=home
   const old=active.find(p=>p.actor===actor)
+  const reserved=!indoors&&claimCampSeat(input.campSeat,x,z,others,old)
+  if(reserved){self.campSeat=reserved.id;self.x=round(reserved.x);self.z=round(reserved.z);self.seated=true}
+  else if(input.campSeat!=null)self.seated=false
   // Events survive a missed poll. Sender identity and timestamps are server-owned.
   // Messages must not follow a player between the street and private homes.
   const sameRoom=p=>p?.home===self.home
@@ -21,7 +25,7 @@ export function updatePresence(rows,player,input,now){
   const text=typeof input.chat==='string'?input.chat.trim().slice(0,140):''
   if(text&&now-(self.messages.at(-1)?.at??-Infinity)>=1000)
     self.messages=[...self.messages.slice(-5),{text,at:now}]
-  self.jump=input.jump&&!seated&&now-(old?.jump??-Infinity)>650?now:old?.jump
+  self.jump=input.jump&&!self.seated&&now-(old?.jump??-Infinity)>650?now:old?.jump
   // Emotes are short, server-timed events scoped to the current location.
   const emotes=['wave','dance','laugh','bow','sit']
   const previous=old?.home===self.home?old?.emote:null
@@ -30,7 +34,7 @@ export function updatePresence(rows,player,input,now){
     self.emote={kind:input.emote,at:now}
   self.snowballs=indoors?[]:(old?.home==null?old?.snowballs||[]:[]).filter(s=>now-s.at<7000)
   const shot=input.snowball
-  if(!indoors&&!seated&&shot&&typeof shot.id==='string'&&/^[a-f0-9-]{36}$/.test(shot.id)&&Number.isFinite(shot.pitch)&&
+  if(!indoors&&!self.seated&&shot&&typeof shot.id==='string'&&/^[a-f0-9-]{36}$/.test(shot.id)&&Number.isFinite(shot.pitch)&&
     !self.snowballs.some(s=>s.id===shot.id)&&now-(self.snowballs.at(-1)?.at??-Infinity)>=1000){
     const path=snowballPath(x,z,Number.isFinite(shot.yaw)?shot.yaw%(2*Math.PI):yaw,shot.pitch,others.filter(p=>p.home==null))
     self.snowballs=[...self.snowballs.slice(-4),{...path,id:shot.id,at:now}]
@@ -39,7 +43,7 @@ export function updatePresence(rows,player,input,now){
   // Older clients advertise voice only when their mic is on. New clients advertise a receive session independently.
   self.voiceMic=!!self.voice&&input.voiceMic!==false
   const canTalk=p=>!!(self.voice&&p.voice&&(self.voiceMic||p.voiceMic!==false))
-  const distance=p=>Math.hypot(p.x-x,p.z-z)
+  const distance=p=>Math.hypot(p.x-self.x,p.z-self.z)
   self.signals=[]
   if(self.voice&&Array.isArray(input.signals)){
     for(const s of input.signals.slice(0,4)){
@@ -48,7 +52,7 @@ export function updatePresence(rows,player,input,now){
         self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp,...(typeof s.exchange==='string'&&/^[a-f0-9-]{36}$/.test(s.exchange)?{exchange:s.exchange}:{})})
     }
   }
-  const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||
+  const changed=old&&(old.campSeat!==self.campSeat||old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||
     JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
     JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
@@ -59,5 +63,5 @@ export function updatePresence(rows,player,input,now){
       return {...p,snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
     })
-  return {rows:[...others,self],save,players}
+  return {rows:[...others,self],save,players,campSeat:self.campSeat??null}
 }

@@ -649,3 +649,74 @@ test('streamed village produces detailed deterministic geometry on both sides',a
     assert.notEqual(generate('scenery',at+1),sceneryGeometry)
   }
 })
+
+test('city plan preserves all legacy addresses and allocates 32 unique two-sided plots per district',async()=>{
+  const {legacyAddress,plannedAddress,district}=await import('./city.js')
+  for(let plate=101;plate<=120;plate++)assert.deepEqual(plannedAddress(plate,120),legacyAddress(plate))
+  const positions=new Set()
+  for(let i=0;i<64;i++){
+    const d=district(i)
+    assert.equal(d.lots.length,32)
+    assert.equal(d.lots.filter(p=>p.side==='north').length,16)
+    assert.equal(d.lots.filter(p=>p.side==='south').length,16)
+    assert.deepEqual(d,district(i))
+    for(const p of d.lots){
+      assert.ok(Math.abs(p.x-d.x)>=12)
+      assert.ok(Math.abs(p.z-p.roadZ)===5)
+      const k=p.x+','+p.z
+      assert.ok(!positions.has(k));positions.add(k)
+    }
+  }
+  assert.equal(positions.size,2048)
+  assert.equal(plannedAddress(121,120).district,'district-0')
+  assert.equal(plannedAddress(153,120).district,'district-1')
+  assert.equal(district(3,40).lots.length,40)
+})
+test('camp locations and seat IDs are stable and remain in the existing walkable square',async()=>{
+  const {CAMPS,CAMP_SEATS}=await import('./city.js')
+  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,4)
+  for(const c of CAMPS){
+    assert.ok(Math.abs(c.x-20)<9.36&&c.z<19.39)
+    assert.ok(Math.hypot(c.x-20,c.z-14)>3)
+    for(const s of c.seats)assert.ok(s.z>3.35&&s.z<19.39)
+  }
+})
+test('camp seating is exclusive, rejects remote or indoor claims, and expires',async()=>{
+  const {CAMP_SEATS}=await import('./city.js')
+  const {updatePresence}=await import('./presence.js')
+  const s=CAMP_SEATS[0],a={actor:101,name:'A'},b={actor:102,name:'B'}
+  const p={x:s.x,z:s.z,yaw:0,campSeat:s.id}
+  const first=updatePresence([],a,p,1000)
+  assert.equal(first.campSeat,s.id)
+  assert.equal(first.rows[0].seated,true)
+  const second=updatePresence(first.rows,b,p,1100)
+  assert.equal(second.campSeat,null)
+  assert.equal(second.rows.find(r=>r.actor===102).seated,false)
+  const released=updatePresence(second.rows,a,{...p,campSeat:null},1200)
+  assert.equal(updatePresence(released.rows,b,p,1300).campSeat,s.id)
+  assert.equal(updatePresence(first.rows,b,p,14000).campSeat,s.id)
+  assert.equal(updatePresence([],a,{...p,x:0,z:8},15000).campSeat,null)
+  assert.equal(updatePresence([],a,{x:0,z:1,yaw:0,home:101,campSeat:s.id},15000).campSeat,null)
+})
+test('taxi route advances continuously along the shared road in both directions',async()=>{
+  const {taxiRoute,taxiPosition}=await import('./city.js')
+  const {roadCenter}=await import('./street.js')
+  for(const [a,b] of [[-120,130],[130,-120],[20,20]]){
+    const route=taxiRoute(a,b)
+    assert.ok(route.length>=Math.abs(b-a))
+    assert.equal(taxiPosition(route,0).x,a)
+    assert.equal(taxiPosition(route,route.length).x,b)
+    assert.ok(taxiPosition(route,route.length).arrived)
+    for(let i=0;i<=100;i++){
+      const p=taxiPosition(route,route.length*i/100)
+      assert.equal(p.z,roadCenter(p.x))
+      assert.ok(Number.isFinite(p.yaw))
+    }
+  }
+  assert.ok(taxiRoute(-1e7,1e7).points.length<=4097)
+})
+test('stable live architecture index is based on the plate and not missing earlier accounts',()=>{
+  const layout=street({live:true,actor:120,homes:{120:'A',118:'B'},themes:{}})
+  assert.equal(layout.homes.get(lot(19)).index,19)
+  assert.equal(layout.homes.get(lot(17)).index,17)
+})
