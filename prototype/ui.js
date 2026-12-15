@@ -4,7 +4,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {taxiRequest,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {CAMPS} from './city.js'
@@ -607,42 +607,81 @@ $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
 
-// Separate in-game phone: safe DOM construction for player-supplied names.
+// An explicit selection/confirmation flow; names always enter the DOM as text.
 const phone=$('#taxiPhone'),phoneSearch=$('#taxiSearch'),phoneList=$('#taxiDestinations')
-const normalizeTaxi=s=>String(s).trim().toLowerCase().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)&15)).replace(/ي/g,'ی').replace(/ك/g,'ک')
+let taxiSelection=null
+const normalizeTaxi=s=>String(s).trim().toLowerCase().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)&15)).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200d]/g,' ').replace(/\s+/g,' ')
+const taxiNumber=n=>Math.round(n).toLocaleString('fa')
+function taxiChoices(){
+  if(!state)return []
+  return [{id:'home',name:'خانهٔ من',detail:'پلاک '+state.actor,icon:'⌂',quick:true},
+    {id:'square',name:'میدان انار',detail:'مرکز کوچه',icon:'◆',quick:true},
+    ...CAMPS.map(c=>({id:'camp:'+c.id,name:c.name,detail:'دورهمی یلدایی',icon:'✦',quick:true})),
+    ...Object.entries(state.homes).filter(([id])=>Number(id)!==Number(state.actor)).map(([id,name])=>({id,name,detail:'پلاک '+id,icon:'⌂'}))]
+}
+function drawTaxiPreview(preview){
+  const road=$('#taxiMapRoad'),line=$('#taxiMapLine'),from=$('#taxiMapFrom'),to=$('#taxiMapTo')
+  if(!preview){
+    road.setAttribute('d','M15 57H305');line.setAttribute('d','')
+    from.setAttribute('cx','30');from.setAttribute('cy','57');to.setAttribute('visibility','hidden');return
+  }
+  const span=Math.max(12,Math.abs(preview.to-preview.from)),mid=(preview.from+preview.to)/2
+  const x=p=>160+(p.x-mid)*266/span,y=p=>56+(p.z-8)*14
+  const d=preview.points.map((p,i)=>(i?'L':'M')+x(p).toFixed(2)+' '+y(p).toFixed(2)).join(' ')
+  road.setAttribute('d',preview.distance<.05?'M15 56H305':d)
+  line.setAttribute('d',d)
+  const p=preview.points[0],q=preview.points.at(-1)
+  from.setAttribute('cx',x(p));from.setAttribute('cy',y(p))
+  to.removeAttribute('hidden');to.setAttribute('visibility','visible');to.setAttribute('cx',x(q));to.setAttribute('cy',y(q))
+}
+function refreshTaxiSelection(){
+  const quote=taxiQuote(taxiSelection?.id),preview=quote.preview,info=taxiInfo()
+  $('#taxiSelected').textContent=info?'سفر به '+info.label:taxiSelection?.name??'هنوز مقصدی انتخاب نشده'
+  $('#taxiDistance').textContent=preview?taxiNumber(preview.distance)+' واحد':'—'
+  $('#taxiDuration').textContent=preview?taxiNumber(preview.seconds)+' ثانیه':'—'
+  $('#taxiConfirm').disabled=!info&&(!taxiSelection||!preview||!!quote.reason)
+  $('#taxiConfirm').textContent=info?'برگشت به سفر':taxiSelection?'درخواست تاکسی':'انتخاب مقصد'
+  $('#taxiPhoneNote').textContent=info?'سفر در حال انجام است؛ از کنترل‌های سفر استفاده کن.':quote.reason||(!taxiSelection?'از مقصدهای زیر یکی را انتخاب کن.':'مسیر را بررسی و درخواست را تأیید کن.')
+  drawTaxiPreview(preview)
+  for(const btn of phone.querySelectorAll('[data-destination]'))btn.setAttribute('aria-pressed',String(btn.dataset.destination===taxiSelection?.id))
+}
 function renderTaxiDestinations(){
   if(!state)return
-  const choices=[{id:'home',name:'خانهٔ من',detail:'پلاک '+state.actor},
-    {id:'square',name:'میدان انار',detail:'مرکز کوچه'},
-    ...CAMPS.map(c=>({id:'camp:'+c.id,name:c.name,detail:'دورهمی یلدایی'})),
-    ...Object.entries(state.homes).filter(([id])=>Number(id)!==state.actor).map(([id,name])=>({id,name,detail:'پلاک '+id}))]
-  const query=normalizeTaxi(phoneSearch.value)
-  const filtered=choices.filter(c=>normalizeTaxi(c.name+' '+c.detail).includes(query))
-  phoneList.replaceChildren()
-  for(const c of filtered.slice(0,80)){
-    const b=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('small')
-    b.type='button';name.textContent=c.name;meta.textContent=c.detail;b.append(name,meta)
-    b.onclick=()=>{
-      if(taxiInfo()){$('#taxiPhoneNote').textContent='یک سفر فعال داری.';return}
-      if(!taxiRequest(c.id,c.name)){$('#taxiPhoneNote').textContent='برای تاکسی به خیابان اصلی بیا و مطمئن شو مشغول کاری نیستی.';return}
-      phone.close()
-      note('درخواست ثبت شد؛ تاکسی در راهه.')
-    }
-    phoneList.append(b)
+  const choices=taxiChoices(),query=normalizeTaxi(phoneSearch.value)
+  const filtered=choices.filter(c=>query.split(' ').every(word=>normalizeTaxi(c.name+' '+c.detail).includes(word)))
+  const quick=$('#taxiQuick')
+  phoneList.replaceChildren();quick.replaceChildren()
+  function card(c){
+    const button=document.createElement('button'),icon=document.createElement('div'),text=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small')
+    button.type='button';button.dataset.destination=c.id;button.className='taxi-destination'
+    icon.className='taxi-dest-icon';icon.textContent=c.icon;icon.setAttribute('aria-hidden','true')
+    text.className='taxi-dest-copy';name.textContent=c.name;meta.textContent=c.detail;text.append(name,meta)
+    button.append(icon,text);button.onclick=()=>{taxiSelection=c;refreshTaxiSelection()}
+    return button
   }
-  if(!filtered.length){const p=document.createElement('p');p.textContent='مقصدی پیدا نشد.';phoneList.append(p)}
-  if(filtered.length>80){const p=document.createElement('p');p.textContent='برای مقصدهای بیشتر نام یا پلاک را جست‌وجو کن.';phoneList.append(p)}
+  for(const c of choices.filter(c=>c.quick))quick.append(card(c))
+  const houses=filtered.filter(c=>!c.quick)
+  $('#taxiResultCount').textContent=taxiNumber(houses.length)
+  for(const c of houses.slice(0,80))phoneList.append(card(c))
+  if(!houses.length){const p=document.createElement('p');p.className='taxi-empty';p.textContent='خانه‌ای با این نام یا پلاک پیدا نشد.';phoneList.append(p)}
+  if(houses.length>80){const p=document.createElement('p');p.className='taxi-empty';p.textContent='برای خانه‌های بیشتر نام یا پلاک را جست‌وجو کن.';phoneList.append(p)}
+  refreshTaxiSelection()
 }
 $('#taxiPhoneButton').onclick=()=>{
   if(!state||paused()||dialog.open||phone.open||delivery.placing)return
-  phoneSearch.value=''
-  $('#taxiPhoneNote').textContent=''
+  taxiSelection=null;phoneSearch.value=''
   renderTaxiDestinations()
   unlockForUI();phone.showModal()
 }
 phoneSearch.oninput=renderTaxiDestinations
+$('#taxiConfirm').onclick=()=>{
+  if(taxiInfo()){phone.close();return}
+  if(!taxiSelection)return
+  if(!taxiRequest(taxiSelection.id,taxiSelection.name)){refreshTaxiSelection();return}
+  phone.close();note('درخواست ثبت شد؛ تاکسی در راهه.')
+}
 $('#taxiPhoneClose').onclick=()=>phone.close()
-phone.addEventListener('close',()=>lock())
+phone.addEventListener('close',()=>{taxiSelection=null;lock()})
 document.addEventListener('taxiNote',e=>note(e.detail))
 $('#taxiBoard').onclick=()=>{if(!taxiAction('board'))note('به در تاکسی نزدیک‌تر شو و دوباره بزن.');lock()}
 $('#taxiExit').onclick=()=>{taxiAction('exit');lock()}

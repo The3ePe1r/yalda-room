@@ -204,3 +204,13 @@ export function taxiDoorAngle(side,phase,passengerSide){
   const open=['waiting','boarding','arrived','exiting'].includes(phase)
   return open&&(phase==='waiting'||side===passengerSide)?side*1.15:0
 }
+
+
+// Preview the exact same clamped road journey the controller will drive.
+export function taxiPreview(from,to,min,max){
+  if(![from,to,min,max].every(Number.isFinite)||min+.65>max-.65)return null
+  const clamp=x=>Math.max(min+.65,Math.min(max-.65,x))
+  from=clamp(from);to=clamp(to)
+  const route=taxiRoute(from,to)
+  return {from,to,distance:route.length,seconds:Math.ceil(route.length/10),points:route.points}
+}

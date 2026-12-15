@@ -528,3 +528,72 @@ header>button{flex:none;min-height:42px}
  #note{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px)}
 }
 body:has(#menu:not([hidden])) :is(header,#social,#feed,#note,#taxiStatus),body.photo :is(header,#social,#feed,#note,#taxiStatus),body.placing :is(header,#social,#feed){display:none}
+
+
+/* The taxi has its own travel interface, in the original Yaldane palette. */
+#taxiPhone{width:min(650px,calc(100vw - var(--ui-left) - var(--ui-right)));padding:0;overflow:hidden;border:2px solid #b88a5b;border-radius:22px;background:#261b2d;color:#ffe7c0;box-shadow:0 12px 60px #060a16c0,inset 0 0 0 3px #1a1326}
+.taxi-shell{display:flex;flex-direction:column;max-height:var(--panel-height);min-height:0;padding:16px;gap:12px}
+#taxiPhone .phone-heading{padding:0 0 11px;border-bottom:1px solid #d5ab7340;flex:none}
+.taxi-brand{display:flex;align-items:center;gap:10px}
+.taxi-emblem{width:44px;height:44px;display:grid;place-items:center;flex:none;color:#ffd18a;background:#654035;border:1px solid #c49862;border-radius:12px}
+.taxi-emblem svg{width:30px;height:30px}
+#taxiPhoneTitle{font:26px/1.35 title;color:#ffcf87}
+#taxiPhone .phone-heading small{color:#bfa5a4;font-size:11px}
+#taxiPhoneClose{color:#ffe7c0;background:#3c273a;border:1px solid #a47757;border-radius:10px}
+.taxi-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:13px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0;align-items:start;scrollbar-width:thin;scrollbar-color:#b68357 transparent}
+.taxi-route-panel,.taxi-picker{min-width:0}
+.taxi-route-panel{background:#21182c;border:1px solid #b6835738;border-radius:13px;padding:10px}
+.taxi-map-title{font:18px title;color:#f2c487;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px}
+.taxi-map-title small{font:10px body;color:#b9a7b3}
+#taxiPhone .phone-map{display:block;background:#252637;border:1px solid #c6a57535;border-radius:9px;padding:0;margin:8px 0 10px}
+#taxiRouteMap{display:block;width:100%;height:auto;aspect-ratio:320/112}
+.taxi-map-key{display:flex;justify-content:space-between;padding:5px 8px;gap:6px}
+.taxi-map-key small{color:#86d9c7;font-size:10px}.taxi-map-key small+small{color:#ffcb83}
+.taxi-summary{border-top:1px solid #b6835738;padding-top:8px}
+.taxi-summary-label{font-size:11px;color:#c5b0b9}
+#taxiSelected{display:block;font:19px/1.6 title;color:#ffe0a2;overflow-wrap:anywhere;margin:3px 0 8px}
+.taxi-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.taxi-metrics>div{background:#382639;border-radius:8px;border:1px solid #b6835738;padding:6px;min-width:0}
+.taxi-metrics small{font-size:10px;color:#cbb6bf;display:block}
+.taxi-metrics b{display:block;font:14px/1.6 body;color:#ffe4aa;overflow-wrap:anywhere}
+#taxiPhone label{font:19px title;color:#ffe1a3;margin:0 0 4px}
+.taxi-search-wrap{position:relative}
+.taxi-search-wrap svg{position:absolute;width:18px;height:18px;right:11px;top:50%;transform:translateY(-50%);pointer-events:none;color:#91d8c8}
+#taxiSearch{margin:0 0 8px;padding:9px 36px 9px 10px;background:#1a1527;border-color:#a477575e;border-radius:9px;color:#ffe8bc}
+#taxiSearch::placeholder{color:#b9a5ae}
+.taxi-list-label{display:flex;justify-content:space-between;align-items:center;margin:8px 0 5px;color:#cdb6c0;font-size:11px}
+.taxi-list-label small{color:#97dfcb}
+.taxi-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#taxiPhone .taxi-destination{display:flex;flex-direction:row;align-items:center;text-align:right;gap:8px;min-height:46px;min-width:0;padding:7px;background:#382638;color:#ffe7c0;border:1px solid #bd8c5954;border-radius:9px;box-shadow:none;touch-action:pan-y}
+#taxiPhone .taxi-quick .taxi-destination{flex-direction:column;text-align:center;gap:4px;padding:7px 3px}
+#taxiPhone .taxi-quick .taxi-dest-copy small{display:none}
+.taxi-dest-icon{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#594037;color:#ffd18a;flex:none;font:20px/1 sans-serif}
+.taxi-dest-copy{min-width:0;flex:1}
+#taxiPhone .taxi-dest-copy strong{display:block;font:14px/1.55 body;color:#ffe7c0;overflow-wrap:anywhere}
+#taxiPhone .taxi-dest-copy small{display:block;color:#beaab4;font-size:11px}
+#taxiPhone .taxi-quick .taxi-dest-copy strong{font-size:11px}
+#taxiPhone .taxi-destination[aria-pressed=true]{background:#205454;border-color:#91dfc6;box-shadow:inset 0 0 0 1px #91dfc650}
+#taxiPhone .taxi-destination:hover{border-color:#e9b86b}
+#taxiPhone .phone-destinations{gap:5px;padding:0}
+.taxi-empty{font-size:12px;color:#bfaab5;margin:6px}
+.taxi-footer{flex:none;padding-top:8px;border-top:1px solid #d5ab7340;display:grid;gap:5px}
+#taxiPhoneNote{margin:0;line-height:1.55;color:#eac18a;font-size:12px;overflow-wrap:anywhere}
+#taxiConfirm{width:100%;font:19px/1.5 title;min-height:43px;background:linear-gradient(#c43451,#8f1638);border:1px solid #e8ab68;border-radius:10px;touch-action:manipulation}
+#taxiConfirm:disabled{opacity:.55}
+.taxi-footer>small{font-size:10px;color:#c4adb5;text-align:center}
+@media(min-height:600px){#taxiPhone .taxi-body{max-height:min(65dvh,520px)}}
+@media(max-height:500px){
+ .taxi-shell{padding:10px 13px;gap:7px}
+ #taxiPhone .phone-heading{padding-bottom:6px}
+ #taxiPhoneTitle{font-size:22px}.taxi-emblem{width:34px;height:34px}.taxi-emblem svg{width:25px;height:25px}
+ .taxi-route-panel{padding:8px}
+ #taxiPhone .phone-map{margin:5px 0}
+ #taxiConfirm{min-height:40px;font-size:17px}
+ .taxi-footer{padding-top:5px;gap:3px}
+}
+@media(max-width:540px){
+ #taxiPhone{width:min(400px,calc(100vw - var(--ui-left) - var(--ui-right)))}
+ .taxi-body{grid-template-columns:minmax(0,1fr)}
+ .taxi-shell{padding:12px;gap:8px}
+ .taxi-route-panel{padding:8px}
+}

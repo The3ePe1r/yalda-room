@@ -11,10 +11,13 @@ const cube=new T.BoxGeometry()
 export const heat={value:1}
 const stone=new T.MeshBasicMaterial()
 export const plaza={value:20}
+// Viewer-only accent; this coordinate is never sent to other players.
+export const ownHomeX={value:-1e8}
 stone.onBeforeCompile=shader=>{
   shader.uniforms.plaza=plaza
   shader.uniforms.heat=heat
-  shader.vertexShader='uniform float heat;uniform float plaza;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+  shader.uniforms.ownHomeX=ownHomeX
+  shader.vertexShader='uniform float heat;uniform float plaza;uniform float ownHomeX;\n'+shader.vertexShader.replace('#include <color_vertex>',`
     #include <color_vertex>
     vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
     vec3 p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
@@ -32,6 +35,11 @@ stone.onBeforeCompile=shader=>{
     light+=vec3(1.,.46,.13)*1.85/(.65+dot(f,f));
     vec3 hearth=vec3(-2.67,.52,1.93)-local;
     light+=vec3(1.,.32,.06)*.58*heat/(.44+dot(hearth,hearth));
+    // Warm lantern light falls off within the player's own lot, not the
+    // guest's current room. Instanced geometry uses this same local shader.
+    float personal=(1.-smoothstep(3.2,4.7,abs(p.x-ownHomeX)))
+      *smoothstep(2.65,3.2,p.z)*(1.-smoothstep(5.3,7.2,p.z));
+    light+=vec3(.46,.25,.075)*personal*(.5+.5*max(n.z,0.));
     vColor.rgb*=light;
   `)
   surfaces(shader)

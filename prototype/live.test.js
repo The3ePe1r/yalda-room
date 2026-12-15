@@ -1119,3 +1119,40 @@ test('dialog save disables duplicate submission and restores controls after fail
   reject(Error('retry'));await pending
   assert.equal(dialog.open,true);assert.equal(submit.disabled,false);assert.equal(close.disabled,false);assert.equal(alert.textContent,'retry')
 })
+
+test('personal home light is local to the viewer and tracks world rebasing',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const m=read('./models.js'),r=read('./room.js'),streetSource=read('./street.js')
+  assert.match(m,/shader\.uniforms\.ownHomeX=ownHomeX/)
+  assert.match(m,/abs\(p\.x-ownHomeX\)/)
+  assert.match(r,/layout\.origin\*10-offset:-1e8/)
+  assert.match(r,/sign\(0,2\.78,\.53,name,house,id,own\)/)
+  assert.match(r,/if\(own\)\{/)
+  assert.match(streetSource,/own:Number\(id\)===data\.actor/)
+  assert.doesNotMatch(read('./presence.js'),/ownHomeX/)
+})
+test('taxi preview uses exactly the controller route and bounded endpoints',async()=>{
+  const {taxiPreview,taxiRoute}=await import('./city.js')
+  for(const [a,b] of [[-40,20],[20,-40],[0,0],[-1000,1000]]){
+    const p=taxiPreview(a,b,-54,104)
+    assert.equal(p.distance,taxiRoute(p.from,p.to).length)
+    assert.equal(p.seconds,Math.ceil(p.distance/10))
+    assert.ok(p.from>=-53.35&&p.to<=103.35)
+    assert.equal(p.points[0].x,p.from)
+    assert.equal(p.points.at(-1).x,p.to)
+  }
+  assert.equal(taxiPreview(NaN,0,-10,10),null)
+})
+test('taxi phone has a separate selection and confirmation step, live route and responsive layout',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const h=read('./index.html'),u=read('./ui.js'),c=read('./style.css')
+  for(const id of ['taxiQuick','taxiSearch','taxiRouteMap','taxiSelected','taxiConfirm','taxiDestinations'])assert.equal((h.match(new RegExp('id="'+id+'"','g'))||[]).length,1)
+  assert.match(u,/button\.onclick=\(\)=>\{taxiSelection=c;refreshTaxiSelection\(\)\}/)
+  assert.match(u,/if\(!taxiRequest\(taxiSelection\.id,taxiSelection\.name\)\)/)
+  assert.match(u,/name\.textContent=c\.name/)
+  assert.match(u,/drawTaxiPreview\(preview\)/)
+  assert.match(c,/\.taxi-body\{display:grid/)
+  assert.match(c,/\.taxi-shell\{display:flex;flex-direction:column;max-height:var\(--panel-height\)/)
+})

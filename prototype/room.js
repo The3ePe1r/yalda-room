@@ -6,11 +6,11 @@ import {details,paint,teaTime} from './winter.js'
 import {controls,paused,prefs,touch} from './controls.js'
 import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
-import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
+import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,campWalkable,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
-import {campSeat,CAMPS} from './city.js'
+import {campSeat,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -41,17 +41,20 @@ function box(x,y,z,w,h,d,color,p){
   return put(new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color})),x,y,z,p)
 }
 
-function sign(x,y,z,label,p,number){
+function sign(x,y,z,label,p,number,own=false){
   const map=texture(480,128,c=>{
     c.scale(2,2)
-    c.fillStyle='#30182a';c.fillRect(0,0,240,64)
-    c.strokeStyle='#edb366';c.lineWidth=2;c.strokeRect(4,4,232,56)
+    c.fillStyle=own?'#203c40':'#30182a';c.fillRect(0,0,240,64)
+    c.strokeStyle=own?'#ffdc93':'#edb366';c.lineWidth=own?3:2;c.strokeRect(4,4,232,56)
     c.direction='rtl';c.textAlign='center';c.textBaseline='middle'
     c.fillStyle='#ffe2a1';c.font=number?'29px title':'34px title'
     c.fillText(String(label),120,number?23:33,210)
     if(number){
       c.font='17px title';c.fillStyle='#a5e5d7'
-      c.fillText('پلاک '+Number(number).toLocaleString('fa'),120,47,210)
+      if(own){
+        c.font='15px title';c.fillStyle='#ffdfa1'
+        c.fillText('خانهٔ من · پلاک '+Number(number).toLocaleString('fa'),120,47,210)
+      }else c.fillText('پلاک '+Number(number).toLocaleString('fa'),120,47,210)
     }
   })
   const edge=new T.MeshLambertMaterial({color:dark})
@@ -188,6 +191,7 @@ function neighborhood(data){
     showNeighbors([])
     center=undefined
   }
+  ownHomeX.value=Number.isFinite(layout.origin)?layout.origin*10-offset:-1e8
   for(const end of woods){
     const slot=end.side<0?layout.left:layout.right
     const x=slot*10+end.side*4.5-offset
@@ -350,7 +354,7 @@ function stream(force=false){
   if(layout.homeAt!=null)visible.add(layout.homeAt)
   for(const [at,old] of built){
     const home=layout.homes.get(at)
-    if(!visible.has(at)||old.name!==home?.name||old.theme!==home.theme||old.room!==home.inside){
+    if(!visible.has(at)||old.name!==home?.name||old.theme!==home.theme||old.room!==home.inside||old.own!==home.own){
       discard(old.house)
       if(old.inside)discard(old.inside)
       built.delete(at)
@@ -392,7 +396,14 @@ function stream(force=false){
       remoteDoor.rotation.y=layout.homes.get(at).open?-Math.PI/2:0
       house.add(remoteDoor)
     }
-    sign(0,2.78,.53,name,house,id)
+    sign(0,2.78,.53,name,house,id,own)
+    if(own){
+      // Small golden studs on the path, outside the doorway and walkable.
+      build(house,b=>{for(const s of [-1,1])for(const z of [.85,1.55,2.25]){
+        b(s*.96,.035,z,.21,.045,.23,'#a46b43')
+        b(s*.96,.065,z,.13,.025,.13,'!#ffd18a',0,Math.PI/4)
+      }})
+    }
     let inside
     if(room){
       paint(interior,theme)
@@ -400,7 +411,7 @@ function stream(force=false){
       inside.rotation.y=Math.PI
       sign(0,0,0,name,inside,id)
     }
-    built.set(at,{house,theme,name,inside,room,remoteDoor,preview:null})
+    built.set(at,{house,theme,name,inside,room,own,remoteDoor,preview:null})
   }
   // Only nearby open houses need a rendered interior. The preview has no
   // interaction targets, private mail, or collision entries.
@@ -425,17 +436,31 @@ function stream(force=false){
   for(const {house} of built.values())vents.push(house.userData.vent)
 }
 export function campActivity(action){return weather?.campActivity?.(action,camera.position)??false}
+function destinationX(place){
+  if(!layout)return null
+  if(place==='square')return 20
+  if(place==='home')return layout.origin*10
+  if(typeof place==='string'&&place.startsWith('camp:'))return CAMPS.find(c=>c.id===place.slice(5))?.x
+  const slot=layout.plates.get(String(place))
+  return slot==null?null:slot*10
+}
+export function taxiQuote(place){
+  if(!layout)return {reason:'هنوز به کوچه وصل نشدی.'}
+  const x=destinationX(place),from=camera.position.x+offset
+  const preview=Number.isFinite(x)?taxiPreview(from,x,layout.left*10-4,layout.right*10+4):null
+  let reason=''
+  if(taxi.active())reason='یک تاکسی هنوز در حال انجام سفر است.'
+  else if(camera.position.z<3.35)reason='برای درخواست، اول از خانه بیرون بیا.'
+  else if(camera.position.z>12.24&&campWalkable(from,camera.position.z))reason='از کمپ به خیابان اصلی برگرد.'
+  else if(seated()||table.busy||tea.busy||delivery.placing)reason='اول کار فعلی را تمام کن و بلند شو.'
+  else if(place!=null&&!preview)reason='مقصد در دسترس نیست.'
+  return {preview,reason,from}
+}
 export function taxiRequest(place,label){
-  if(!layout||camera.position.z<3.35||seated()||table.busy||tea.busy||delivery.placing)return false
-  if(camera.position.z>12.24&&campWalkable(camera.position.x+offset,camera.position.z))return false
-  let x
-  if(place==='square')x=20
-  else if(place==='home')x=layout.origin*10
-  else if(place.startsWith('camp:'))x=CAMPS.find(c=>c.id===place.slice(5))?.x
-  else {const slot=layout.plates.get(place);if(slot!=null)x=slot*10}
-  if(!Number.isFinite(x))return false
+  const quote=taxiQuote(place)
+  if(quote.reason||!quote.preview)return false
   pendingCampSeat=null
-  return taxi.request(camera.position.x+offset,x,layout.left*10-4,layout.right*10+4,label)
+  return taxi.request(quote.preview.from,quote.preview.to,layout.left*10-4,layout.right*10+4,label)
 }
 export function taxiAction(action){return taxi.action(action)}
 export function taxiInfo(){return taxi.info()}

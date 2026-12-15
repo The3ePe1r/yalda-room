@@ -153,12 +153,34 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 </main>
 <dialog id="gameDialog" aria-labelledby="gameDialogTitle"><form id="gameForm"><div class="dialog-heading"><img width="40" height="40" src="/logo.svg" alt=""><h2 id="gameDialogTitle"></h2></div><section id="gameDialogContent"></section><p role="alert"></p><div class="dialog-actions"><button class="primary" id="submit" type="submit">ثبت</button><button type="button" id="close" autofocus>برگشت</button></div></form></dialog>
 <dialog id="taxiPhone" aria-labelledby="taxiPhoneTitle">
-  <div class="phone-notch" aria-hidden="true"></div>
-  <div class="phone-heading"><div><small>خدمات کوچهٔ انار</small><h2 id="taxiPhoneTitle">تاکسی یلدانه</h2></div><button id="taxiPhoneClose" type="button" autofocus aria-label="بستن گوشی">×</button></div>
-  <div class="phone-map" aria-hidden="true"><svg viewBox="0 0 250 65" preserveAspectRatio="none"><path d="M0 50 Q45 0 91 32 T180 30 T250 15" fill="none" stroke="#64758a" stroke-width="12"/><path d="M0 50 Q45 0 91 32 T180 30 T250 15" fill="none" stroke="#e9b86b" stroke-width="1.5" stroke-dasharray="4 7"/><circle cx="92" cy="33" r="6" fill="#7de4cd"/><circle cx="181" cy="29" r="6" fill="#ffb75d"/></svg><strong>مسیرت از کوچه می‌گذره.</strong></div>
-  <label for="taxiSearch">کجا می‌خوای بری؟</label><input id="taxiSearch" type="search" autocomplete="off" placeholder="نام یا شمارهٔ پلاک">
-  <div id="taxiDestinations" class="phone-destinations"></div>
-  <p id="taxiPhoneNote" role="status"></p>
+  <div class="taxi-shell">
+    <div class="phone-heading">
+      <div class="taxi-brand"><div class="taxi-emblem" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l3-7h16l3 7v7h-3v-3H8v3H5zM5 18h22M12 11V8h8v3"/><path d="M9 20h3m8 0h3"/></svg></div><div><small>خدمات کوچهٔ انار</small><h2 id="taxiPhoneTitle">تاکسی یلدانه</h2></div></div>
+      <button id="taxiPhoneClose" type="button" autofocus aria-label="بستن گوشی">×</button>
+    </div>
+    <div class="taxi-body">
+      <div class="taxi-route-panel">
+        <div class="taxi-map-title">مسیر سفر <small>نمای شماتیک کوچه</small></div>
+        <div class="phone-map"><svg id="taxiRouteMap" viewBox="0 0 320 112" role="img" aria-label="پیش‌نمایش مسیر تاکسی">
+          <defs><pattern id="taxiMapSnow" width="17" height="17" patternUnits="userSpaceOnUse"><rect width="17" height="17" fill="#222538"/><rect x="3" y="5" width="2" height="2" rx=".5" fill="#dce7ff" opacity=".14"/></pattern></defs>
+          <rect width="320" height="112" rx="8" fill="url(#taxiMapSnow)"/>
+          <path id="taxiMapRoad" d="M15 57H305" fill="none" stroke="#887681" stroke-width="15" stroke-linecap="round"/>
+          <path id="taxiMapLine" d="" fill="none" stroke="#e9b86b" stroke-width="4" stroke-linecap="round"/>
+          <circle id="taxiMapFrom" cx="30" cy="57" r="6" fill="#87dfce" stroke="#182233" stroke-width="2"/>
+          <circle id="taxiMapTo" cx="290" cy="57" r="7" fill="#ffcc82" stroke="#311929" stroke-width="2" hidden/>
+        </svg><div class="taxi-map-key"><small>● موقعیت تو</small><small>● مقصد</small></div></div>
+        <div class="taxi-summary"><div class="taxi-summary-label">مقصد انتخابی</div><strong id="taxiSelected">هنوز مقصدی انتخاب نشده</strong><div class="taxi-metrics"><div><small>فاصلهٔ مسیر</small><b id="taxiDistance">—</b></div><div><small>زمان تقریبی حرکت</small><b id="taxiDuration">—</b></div></div></div>
+      </div>
+      <div class="taxi-picker">
+        <label for="taxiSearch">کجا می‌خوای بری؟</label>
+        <div class="taxi-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="taxiSearch" type="search" autocomplete="off" placeholder="نام یا شمارهٔ پلاک"></div>
+        <div class="taxi-list-label">مقصدهای پرکاربرد</div><div id="taxiQuick" class="taxi-quick"></div>
+        <div class="taxi-list-label">خانه‌های کوچه <small id="taxiResultCount"></small></div>
+        <div id="taxiDestinations" class="phone-destinations"></div>
+      </div>
+    </div>
+    <div class="taxi-footer"><p id="taxiPhoneNote" role="status"></p><button class="primary" id="taxiConfirm" type="button" disabled>انتخاب مقصد</button><small>زمان حرکت بدون احتساب انتظار برای تاکسی است.</small></div>
+  </div>
 </dialog>
 <script src="/pwa.js"></script>
 <script type="module" src="/ui.js"></script>
