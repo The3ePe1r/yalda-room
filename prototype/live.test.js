@@ -427,7 +427,8 @@ test('PWA installs with standard icons and uses network-only game assets',async(
   const {runInNewContext}=await import('node:vm')
   const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
   const manifest=JSON.parse(read('./app.webmanifest'))
-  assert.equal(manifest.display,'fullscreen')
+  assert.equal(manifest.display,'standalone')
+  assert.ok(manifest.display_override.includes('fullscreen'))
   assert.equal(manifest.orientation,'landscape')
   const icons=JSON.parse(read('./pwa-icons.json'))
   for(const size of [192,512]){
@@ -462,27 +463,24 @@ test('PWA installs with standard icons and uses network-only game assets',async(
   assert.match(read('./index.html'),/src="\/pwa.js"/)
 })
 
-test('hosted PWA gate does not initialize game until installed app mode',async()=>{
+test('PWA install prompt never blocks recovery or normal game bootstrap',async()=>{
   const {readFileSync}=await import('node:fs')
   const {runInNewContext}=await import('node:vm')
-  const source=readFileSync(new URL('./pwa.js',import.meta.url),'utf8')
-    .replace("const loadGame=()=>import('/ui.js')","const loadGame=()=>{globalThis.loads++;return Promise.resolve()}")
+  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
+  const source=read('./pwa.js')
   function setup(initial=false){
-    const events={},elements={},modes=[]
-    const doc={currentScript:{dataset:{required:'true'}},documentElement:{classList:{add(){},remove(){}}},querySelector(id){return elements[id]??=( {hidden:false,textContent:'',addEventListener(type,fn){this[type]=fn}} )},addEventListener(type,fn){events[type]=fn}}
-    const context={document:doc,navigator:{},window:{addEventListener(type,fn){events[type]=fn}},localStorage:{getItem:()=>null},matchMedia(query){const m={matches:initial&&query.includes('standalone'),addEventListener(type,fn){this.change=fn}};modes.push(m);return m},loads:0}
+    const events={},elements={},modes=[],classes=new Set()
+    const doc={currentScript:{dataset:{hosted:'true'}},documentElement:{classList:{add(c){classes.add(c)},remove(c){classes.delete(c)}}},querySelector(id){return elements[id]??={hidden:false,textContent:'',addEventListener(type,fn){this[type]=fn}}},addEventListener(type,fn){events[type]=fn}}
+    const context={document:doc,navigator:{},window:{addEventListener(type,fn){events[type]=fn}},localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null,setItem(){}},matchMedia(query){const m={matches:initial&&query.includes('standalone'),addEventListener(type,fn){this.change=fn}};modes.push(m);return m}}
     runInNewContext(source,context)
-    return {context,events,elements,modes}
+    return {events,elements,modes,classes}
   }
   const browser=setup()
-  assert.equal(browser.context.loads,0)
-  browser.events.appinstalled()
-  assert.equal(browser.context.loads,0,'installation event in the original tab is not enough')
-  browser.modes[1].matches=true
-  browser.modes[1].change()
-  assert.equal(browser.context.loads,1)
+  assert.equal(browser.elements['#installGate'].hidden,false)
+  browser.elements['#gateContinue'].click()
   assert.equal(browser.elements['#installGate'].hidden,true)
-  browser.modes[1].change()
-  assert.equal(browser.context.loads,1)
-  assert.equal(setup(true).context.loads,1)
+  assert.equal(browser.classes.has('pwa-required'),false)
+  assert.equal(setup(true).elements['#installGate'].hidden,true)
+  assert.match(read('./index.html'),/type="module" src="\/ui.js"/)
+  assert.ok(!read('./build-live.js').includes(".replace('<script type=\"module\" src=\"/ui.js\"></script>','')"))
 })
