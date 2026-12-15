@@ -2,7 +2,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {syncTime,outsidePosition,presencePosition,enterHouse,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {syncTime,outsidePosition,presencePosition,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
@@ -84,76 +84,20 @@ function inventory(){
 }
 function renderVisitControls(){
   if(!state)return
-  const requests=state.visitRequests||[]
-  $('#visits').textContent=requests.length?'مهمان‌ها • '+requests.length:'مهمان‌ها'
   $('#leaveVisit').hidden=state.home===state.actor
   const links=$('#visitLinks')
   links.replaceChildren()
-  for(const access of state.visitAccess||[]){
+  for(const [id,name] of Object.entries(state.homes)){
+    if(Number(id)===state.actor||!state.doors?.[id])continue
     const button=document.createElement('button')
     button.type='button'
-    button.textContent='ورود به خانهٔ '+access.name+' • پلاک '+Number(access.actor).toLocaleString('fa')+(access.doorOpen?' • در باز':' • در بسته')
-    button.onclick=()=>enterVisit(access.actor)
+    button.textContent='خانهٔ '+name+' • در باز • پلاک '+Number(id).toLocaleString('fa')
+    button.onclick=()=>visit(id)
     links.append(button)
   }
-  if(!links.children.length){
-    const hint=document.createElement('p')
-    hint.textContent=(state.visitPending||[]).length?'درخواست ورودت هنوز منتظر تأیید صاحب خانه است.':'هنوز اجازهٔ ورود به خانهٔ دیگری نداری.'
-    links.append(hint)
-  }
 }
-function renderVisitPanel(){
-  const list=$('#visitList')
-  if(!list||!state)return
-  list.replaceChildren()
-  const addRow=(label,actions)=>{
-    const row=document.createElement('div')
-    row.className='visit-row'
-    const text=document.createElement('p')
-    text.textContent=label
-    row.append(text)
-    for(const [caption,action] of actions){
-      const button=document.createElement('button')
-      button.type='button'
-      button.textContent=caption
-      button.onclick=action
-      row.append(button)
-    }
-    list.append(row)
-  }
-  for(const request of state.visitRequests||[]){
-    const label=request.name+' می‌خواهد وارد خانه‌ات شود • پلاک '+Number(request.actor).toLocaleString('fa')
-    addRow(label,[
-      ['اجازه ورود',()=>handleVisitAction('visitRespond',{id:request.id,accept:true})],
-      ['رد درخواست',()=>handleVisitAction('visitRespond',{id:request.id,accept:false})]
-    ])
-  }
-  for(const visitor of state.visitors||[]){
-    addRow(visitor.name+' • مهمان خانه‌ات',[
-      ['لغو اجازه',()=>handleVisitAction('visitRevoke',{visitor:visitor.actor})]
-    ])
-  }
-  if(!list.children.length)list.textContent='فعلاً درخواست یا مهمان فعالی نداری.'
-}
-async function handleVisitAction(action,data){
-  if(busy)return
-  busy=true
-  try{
-    const result=await api(action,data)
-    if(result.error)throw Error(result.error)
-    await sync()
-    renderVisitPanel()
-  }catch(err){$('[role=alert]').textContent=err.message}
-  finally{busy=false}
-}
-function visitPanel(){
-  if(!state)return
-  show('مهمان‌های خانه','<div id="visitList"></div>')
-  renderVisitPanel()
-}
-$('#visits').onclick=visitPanel
 async function enterVisit(host){
-  if(busy||!state||(state.visitAccess||[]).every(v=>v.actor!==host))return
+  if(busy||!state||host===state.home)return
   busy=true
   try{
     const next=await api('state',{home:host,enter:true})
@@ -174,12 +118,12 @@ async function leaveVisit(){
   busy=true
   const host=state.home
   try{
-    await api('visitLeave',{host})
+    await api('visitLeave')
     activeHome=state.actor
     const next=await api('state',{home:state.actor})
     state=next
     update(state)
-    travel('home')
+    outsideDoor(host)
     renderVisitControls()
     $('#routes').open=false
     $('#start').click()
@@ -295,7 +239,9 @@ async function sync(){
   if(loading)return
   loading=true
   try{
+    const requested=activeHome
     const next=await api(hosted&&!state?'join':'state',state?{home:activeHome??state.actor}:{})
+    if(requested!==activeHome)return
     if(next.serverTime){syncTime(next.serverTime);delete next.serverTime}
     if(next.setup){
       creating=true
@@ -334,7 +280,6 @@ async function sync(){
     $('#name').textContent=state.homes[state.actor]
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
     update(state);inventory();renderVisitControls()
-    if($('#visitList'))renderVisitPanel()
   }catch(err){
     console.error(err.message)
     if(state&&activeHome!==state.actor&&(err.status===409||err.status===403)){
@@ -356,6 +301,8 @@ async function sync(){
 async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
+  if(type==='entry')return enterVisit(Number(id))
+  if(type==='leaveHome')return leaveVisit()
   kind=type
   if(id && !held){active=id;inventory()}
   const {mine,inbox,ready,actor,homes}=state
@@ -402,7 +349,7 @@ async function use(kind){
     return
   }
   if(kind==='door'||kind==='window'){
-    if(kind==='door'&&state.home!==state.actor)return note('فقط صاحب خانه می‌تواند در را باز یا بسته کند.')
+    if(kind==='door'&&state.home!==state.actor)return leaveVisit()
     if(kind==='door'&&busy)return
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
@@ -412,6 +359,9 @@ async function use(kind){
       state.doorOpen=open
       api('doorState',{open}).then(result=>{
         if(result.error)throw Error(result.error)
+        state.doorOpen=result.doorOpen
+        state.doors={...state.doors,[state.actor]:result.doorOpen}
+        update(state)
       }).catch(()=>{
         state.doorOpen=!open
         setDoorOpen(!open)
@@ -526,39 +476,24 @@ document.addEventListener('bite',e=>play(e.detail))
 
 document.addEventListener('teaDrop',()=>play('drop'))
 
-function visit(destination){
-  if(destination==='home'&&state?.home!==state?.actor)return leaveVisit()
-  if(destination==='square'||destination==='home'){
-    if(!travel(destination)){
-      $('#routeNote').textContent='مقصد پیدا نشد یا هنوز مشغول کاری هستی.'
-      return
-    }
-    $('#routes').open=false
-    $('#routeNote').textContent=''
-    $('#start').click()
-    return
+async function visit(destination){
+  if(!state||busy)return
+  if(state.home!==state.actor){
+    await leaveVisit()
+    if(state.home!==state.actor)return
   }
   const target=Number(destination)
-  if(!Number.isSafeInteger(target)||!state.homes[target]||target===state.actor){
+  if(destination!=='home'&&destination!=='square'&&(!Number.isSafeInteger(target)||!state.homes[target])){
     $('#routeNote').textContent='پلاک پیدا نشد.'
     return
   }
-  if((state.visitAccess||[]).some(v=>v.actor===target))return enterVisit(target)
-  if((state.visitPending||[]).some(v=>v.host===target)){
-    $('#routeNote').textContent='درخواستت هنوز منتظر تأیید صاحب خانه است.'
-    return
-  }
-  if(!travel(String(target))){
-    $('#routeNote').textContent='نمی‌تونی فعلاً به این پلاک برسی.'
+  if(!travel(destination==='square'?'square':destination==='home'||target===state.actor?'home':String(target))){
+    $('#routeNote').textContent='مقصد پیدا نشد یا هنوز مشغول کاری هستی.'
     return
   }
   $('#routes').open=false
+  $('#routeNote').textContent=''
   $('#start').click()
-  api('visitRequest',{to:target}).then(async result=>{
-    if(result.error)throw Error(result.error)
-    await sync()
-    note('درخواست ورود به خانهٔ '+state.homes[target]+' برای صاحب خانه فرستاده شد.')
-  }).catch(err=>note(err.message))
 }
 $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
@@ -633,7 +568,7 @@ if(hosted){
       }
     }catch(err){
       if(sent){chat='';note('ارسال پیام تأیید نشد.')}
-      if(err.status===403&&state.home!==state.actor)note('اجازهٔ ورود به این خانه لغو شده.')
+      if(err.status===403&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
       if(Date.now()-last>12000)clearStreet()
     }finally{busy=false}
   }

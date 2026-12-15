@@ -158,45 +158,28 @@ test('street messages expire, jumps persist across polls and voice offers are sc
   assert.deepEqual(enter(2).messages,[])
 })
 
-test('house visits require owner approval and can be revoked or expire',()=>{
+test('open doors admit guests without requests; closed doors reject new entry',()=>{
   const world=[]
-  let now=100000
-  const run=(hash,action,input={})=>change(world,hash,action,input,false,now)?.data
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
   const owner=run('owner','join',{name:'آوا'})
   const guest=run('guest','join',{name:'کیان'})
+  assert.equal(run('owner','state',{home:owner.actor}).home,owner.actor)
   assert.equal(run('guest','state',{home:owner.actor}),undefined)
-  assert.equal(run('guest','state',{home:owner.actor,enter:true}).error,'صاحب خانه هنوز اجازهٔ ورود نداده.')
-  const request=run('guest','visitRequest',{to:owner.actor})
-  assert.equal(request.pending,true)
-  const pending=run('owner','state')
-  assert.equal(pending.visitRequests.length,1)
-  assert.equal(pending.visitRequests[0].actor,guest.actor)
+  assert.equal(run('guest','state',{home:owner.actor,enter:true}).error,'در خانه بسته است.')
+  assert.equal(run('guest','visitRequest',{to:owner.actor}),undefined)
+  run('guest','doorState',{open:true,owner:owner.actor})
+  assert.equal(run('owner','state').doorOpen,false)
+  run('owner','doorState',{open:true})
+  assert.equal(run('guest','state').doors[owner.actor],true)
+  assert.equal(run('guest','state',{home:owner.actor,enter:true}).home,owner.actor)
+  run('owner','doorState',{open:false})
+  assert.equal(run('guest','state',{home:owner.actor}).home,owner.actor)
+  assert.equal(run('guest','visitLeave').left,true)
   assert.equal(run('guest','state',{home:owner.actor}),undefined)
-  assert.equal(run('guest','visitRespond',{id:pending.visitRequests[0].id,accept:true}),undefined)
-  assert.equal(run('owner','visitRespond',{id:pending.visitRequests[0].id,accept:true}).accepted,true)
-  const access=run('guest','state')
-  assert.equal(access.visitAccess[0].actor,owner.actor)
-  assert.equal(access.visitAccess[0].doorOpen,false)
-  assert.equal(run('guest','state',{home:owner.actor,enter:true}).error,'در خانه بسته است. از صاحب خانه بخواه در را باز کند.')
-  assert.equal(run('owner','doorState',{open:true}).doorOpen,true)
-  const entered=run('guest','state',{home:owner.actor,enter:true})
-  assert.equal(entered.home,owner.actor)
-  assert.equal(entered.doorOpen,true)
-  assert.equal(entered.visitAccess[0].doorOpen,true)
-  assert.equal(run('owner','doorState',{open:false}).doorOpen,false)
-  assert.equal(run('guest','state',{home:owner.actor}).doorOpen,false)
-  assert.equal(run('owner','state').visitors[0].actor,guest.actor)
-  assert.equal(run('owner','visitRevoke',{visitor:guest.actor}).revoked,true)
-  assert.equal(run('guest','state',{home:owner.actor}),undefined)
-  const again=run('guest','visitRequest',{to:owner.actor})
-  assert.equal(again.pending,true)
-  const againId=run('owner','state').visitRequests[0].id
-  now+=2*60*1000+1
-  assert.equal(run('owner','state').visitRequests.length,0)
-  assert.equal(run('owner','visitRespond',{id:againId,accept:true}),undefined)
+  assert.equal(run('guest','state',{home:owner.actor,enter:true}).error,'در خانه بسته است.')
 })
 
-test('presence API enforces visit grants and shares positions only inside the same home',async()=>{
+test('presence API admits only entered guests and isolates homes',async()=>{
   const {createHash}=await import('node:crypto')
   const ownerToken=crypto.randomUUID(),guestToken=crypto.randomUUID()
   const ownerHash=createHash('sha256').update('Bearer '+ownerToken).digest('hex')
@@ -215,16 +198,15 @@ test('presence API enforces visit grants and shares positions only inside the sa
   }
   const position={action:'presence',home:owner.actor,x:0,z:2,yaw:0}
   assert.equal(await call(guestToken,position),403)
-  const request=change(world,guestHash,'visitRequest',{to:owner.actor},false).data
-  const pending=change(world,ownerHash,'state',{},false).data.visitRequests[0]
-  change(world,ownerHash,'visitRespond',{id:pending.id,accept:true},false)
+  change(world,ownerHash,'doorState',{open:true},false)
+  change(world,guestHash,'state',{home:owner.actor,enter:true},false)
   files.set('village-v1.json',JSON.stringify(world))
   assert.deepEqual((await call(ownerToken,position)).players,[])
   const guestView=await call(guestToken,{...position,x:1})
   assert.equal(guestView.players[0].actor,owner.actor)
   const ownerView=await call(ownerToken,position)
   assert.equal(ownerView.players[0].actor,guest.actor)
-  change(world,ownerHash,'visitRevoke',{visitor:guest.actor},false)
+  change(world,guestHash,'visitLeave',{},false)
   files.set('village-v1.json',JSON.stringify(world))
   assert.equal(await call(guestToken,{...position,x:1}),403)
   assert.deepEqual((await call(ownerToken,position)).players,[])

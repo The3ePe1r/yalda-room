@@ -79,27 +79,32 @@ function moveWoods(dt,still){
   }
 }
 const tiles=new Map()
-let weather,offset=0,market=20
+let weather,offset=0,market=20,exteriorObstacleStart=0
+const exteriorMarkers=[]
 const built=new Map(),vents=[]
 function neighborhood(data){
   layout=street(data)
   if(!weather){
-    offset=10*layout.origin
-    market-=offset
+    offset=10*layout.homeAt
+    market=20-offset
+    exteriorObstacleStart=obstacles.length
     plaza.value=market
     weather=landscape(scene,offset,solid,vents)
     for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
       const marker=group(x-offset,2.7,19.61)
+      exteriorMarkers.push(marker)
       marker.rotation.y=Math.PI
       sign(0,0,0,title,marker).userData.action=action
     }
     for(const s of [-1,1]){
       const marker=group(market+s*8.19,2.87,16.56)
+      exteriorMarkers.push(marker)
       marker.rotation.y=-s*Math.PI/2
       sign(0,0,0,s<0?'شیرینی‌سرا':'آجیل‌فروشی',marker).userData.action=s<0?'bakery':'roaster'
     }
     // Suspend the plaque from the existing garland, readable in both directions.
     const route=group(market-4.2,3.524,10)
+    exteriorMarkers.push(route)
     build(route,b=>{
       b(0,0,0,2.14,.6,.102,wood)
       for(const x of [-.88,.88])b(x,.34,0,.044,.32,.05,gold)
@@ -111,6 +116,22 @@ function neighborhood(data){
       plaque.rotation.y=side<0?Math.PI:0
       plaque.scale.set(1.22,1.22,1)
     }
+  }else if(offset!==10*layout.homeAt){
+    const delta=offset-10*layout.homeAt
+    offset-=delta
+    market=20-offset
+    plaza.value=market
+    weather.rebase(delta)
+    for(const marker of exteriorMarkers)marker.position.x+=delta
+    for(const obstacle of obstacles.slice(exteriorObstacleStart))obstacle[0]+=delta
+    for(const end of woods){end.root.position.x+=delta;if(end.target!==null)end.target+=delta}
+    for(const tile of tiles.values())discard(tile)
+    tiles.clear()
+    for(const old of built.values()){discard(old.house);if(old.inside)discard(old.inside)}
+    built.clear()
+    camera.position.x+=delta
+    showNeighbors([])
+    center=undefined
   }
   for(const end of woods){
     const slot=end.side<0?layout.left:layout.right
@@ -200,8 +221,16 @@ function stream(force=false){
     }
     const {id,name,index,theme,own,inside:room}=layout.homes.get(at)
     const house=group(x,0,3)
-    frontage(house,index,own)
+    frontage(house,index,room,!room)
     paint(house,theme)
+    let remoteDoor
+    if(!room){
+      remoteDoor=door.clone(true)
+      remoteDoor.position.set(-.9,0,0)
+      remoteDoor.userData.action='entry:'+id
+      remoteDoor.rotation.y=layout.homes.get(at).open?-Math.PI/2:0
+      house.add(remoteDoor)
+    }
     sign(0,2.78,.53,name,house,id)
     let inside
     if(room){
@@ -210,7 +239,7 @@ function stream(force=false){
       inside.rotation.y=Math.PI
       sign(0,0,0,name,inside,id)
     }
-    built.set(at,{house,theme,name,inside,room})
+    built.set(at,{house,theme,name,inside,room,remoteDoor})
   }
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
@@ -221,9 +250,18 @@ export function travel(place){
   if(place!=='square'&&place!=='home'&&slot==null)return false
   delete camera.userData.seat
   const square=place==='square'
-  camera.position.set(square?market:place==='home'?0:slot*10-offset,1.59,square?8:7)
+  camera.position.set(square?market:place==='home'?layout.origin*10-offset:slot*10-offset,1.59,square?8:7)
   camera.rotation.set(.05,square?Math.PI:0,0,'YXZ')
   stream()
+  return true
+}
+export function outsideDoor(host){
+  const slot=layout?.plates.get(String(host))
+  if(slot==null)return false
+  delete camera.userData.seat
+  camera.position.set(slot*10-offset,1.59,3.8)
+  camera.rotation.set(.05,Math.PI,0,'YXZ')
+  stream(true)
   return true
 }
 export function enterHouse(actor){
@@ -263,7 +301,7 @@ export function update(data){
   painted=false
   doorOpen=!!data.doorOpen
   neighborhood(data)
-  delivery.update(data)
+  delivery.update(data.home===data.actor?data:{...data,inbox:[],mine:null})
 }
 export function setDoorOpen(open){doorOpen=!!open;return doorOpen}
 export function toggle(which){
@@ -322,7 +360,20 @@ export function near(){
   if(z>1 && Math.cos(camera.rotation.y)<0)return 'door'
   return 'window'
 }
+let lastEntry=0
+function doorwayAction(action){
+  if(performance.now()-lastEntry<800)return
+  lastEntry=performance.now()
+  queueMicrotask(()=>canvas.dispatchEvent(new CustomEvent('use',{detail:action})))
+}
 function free(x,z){
+  if(layout&&camera.position.z>=3.32&&z<3.32){
+    const at=Math.round((x+offset)/10),home=layout.homes.get(at)
+    if(home&&!home.inside&&Math.abs(x+offset-at*10)<.68){
+      if(home.open)doorwayAction('entry:'+home.id)
+      return false
+    }
+  }
   if(z< -2.26 || (z<3.32 && Math.abs(x)>4.09))return false
   const worldX=x+offset
   const post=Math.round(worldX/10)
@@ -359,6 +410,7 @@ renderer.setAnimationLoop(now=>{
   const ms=elapsed
   moveWoods(dt,still)
   advance(dt)
+  if(layout&&layout.homeAt!==layout.origin&&camera.position.z>=3.35)doorwayAction('leaveHome')
   stream()
   people.tick(dt,still)
   life.tick(ms*.001,still)
@@ -366,6 +418,7 @@ renderer.setAnimationLoop(now=>{
   tea.tick(ms*.001,still)
   const ease=(a,b)=>still?b:T.MathUtils.damp(a,b,9,dt)
   door.rotation.y=ease(door.rotation.y,doorOpen?-Math.PI/2:0)
+  for(const [at,house] of built)if(house.remoteDoor)house.remoteDoor.rotation.y=ease(house.remoteDoor.rotation.y,layout.homes.get(at)?.open?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
