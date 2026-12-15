@@ -233,6 +233,12 @@ dialog{background:linear-gradient(150deg,#37192e,#17192e 68%)}
 #social button{font-size:12px;padding:6px 10px}
 #voice[aria-pressed=true]{background:#96283d;border-color:#ffbf78}
 #emote{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:98px;width:48px;height:48px;display:grid;place-items:center;padding:0;color:#ffe2aa;background:linear-gradient(155deg,#432b43e8,#21182de8);border:1px solid #e8b77a85;border-radius:50%;box-shadow:0 3px 12px #0d091b55;z-index:3;touch-action:manipulation}
+#snowball{position:fixed;right:max(76px,calc(env(safe-area-inset-right) + 62px));bottom:98px;width:48px;height:48px;display:grid;place-items:center;padding:0;color:#d9efff;background:linear-gradient(155deg,#33465be8,#21182de8);border:1px solid #a9d8fa99;border-radius:50%;box-shadow:0 3px 12px #0d091b55;z-index:3;touch-action:none}
+#snowball svg{pointer-events:none}
+#snowball:active{transform:scale(.92)}
+#snowball[aria-pressed=true]{background:#497691;border-color:#e5f6ff;box-shadow:0 0 12px #a5e1ff66}
+#snowball[hidden],body.placing #snowball,body.photo #snowball,body:has(#menu:not([hidden])) #snowball{display:none}
+@media(pointer:fine){#snowball{bottom:26px}}
 #emote:active{transform:scale(.92)}
 #emote svg{pointer-events:none}
 #voice[data-state=connected]{background:#22564b;border-color:#9de2b8}
