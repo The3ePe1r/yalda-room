@@ -126,7 +126,7 @@ function neighborhood(data){
     weather=landscape(scene,offset,solid,vents)
     // Original food meshes, real portions and animated glass/sugar controllers.
     for(const [x,z] of [[-48,26],[-32,26]]){
-      const y=x===-48?.778:.787
+      const y=x===-48?.797:.8
       for(const [name,dx,dz,angle] of [
         ['melon',-.34,-.53,.1],['orange',.28,-.48,.2],['anar',.29,-.13,0],
         ['nuts',-.31,.13,0],['seeds',.29,.37,0],['cake',-.28,.67,0]

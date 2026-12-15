@@ -45,6 +45,7 @@ export function renderTrack(id,rate=MUSIC_RATE){
   for(let i=delay;i<n;i++)pcm[i]+=.13*pcm[i-delay]
   const fade=Math.round(rate*.24)
   for(let i=0;i<n;i++)pcm[i]=Math.tanh(pcm[i]*1.3)*Math.min(1,i/fade,(n-1-i)/fade)
+  pcm[0]=pcm[n-1]=0
   return pcm
 }
 export function createCampMusic(){

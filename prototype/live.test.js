@@ -916,3 +916,32 @@ test('three original night music compositions have distinct audible bounded wave
   assert.equal(hashes.size,3)
   assert.throws(()=>renderTrack('unknown'),RangeError)
 })
+
+test('camp player can select, stop and change volume without affecting voice or foley',async()=>{
+  const {createCampMusic,TRACKS}=await import('./camp-music.js')
+  const sources=[],gains=[]
+  class MockAudio{
+    destination={}
+    async resume(){}
+    createGain(){const g={gain:{value:0},connect(){},disconnect(){}};gains.push(g);return g}
+    createBuffer(ch,length,rate){return {ch,length,rate,copyToChannel(pcm){assert.equal(pcm.length,length)}}}
+    createBufferSource(){const s={connect(){},disconnect(){},start(){this.started=true},stop(){this.stopped=true}};sources.push(s);return s}
+  }
+  const previous=globalThis.window
+  globalThis.window={AudioContext:MockAudio}
+  try{
+    const p=createCampMusic()
+    assert.equal(await p.play('unknown'),false)
+    assert.equal(await p.play(TRACKS[0].id),true)
+    assert.equal(p.current,TRACKS[0].id)
+    assert.equal(sources[0].loop,true)
+    p.setVolume(.25)
+    assert.equal(gains[0].gain.value,.15)
+    assert.equal(await p.play(TRACKS[1].id),true)
+    assert.ok(sources[0].stopped)
+    assert.equal(p.current,TRACKS[1].id)
+    p.stop()
+    assert.equal(p.current,null)
+    assert.ok(sources[1].stopped)
+  }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous}
+})
