@@ -239,7 +239,29 @@ function stream(force=false){
       inside.rotation.y=Math.PI
       sign(0,0,0,name,inside,id)
     }
-    built.set(at,{house,theme,name,inside,room,remoteDoor})
+    built.set(at,{house,theme,name,inside,room,remoteDoor,preview:null})
+  }
+  // Only nearby open houses need a rendered interior. The preview has no
+  // interaction targets, private mail, or collision entries.
+  for(const [at,entry] of built){
+    const show=entry.remoteDoor&&layout.homes.get(at)?.open&&Math.abs(at-center)<=2
+    if(show&&!entry.preview){
+      const preview=group(0,0,-3,entry.house)
+      furnish(preview,()=>{})
+      paint(preview,entry.theme)
+      preview.traverse(o=>{
+        delete o.userData.action
+        o.raycast=()=>{}
+      })
+      build(preview,b=>{
+        b(0,2.65,-1.5,.16,.35,.16,'!#ffcb81')
+        b(0,2.83,-1.5,.25,.06,.25,wood)
+      })
+      entry.preview=preview
+    }else if(!show&&entry.preview){
+      discard(entry.preview)
+      entry.preview=null
+    }
   }
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
