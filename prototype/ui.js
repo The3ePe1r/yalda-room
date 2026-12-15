@@ -59,10 +59,11 @@ async function api(action,data={},override){
   }
   return r.json()
 }
-function show(title,html,button,save){
+function show(title,html,button,save,panel=''){
+  dialog.dataset.panel=panel
   $('h2').textContent=title
   $('section').innerHTML=html
-  $('[role=alert]').textContent=''
+  dialog.querySelector('[role=alert]').textContent=''
   $('#submit').disabled=false
   $('#submit').hidden=!button
   $('#submit').textContent=button||''
@@ -71,7 +72,7 @@ function show(title,html,button,save){
     if(busy||!save)return
     busy=true
     try{await save(new FormData(form));dialog.close();await sync()}
-    catch(err){$('[role=alert]').textContent=err.message}
+    catch(err){dialog.querySelector('[role=alert]').textContent=err.message}
     finally{busy=false}
   }
   dialog.showModal()
@@ -133,30 +134,54 @@ async function leaveVisit(){
 }
 $('#leaveVisit').onclick=leaveVisit
 function bag(){
-  show('یادگاری‌ها','<div id="inventory"></div>')
+  show('کیف','<div id="inventory"></div>',null,null,'inventory')
   const list=$('#inventory')
-  function choice(text,fn){
+  function choice(parent,text,fn){
     const button=document.createElement('button')
     button.type='button';button.textContent=text
-    button.onclick=()=>{dialog.close();fn()}
-    list.append(button)
+    button.onclick=()=>{
+      if(busy)return
+      dialog.close()
+      fn()
+    }
+    parent.append(button)
+  }
+  function card(name,detail){
+    const el=document.createElement('div')
+    el.className='inventory-card'
+    const title=document.createElement('strong')
+    title.textContent=name
+    const caption=document.createElement('small')
+    caption.textContent=detail
+    const actions=document.createElement('div')
+    actions.className='inventory-actions'
+    el.append(title,caption,actions)
+    list.append(el)
+    return actions
   }
   if(held){
-    choice('گذاشتن روی طاقچه',()=>use(near()==='left'?'left':'shelf'))
-    choice('برگرداندن به جای قبلی',()=>{held=false;delivery.carry(null);inventory()})
+    const actions=card('هدیه در دست','هدیه را روی طاقچه بگذار یا برگردان.')
+    choice(actions,'گذاشتن روی طاقچه',()=>use(near()==='left'?'left':'shelf'))
+    choice(actions,'برگرداندن هدیه',()=>{held=false;delivery.carry(null);inventory()})
   }
   for(const item of state.inbox){
-    const sender=state.homes[item.sender]
-    choice((state.ready?'✉ نامه از ':'✦ ستارهٔ ')+sender,()=>use('letter:'+item.id))
-    if(!item.collected)choice('بستهٔ '+sender+' در صندوق',()=>note('صندوق قرمز کنار در خانه است'))
-    else if(!held)choice((item.opened?'برداشتن '+titles[item.gift]:'باز کردن کادو')+' • '+sender,()=>use('gift:'+item.id))
+    const sender=state.homes[item.sender]||'همسایه'
+    const actions=card(sender,!item.collected?'بسته در صندوق پستی':item.opened?'هدیه باز شده':'هدیه آمادهٔ باز کردن')
+    choice(actions,state.ready?'خواندن نامه':'مشاهدهٔ ستاره',()=>use('letter:'+item.id))
+    if(!item.collected)choice(actions,'محل صندوق',()=>note('صندوق قرمز کنار در خانه است'))
+    else if(!held)choice(actions,item.opened?'برداشتن '+(titles[item.gift]||'هدیه'):'باز کردن کادو',()=>use('gift:'+item.id))
   }
-  if(!list.children.length)list.textContent='هنوز نامه یا هدیه‌ای نرسیده'
+  if(!list.children.length){
+    const empty=document.createElement('p')
+    empty.className='inventory-empty'
+    empty.textContent='هنوز نامه یا هدیه‌ای نرسیده.'
+    list.append(empty)
+  }
 }
 function mailbox(){
   const pending=state.inbox.filter(r=>!r.collected)
   if(!pending.length)return note('صندوق خالیه')
-  show('صندوق پستی','<div id="inventory"></div>')
+  show('صندوق پستی','<div id="inventory"></div>',null,null,'inventory')
   for(const r of pending){
     const b=document.createElement('button')
     b.type='button';b.textContent='دریافت بسته از '+state.homes[r.sender]
@@ -167,7 +192,7 @@ function mailbox(){
         await api('collect',{id:r.id})
         dialog.close();life.release();play('parcel')
         await sync();note('بسته کنار در افتاد. روش بزن')
-      }catch{note('بسته دریافت نشد')}
+      }catch{dialog.querySelector('[role=alert]').textContent='بسته دریافت نشد؛ دوباره امتحان کن.'}
       finally{busy=false}
     }
     $('#inventory').append(b)
