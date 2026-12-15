@@ -30,9 +30,9 @@ export function frontage(p,index,own,dynamicDoor=false){
   build(p,b=>{
     if(!own){
       if(dynamicDoor){
-        for(const side of [-1,1])b(side*2.7,1.77,-3.12,3.6,3.54,5.96,c)
-        b(0,1.77,-3.65,1.8,3.54,4.9,dark)
-        b(0,3.01,-.65,1.8,1.06,1,c)
+        // A hollow shell leaves the open doorway unobstructed.
+        for(const side of [-1,1])b(side*4.42,1.77,-3.12,.18,3.54,5.96,c)
+        b(0,1.77,-6.1,9,3.54,.18,c)
       }else b(0,1.77,-3.12,9,3.54,5.96,c)
     }
     for(const s of [-1,1]){
