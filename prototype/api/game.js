@@ -1,3 +1,4 @@
+import {LEGACY_THROUGH} from '../districts.js'
 import {updatePresence} from '../presence.js'
 import {get,put} from '@vercel/blob'
 import {createHash,randomUUID} from 'node:crypto'
@@ -94,7 +95,7 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     if(!nameRules.test(name)||!/[\p{L}\p{N}]/u.test(name))return
     if(!player){
       const actor=world.reduce((max,p)=>Math.max(max,p.actor),100)+1
-      player={hash,actor,theme:0,sent:[],inbox:[],doorOpen:false}
+      player={hash,actor,theme:0,sent:[],inbox:[],doorOpen:false,...(actor>LEGACY_THROUGH?{districtVersion:1}:{})}
       world.push(player)
     }
     player.name=name
@@ -129,9 +130,10 @@ export function change(world,hash,action,input,ready,now=Date.now()){
         player.visitingHome=requestedHome
       }else if(player.visitingHome!==requestedHome)return
     }
-    const homes={},themes={},doors={},decor={}
+    const homes={},themes={},doors={},decor={},districtHomes={}
     for(const p of world){
       homes[p.actor]=publicName(p);themes[p.actor]=p.theme;doors[p.actor]=!!p.doorOpen&&!prohibitedName(p.name)
+      if(p.districtVersion===1&&p.actor>LEGACY_THROUGH)districtHomes[p.actor]=1
       // Only publicly visible, placed decoration models. Never share letters,
       // gift IDs, senders, or unplaced/ unopened packages.
       if(doors[p.actor]||p.actor===requestedHome)decor[p.actor]=(p.inbox||[])
@@ -142,7 +144,7 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     return result({
       live:true,actor,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
-      inbox:visible,doors,decor,doorOpen:!!host.doorOpen
+      inbox:visible,doors,decor,districtHomes,doorOpen:!!host.doorOpen
     },fresh||entered||!!renewed)
   }
   const {id,gift,body,design,to,slot,theme}=input
@@ -234,7 +236,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const file=await read(path,{access:'private',useCache:false})
       const world=file?await new Response(file.stream).json():[]
       const now=Date.now()
-      const nearby=player&&updatePresence(world,player,input,now)
+      const nearby=player&&updatePresence(world,player,input,now,accountsWorld.reduce((max,p)=>p.districtVersion===1?Math.max(max,p.actor):max,LEGACY_THROUGH))
       const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
         change(world,hash,input.action,input,now>=release,now)
       if(!result)return res.status(409).json({})

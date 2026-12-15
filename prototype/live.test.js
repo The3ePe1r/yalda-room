@@ -845,3 +845,58 @@ test('desktop shortcuts cover each panel, taxi actions and contextual interactio
   assert.ok(html.includes('id="keyboardGuide"')&&html.includes('<kbd>M</kbd>')&&html.includes('<kbd>J</kbd>'))
   assert.match(room,/if\(expected&&action\.split/)
 })
+
+test('four named neighborhoods reserve two-sided lots and preserve all existing unmarked houses',async()=>{
+  const {DISTRICTS,districtAddress,districtLot,cityBlock,cityWalkable,toRoom,fromRoom,LEGACY_THROUGH}=await import('./districts.js')
+  assert.deepEqual(DISTRICTS.map(d=>d.name),['انارستان','سروستان','فانوس','مهتاب'])
+  const world=[{actor:LEGACY_THROUGH,hash:'old',name:'قدیمی',personal:true,theme:0,sent:[],inbox:[]}]
+  // A pre-release account with a higher plate stays put as well.
+  world.push({actor:LEGACY_THROUGH+1,hash:'race',name:'کیان',personal:true,theme:0,sent:[],inbox:[]})
+  const state=change(world,'new','join',{name:'آوا'},false).data
+  assert.deepEqual(state.districtHomes,{[LEGACY_THROUGH+2]:1})
+  const layout=street(state)
+  assert.equal(layout.homes.size,2)
+  assert.equal(layout.districtHomes.size,1)
+  assert.equal(layout.homes.get(lot(LEGACY_THROUGH-101)).id,String(LEGACY_THROUGH))
+  assert.equal(world[0].districtVersion,undefined)
+  assert.equal(world[1].districtVersion,undefined)
+  const seen=new Set()
+  for(let i=0;i<512;i++){
+    const a=districtAddress(LEGACY_THROUGH+1+i),b=cityBlock(a.index,a.tier)
+    assert.deepEqual(a,{plate:LEGACY_THROUGH+1+i,...districtLot(a.index,a.tier,a.slot)})
+    assert.equal(a.district,DISTRICTS[i%4].id)
+    const p=fromRoom(a,.31,3.8,.72)
+    const q=toRoom(a,p.x,p.z,p.yaw)
+    assert.ok(Math.abs(q.x-.31)<1e-8&&Math.abs(q.z-3.8)<1e-8&&Math.abs(q.yaw-.72)<1e-8)
+    assert.ok(cityWalkable(p.x,p.z,LEGACY_THROUGH+512))
+    const key=a.x+','+a.z
+    assert.ok(!seen.has(key));seen.add(key)
+    assert.ok(Math.abs(a.x-b.x)<=44)
+  }
+  for(let i=0;i<4;i++){
+    const lots=Array.from({length:32},(_,j)=>districtLot(i,0,j))
+    assert.equal(lots.filter(a=>a.side==='north').length,16)
+    assert.equal(lots.filter(a=>a.side==='south').length,16)
+  }
+})
+test('new district taxi routes are connected, remain on the walkable map, and preserve the original street',async()=>{
+  const {DISTRICTS,cityBlock,cityWalkable,cityCamp,LEGACY_THROUGH}=await import('./districts.js')
+  const {taxiRoute,taxiPosition,campSeat,allCamps}=await import('./city.js')
+  const {updatePresence}=await import('./presence.js')
+  const maxPlate=LEGACY_THROUGH+256
+  const points=[{x:20,z:8,maxPlate},...DISTRICTS.map((_,i)=>({...cityBlock(i,0),maxPlate})),{...cityBlock(3,1),maxPlate}]
+  for(const a of points)for(const b of points){
+    const route=taxiRoute(a,b)
+    for(let i=0;i<=200;i++){
+      const p=taxiPosition(route,route.length*i/200)
+      assert.ok(cityWalkable(p.x,p.z,maxPlate),JSON.stringify(p))
+      assert.ok(Number.isFinite(p.yaw))
+    }
+  }
+  assert.equal(allCamps().length,6)
+  const s=cityCamp(3,0).seats[0]
+  assert.deepEqual(campSeat(s.id),s)
+  const p={x:s.x,z:s.z,yaw:0,campSeat:s.id}
+  assert.equal(updatePresence([],{actor:101,name:'A'},p,1000).campSeat,s.id)
+  assert.equal(updatePresence([],{actor:101,name:'A'},{x:500,z:500,yaw:0},1000),undefined)
+})
