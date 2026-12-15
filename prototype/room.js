@@ -9,9 +9,9 @@ import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,roadCenter} from './street.js'
-import {frontage,landscape,extension,grove,vacantPlot,scenery,campScene,districtGround,districtRoadGeometry} from './village.js'
+import {frontage,landscape,extension,grove,vacantPlot,scenery,campScene,districtGround,districtRoadGeometry,connectorGeometry} from './village.js'
 import {campSeat,allCamps} from './city.js'
-import {DISTRICTS,cityBlock,cityBlocks,districtRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './alley-district-map.js'
+import {DISTRICTS,cityBlock,cityBlocks,districtRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,connectorSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './alley-district-map.js'
 import {taxiController} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -243,12 +243,13 @@ function syncCity(force=false){
   const changed=cityStreamKey!==key
   cityStreamKey=key
   const blocks=cityBlocks(layout.districtMax,view.z).filter(b=>Math.abs(view.x-b.x)<=125&&Math.abs(view.z-b.z)<=105),wanted=new Set(blocks.map(b=>b.key))
-  const roadKey=tier+':'+layout.districtMax
+  const roadKey=tier+':'+layout.districtMax+':'+Math.floor(view.z/68)
   if(!cityRoadRoot||cityRoadRoot.userData.key!==roadKey){
     if(cityRoadRoot)discard(cityRoadRoot)
     cityRoadRoot=group(0,0,0,cityRoot)
     cityRoadRoot.userData.key=roadKey
     districtRoadGeometry(cityRoadRoot,districtRoads(layout.districtMax,roadCenter(GATE_X),view.z))
+    connectorGeometry(cityRoadRoot,layout.districtMax,view.z)
   }
   for(const [id,t] of cityTiles)if(!wanted.has(id)){
     discard(t.root);discard(t.camp.root);cityTiles.delete(id)
@@ -328,7 +329,7 @@ function districtFree(x,z){
       doorwayAction('walkEntry:'+h.id)
     return false
   }
-  if(districtLandmarkSolid(worldX,z,layout.districtMax))return false
+  if(districtLandmarkSolid(worldX,z,layout.districtMax)||connectorSolid(worldX,z,layout.districtMax))return false
   return !obstacles.slice(exteriorObstacleStart).some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
 }
 

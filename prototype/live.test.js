@@ -992,3 +992,29 @@ test('all branch streets reuse the original frontage, pine, garden fence, lamps 
   assert.ok(!room.includes('districtHouseStyle'))
   assert.ok(!newStreets.includes('style==='))
 })
+
+test('gateway and cross-streets have original decorative frontages without obstructing the road or moving homes',async()=>{
+  const {connectorScenery,connectorSolid,districtRoads,districtAddress,LEGACY_THROUGH}=await import('./alley-district-map.js')
+  const {readFileSync}=await import('node:fs')
+  const first=connectorScenery()
+  assert.ok(first.filter(p=>p.kind==='house').length>=8)
+  const gateway=first.filter(p=>p.z>=20&&p.z<=36&&Math.abs(p.x-40)<=6)
+  assert.ok(gateway.some(p=>p.x<40)&&gateway.some(p=>p.x>40))
+  assert.ok(gateway.some(p=>p.kind==='house'&&p.x>40))
+  for(const {a,b} of districtRoads()){
+    const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)*2)
+    for(let i=0;i<=n;i++){
+      const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n
+      assert.equal(connectorSolid(x,z),false,'road obstructed at '+x+','+z)
+    }
+  }
+  assert.deepEqual(connectorScenery(),first)
+  const expanded=connectorScenery(LEGACY_THROUGH+256)
+  for(const p of gateway)assert.ok(expanded.some(q=>q.x===p.x&&q.z===p.z&&q.kind===p.kind))
+  assert.equal(districtAddress(123).x,-8)
+  const v=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+  const room=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+  assert.match(v,/frontage\(g,p\.seed,false\)/)
+  assert.match(room,/connectorGeometry\(cityRoadRoot,layout\.districtMax,view\.z\)/)
+  assert.match(room,/connectorSolid\(worldX,z,layout\.districtMax\)/)
+})

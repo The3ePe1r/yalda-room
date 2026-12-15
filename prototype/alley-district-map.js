@@ -147,3 +147,71 @@ export function districtLandmarkSolid(x,z,maxPlate=LEGACY_THROUGH){
   for(let i=0;i<5;i++)if(Math.hypot(x-edge,z-(b.z-24+i*12))<.65)return true
   return false
 }
+
+
+// Keep the connectors as enclosed lanes, not bare snowfields. These are
+// scenery houses, like the old opposite frontage: no fake account or plate.
+// Their positions are stable across releases, with clearance for junctions,
+// existing homes and camp access. The original 128 residential lots never move.
+function connectorRect(x,z,yaw,kind='house'){
+  if(kind==='tree')return {left:x-.78,right:x+.78,top:z-.78,bottom:z+.78}
+  const sx=Math.sin(yaw),sz=Math.cos(yaw),cx=x-3.05*sx,cz=z-3.05*sz
+  const w=Math.abs(sz)*4.85+Math.abs(sx)*3.6,d=Math.abs(sx)*4.85+Math.abs(sz)*3.6
+  return {left:cx-w,right:cx+w,top:cz-d,bottom:cz+d}
+}
+const rectOverlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
+const roadRect=({a,b},pad)=>({left:Math.min(a.x,b.x)-pad,right:Math.max(a.x,b.x)+pad,top:Math.min(a.z,b.z)-pad,bottom:Math.max(a.z,b.z)+pad})
+const connectorCache=new Map()
+export function connectorScenery(maxPlate=LEGACY_THROUGH){
+  const count=tierCount(maxPlate)
+  if(connectorCache.has(count))return connectorCache.get(count)
+  const roads=districtRoads(maxPlate,8),clear=roads.map(s=>roadRect(s,3.2))
+  const reserved=cityBlocks(maxPlate).flatMap(b=>[
+    ...Array.from({length:BLOCK_CAPACITY},(_,i)=>{const a=districtLot(b.index,b.tier,i);return connectorRect(a.x,a.z,a.yaw)}),
+    {left:b.x+6,right:b.x+12,top:b.z-3,bottom:b.z+3}
+  ])
+  // Preserve the existing square, its market, and every original street home.
+  reserved.push({left:-1e7,right:1e7,top:-1e7,bottom:19.65},{left:7,right:34.8,top:12,bottom:25.5})
+  const placed=[]
+  function add(x,z,yaw,kind,seed){
+    const rect=connectorRect(x,z,yaw,kind)
+    if(clear.some(r=>rectOverlap(r,rect))||reserved.some(r=>rectOverlap(r,rect))||placed.some(p=>rectOverlap(p.rect,rect)))return false
+    placed.push({x,z,yaw,kind,seed,rect});return true
+  }
+  for(const {a,b} of roads){
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)
+    if(len<12)continue
+    // Residential horizontal streets already have their complete real lots.
+    if(dz===0&&Math.abs((a.z-FIRST_ROW_Z+ROW_STEP*100000)%ROW_STEP-17)<1e-6)continue
+    if(dz===0&&Math.abs((a.z-FIRST_ROW_Z+ROW_STEP*100000)%ROW_STEP-(ROW_STEP-17))<1e-6)continue
+    const tx=dx/len,tz=dz/len,nx=-tz,nz=tx
+    const gateway=dx===0&&a.x===GATE_X&&a.z===8
+    const steps=gateway?2:Math.max(1,Math.floor((len-4)/10))
+    for(let i=0;i<steps;i++){
+      const u=gateway?16.5+10*i:len/2+(i-(steps-1)/2)*10
+      const cx=a.x+tx*u,cz=a.z+tz*u
+      for(const side of [-1,1]){
+        const yaw=Math.atan2(-nx*side,-nz*side)
+        const seed=20000+Math.abs(Math.round(cx*31+cz*43+side*7))
+        const x=cx+nx*side*5,z=cz+nz*side*5
+        if(!add(x,z,yaw,'house',seed)){
+          // Original pines and street lanterns close small gaps where a
+          // complete house would overlap a real lot or a junction.
+          for(const d of [-2.7,2.7]){
+            add(cx+tx*d+nx*side*4.85,cz+tz*d+nz*side*4.85,yaw,'tree',seed+Math.round(d*10))
+          }
+        }
+      }
+    }
+  }
+  if(connectorCache.size>=8)connectorCache.delete(connectorCache.keys().next().value)
+  connectorCache.set(count,placed)
+  return placed
+}
+export function connectorSolid(x,z,maxPlate=LEGACY_THROUGH){
+  return connectorScenery(maxPlate).some(({rect})=>x>rect.left&&x<rect.right&&z>rect.top&&z<rect.bottom)
+}
+export function connectorOverlaps(x,z,padding=2,maxPlate=LEGACY_THROUGH){
+  const r={left:x-padding,right:x+padding,top:z-padding,bottom:z+padding}
+  return connectorScenery(maxPlate).some(p=>rectOverlap(p.rect,r))||districtRoads(maxPlate,8).some(s=>rectOverlap(roadRect(s,3.2),r))
+}

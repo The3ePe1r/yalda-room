@@ -1,7 +1,7 @@
 import {mist} from './effects.js'
 import {roadSamples,ROAD_STEP} from './street.js'
 import {CAMPS} from './city.js'
-import {districtLot,BLOCK_CAPACITY,lotKey} from './alley-district-map.js'
+import {districtLot,BLOCK_CAPACITY,lotKey,connectorScenery,connectorOverlaps} from './alley-district-map.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
@@ -523,7 +523,7 @@ export function landscape(scene,offset,solid,vents,cityEnabled=false){
     }
     for(let j=0;j<90;j++){
       const x=rnd()*123-61,z=j%2?-13-rnd()*23:24+rnd()*14,h=z<0?1.3+rnd()*.85+Math.abs(z)*.04:2+rnd()*4+Math.abs(z)*.08
-      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || cityEnabled&&z>0&&Math.abs(x-40)<8)continue
+      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || cityEnabled&&z>0&&connectorOverlaps(x,z,2.5))continue
       b(x,h/2,z,4,h,4,plaster[j%5])
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
@@ -821,4 +821,37 @@ export function districtRoadGeometry(root,roads){
       }
     }
   })
+}
+
+
+// Match the original houses on both sides of the gateway and cross-streets.
+export function connectorGeometry(root,maxPlate,nearZ){
+  for(const p of connectorScenery(maxPlate)){
+    if(Math.abs(p.z-nearZ)>135)continue
+    const g=group(root,p.x,0,p.z,p.yaw)
+    const rnd=random(p.seed)
+    if(p.kind==='house'){
+      frontage(g,p.seed,false)
+      build(g,b=>{
+        // Exact old street details along the frontage edge.
+        pine(b,4.35,.8,3+rnd()*3.4)
+        b(-4.3,1.56,.86,.15,3.12,.15,wood)
+        b(-4.3,3.08,1.17,.16,.15,.8,dark)
+        b(-4.3,3.19,1.17,.2,.08,.84,snow)
+        lamp(b,-4.3,2.52,1.46,.42)
+        for(const x of [-4.3,4.3]){
+          b(x,.46,-2.8,.54,1.02,6.2,wood)
+          b(x,1,-2.8,.63,.16,6.33,snow)
+        }
+        gardenFence((x,y,z,w,h,d,c,r,a,p)=>b(x,y,z+2.25,w,h,d,c,r,a,p),0)
+      })
+    }else{
+      build(g,b=>{
+        pine(b,0,0,3.8+rnd()*2.9)
+        b(.51,.21,-.35,.62,.42,.55,wood)
+        b(.51,.46,-.35,.68,.12,.61,snow)
+        vase(b,.51,.51,-.35,.15)
+      })
+    }
+  }
 }
