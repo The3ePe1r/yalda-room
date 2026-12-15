@@ -8,9 +8,10 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots} from './street.js'
-import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
-import {campSeat,CAMPS} from './city.js'
+import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,roadCenter} from './street.js'
+import {frontage,landscape,extension,grove,vacantPlot,scenery,campScene,districtGround,districtRoadGeometry,districtHouseStyle} from './village.js'
+import {campSeat,allCamps} from './city.js'
+import {DISTRICTS,cityBlock,cityBlocks,cityRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './districts.js'
 import {taxiController} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -36,6 +37,7 @@ function put(o,x,y,z,parent=scene){
   parent.add(o);o.position.set(x,y,z);return o
 }
 const group=(...args)=>put(new T.Group(),...args)
+const interiorRoot=group(0,0,0),exteriorRoot=group(0,0,0),cityRoot=group(0,0,0,exteriorRoot)
 function box(x,y,z,w,h,d,color,p){
   return put(new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color})),x,y,z,p)
 }
@@ -61,9 +63,9 @@ for(const s of [-1,1])put(new T.PointLight(0xff9238,3.8,3.6),s*1.52,2.49,-2.04)
 
 const obstacles=[]
 function solid(x,z,w,d){obstacles.push([x,z,w/2+.19,d/2+.19])}
-const interior=group(0,0,0)
+const interior=group(0,0,0,interiorRoot)
 furnish(interior,solid)
-const roomDecor=group(0,0,0)
+const roomDecor=group(0,0,0,interiorRoot)
 export const life=details(roomDecor)
 solid(-1.8,-.71,1,.62)
 export const table=feast(roomDecor,camera,solid)
@@ -81,7 +83,7 @@ function renderCopy(source){
 }
 const roomTemplate=renderCopy(interior),decorTemplate=renderCopy(roomDecor)
 let guestEntered=false,publicDecor={}
-const guestDecor=group(0,0,0)
+const guestDecor=group(0,0,0,interiorRoot)
 function showShelfDecor(root,items){
   const key=JSON.stringify(items||[])
   if(root.userData.key===key)return
@@ -95,47 +97,61 @@ function showShelfDecor(root,items){
 }
 // Only indoor solids participate in the overhead shadow pass.
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
-let layout,center
-const woods=[-1,1].map(side=>({side,root:group(0,0,0),target:null}))
+let layout,center,activeDistrict=null,districtInterior=false,districtExitPending=false,cityEnabled=false
+const woods=[-1,1].map(side=>({side,root:group(0,0,0,exteriorRoot),target:null}))
 function moveWoods(dt,still){
   for(const end of woods){
     if(end.target===null)continue
     const p=end.root.position
     p.x=still?end.target:T.MathUtils.damp(p.x,end.target,4.2,dt)
     if(Math.abs(p.x-end.target)<.01)p.x=end.target
-    end.root.visible=Math.abs(camera.position.x-p.x)<82
+    end.root.visible=Math.abs(worldView().x-offset-p.x)<82
   }
 }
 const tiles=new Map(),horizon=new Map()
 let weather,offset=0,market=20,exteriorObstacleStart=0
 const exteriorMarkers=[]
 const built=new Map(),vents=[]
+const cityTiles=new Map(),cityHouses=new Map()
+let cityRoadRoot,cityStreamKey='',insideCitySign=null
 function neighborhood(data){
   const previousHome=layout?.homeAt
   publicDecor=data.decor||{}
   layout=street(data)
+  cityEnabled=!!data.live
+  activeDistrict=layout.districtHomes.get(String(layout.home))?.address??null
+  if(!weather)districtInterior=!!activeDistrict
+  else if(previousHome!==layout.homeAt)districtInterior=false
+  const nextOffset=activeDistrict?.x??10*layout.homeAt
   if(previousHome!==layout.homeAt)guestEntered=false
   showShelfDecor(guestDecor,layout.home!==data.actor?publicDecor[layout.home]:[])
   if(!weather){
-    offset=10*layout.homeAt
+    offset=nextOffset
     market=20-offset
     exteriorObstacleStart=obstacles.length
     plaza.value=market
-    weather=landscape(scene,offset,solid,vents)
+    weather=landscape(exteriorRoot,offset,solid,vents,cityEnabled)
+    scene.background=exteriorRoot.background;scene.fog=exteriorRoot.fog
+    if(cityEnabled){
+      const marker=group(GATE_X-offset,2.95,11,exteriorRoot);exteriorMarkers.push(marker)
+      sign(0,0,0,'محله‌های یلدانه',marker).scale.set(1.7,1.4,1)
+      sign(0,0,-.10,'محله‌های یلدانه',marker).rotation.y=Math.PI
+      build(marker,b=>{for(const s of [-1,1])b(s*1.8,-1.47,0,.13,2.94,.13,wood)})
+    }
     for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
-      const marker=group(x-offset,2.7,19.61)
+      const marker=group(x-offset,2.7,19.61,exteriorRoot)
       exteriorMarkers.push(marker)
       marker.rotation.y=Math.PI
       sign(0,0,0,title,marker).userData.action=action
     }
     for(const s of [-1,1]){
-      const marker=group(market+s*8.19,2.87,16.56)
+      const marker=group(market+s*8.19,2.87,16.56,exteriorRoot)
       exteriorMarkers.push(marker)
       marker.rotation.y=-s*Math.PI/2
       sign(0,0,0,s<0?'شیرینی‌سرا':'آجیل‌فروشی',marker).userData.action=s<0?'bakery':'roaster'
     }
     // Suspend the plaque from the existing garland, readable in both directions.
-    const route=group(market-4.2,3.524,10)
+    const route=group(market-4.2,3.524,10,exteriorRoot)
     exteriorMarkers.push(route)
     build(route,b=>{
       b(0,0,0,2.14,.6,.102,wood)
@@ -148,8 +164,8 @@ function neighborhood(data){
       plaque.rotation.y=side<0?Math.PI:0
       plaque.scale.set(1.22,1.22,1)
     }
-  }else if(offset!==10*layout.homeAt){
-    const delta=offset-10*layout.homeAt
+  }else if(offset!==nextOffset){
+    const delta=offset-nextOffset
     offset-=delta
     market=20-offset
     plaza.value=market
@@ -176,6 +192,8 @@ function neighborhood(data){
     }
     end.target=x
   }
+  cityRoot.position.x=-offset
+  applyDistrictMode()
   stream(true)
 }
 function discard(root){
@@ -188,6 +206,130 @@ function discard(root){
     }
   })
 }
+
+function worldView(){
+  const {x,z}=camera.position
+  return districtInterior&&activeDistrict?fromRoom(activeDistrict,x,z,camera.rotation.y):{x:x+offset,z,yaw:camera.rotation.y}
+}
+function applyDistrictMode(){
+  const inside=!!(districtInterior&&activeDistrict)
+  districtInterior=inside
+  interiorRoot.visible=!activeDistrict||inside
+  exteriorRoot.rotation.y=inside?-activeDistrict.yaw:0
+  exteriorRoot.position.z=inside?3-(activeDistrict.side==='south'?-1:1)*activeDistrict.z:0
+  // All exterior objects share the same world frame. Interior decorations,
+  // letters, players and furniture keep their original local coordinates.
+  if(!inside&&insideCitySign){discard(insideCitySign);insideCitySign=null}
+  if(inside){
+    const home=layout.districtHomes.get(String(layout.home)),key=home.id+':'+home.name
+    if(insideCitySign?.userData.key!==key){
+      if(insideCitySign)discard(insideCitySign)
+      insideCitySign=group(0,2.74,2.74,interiorRoot);insideCitySign.rotation.y=Math.PI
+      sign(0,0,0,home.name,insideCitySign,home.id);insideCitySign.userData.key=key
+    }
+    paint(interior,home.theme)
+  }
+}
+function districtMode(on){
+  districtInterior=!!on
+  applyDistrictMode()
+  cityStreamKey=''
+}
+function syncCity(force=false){
+  if(!cityEnabled||!layout)return
+  const view=worldView(),tier=Math.max(0,Math.floor((view.z-74)/136))
+  const key=tier+':'+layout.districtMax
+  if(!force&&cityStreamKey===key)return
+  const changed=cityStreamKey!==key
+  cityStreamKey=key
+  const blocks=cityBlocks(layout.districtMax,view.z),wanted=new Set(blocks.map(b=>b.key))
+  if(changed||!cityRoadRoot){
+    if(cityRoadRoot)discard(cityRoadRoot)
+    cityRoadRoot=group(0,0,0,cityRoot)
+    districtRoadGeometry(cityRoadRoot,cityRoads(layout.districtMax,roadCenter(GATE_X),view.z))
+  }
+  for(const [id,t] of cityTiles)if(!wanted.has(id)){
+    discard(t.root);discard(t.camp.root);cityTiles.delete(id)
+  }
+  const occupied=new Set(layout.districtByLot.keys())
+  for(const block of blocks){
+    const ids=[...layout.districtHomes.values()].filter(h=>h.address.index===block.index&&h.address.tier===block.tier)
+    const stamp=ids.map(h=>h.id).join(',')
+    const existing=cityTiles.get(block.key)
+    if(existing?.stamp===stamp)continue
+    if(existing){discard(existing.root);discard(existing.camp.root)}
+    const root=group(0,0,0,cityRoot)
+    districtGround(root,block,occupied)
+    for(const dz of [-9,9]){
+      const marker=group(block.x-5.3,2.5,block.z+dz,root)
+      marker.rotation.y=dz<0?Math.PI:0
+      sign(0,0,0,block.label,marker).scale.set(1.5,1.25,1)
+      build(marker,b=>{b(-.85,-1.25,0,.13,2.5,.13,wood);b(.85,-1.25,0,.13,2.5,.13,wood)})
+    }
+    const camp=campScene(cityRoot,cityCamp(block.index,block.tier),offset,()=>{})
+    cityTiles.set(block.key,{root,camp,stamp})
+  }
+  const wantedHomes=new Set([...layout.districtHomes.values()].filter(h=>wanted.has(h.address.district+':'+h.address.tier)).map(h=>h.id))
+  for(const [id,entry] of cityHouses){
+    const h=layout.districtHomes.get(id),inside=!!(districtInterior&&h?.inside)
+    if(!wantedHomes.has(id)||!h||entry.name!==h.name||entry.theme!==h.theme||entry.inside!==inside){
+      discard(entry.house);cityHouses.delete(id)
+    }
+  }
+  for(const id of wantedHomes){
+    const h=layout.districtHomes.get(id),a=h.address,inside=!!(districtInterior&&h.inside)
+    let entry=cityHouses.get(id)
+    if(!entry){
+      const house=group(a.x,0,a.z,cityRoot)
+      house.rotation.y=a.yaw
+      frontage(house,h.index,inside,!inside)
+      paint(house,h.theme);districtHouseStyle(house,DISTRICTS[a.index].style)
+      sign(0,2.78,.53,h.name,house,h.id)
+      let remoteDoor
+      if(!inside){
+        remoteDoor=door.clone(true);remoteDoor.position.set(-.9,0,0)
+        remoteDoor.rotation.y=h.open?-Math.PI/2:0
+        remoteDoor.userData.action='entry:'+h.id
+        house.add(remoteDoor)
+      }
+      entry={house,remoteDoor,name:h.name,theme:h.theme,inside,preview:null}
+      cityHouses.set(id,entry)
+    }
+    const show=entry.remoteDoor&&h.open&&Math.hypot(view.x-a.x,view.z-a.z)<26
+    if(show&&!entry.preview){
+      const preview=group(0,0,-3,entry.house),furniture=renderCopy(roomTemplate)
+      preview.add(furniture,renderCopy(decorTemplate));paint(furniture,h.theme)
+      for(const pane of panes)preview.add(renderCopy(pane))
+      entry.shelfDecor=group(0,0,0,preview);entry.preview=preview
+    }else if(!show&&entry.preview){
+      discard(entry.preview);entry.preview=null;entry.shelfDecor=null
+    }
+    if(entry.shelfDecor)showShelfDecor(entry.shelfDecor,publicDecor[id])
+  }
+}
+function exitDistrict(x,z){
+  if(!districtInterior||!activeDistrict)return
+  const p=fromRoom(activeDistrict,x,Math.max(3.43,z),camera.rotation.y)
+  districtMode(false)
+  camera.position.set(p.x-offset,camera.position.y,p.z)
+  camera.rotation.y=p.yaw
+  showNeighbors([]);stream(true)
+}
+function districtFree(x,z){
+  const worldX=x+offset
+  if(!cityZone(worldX,z,layout.districtMax))return false
+  const lot=districtLotAt(worldX,z,layout.districtMax)
+  if(lot){
+    const h=layout.districtByLot.get(lotKey(lot))
+    const old=toRoom(lot,camera.position.x+offset,camera.position.z),next=toRoom(lot,worldX,z)
+    if(h?.open&&!camera.userData.taxiRide&&Math.abs(next.x)<.68&&old.z>=3.35&&old.z<=4.4&&next.z<3.35&&canWalkEntry(h.id))
+      doorwayAction('walkEntry:'+h.id)
+    return false
+  }
+  if(districtLandmarkSolid(worldX,z,layout.districtMax))return false
+  return !obstacles.slice(exteriorObstacleStart).some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
+}
+
 const people=crowd(scene,camera,discard)
 export function outsidePosition(){
   const {x,z}=camera.position
@@ -261,7 +403,7 @@ export function throwSnowball(){
   const pos=outsidePosition()
   if(!pos||seated()||table.busy||tea.busy||delivery.placing)return null
   const pitch=camera.rotation.x
-  const shot=snowballPath(pos.x,pos.z,pos.yaw,pitch,snowPeers)
+  const shot=snowballPath(pos.x,pos.z,pos.yaw,pitch,snowPeers,layout.districtMax)
   playSnowball(shot)
   setPackedSnow(false)
   return {pitch,yaw:pos.yaw}
@@ -310,22 +452,23 @@ function directions(tile,at){
 }
 function stream(force=false){
   if(!layout)return
-  const next=Math.round((camera.position.x+offset)/10)
+  syncCity(force)
+  const next=Math.round(worldView().x/10)
   if(next===center&&!force)return
   center=next
   // Landscape persists beyond either street end and is independent of home count.
   const distant=new Set(scenerySlots(center))
   for(const [at,tile] of horizon)if(!distant.has(at)){discard(tile);horizon.delete(at)}
   for(const at of distant)if(!horizon.has(at)){
-    const tile=group(at*10-offset,0,0)
-    scenery(tile,at)
+    const tile=group(at*10-offset,0,0,exteriorRoot)
+    scenery(tile,at,cityEnabled)
     horizon.set(at,tile)
   }
   const visible=new Set(nearby(layout,center))
   for(const [at,tile] of tiles)if(!visible.has(at)){discard(tile);tiles.delete(at)}
   // Keep the player's lot and the currently authorized host lot available.
-  visible.add(layout.origin)
-  if(layout.homeAt!=null)visible.add(layout.homeAt)
+  if(layout.homes.has(layout.origin))visible.add(layout.origin)
+  if(layout.homes.has(layout.homeAt))visible.add(layout.homeAt)
   for(const [at,old] of built){
     const home=layout.homes.get(at)
     if(!visible.has(at)||old.name!==home?.name||old.theme!==home.theme||old.room!==home.inside){
@@ -337,7 +480,7 @@ function stream(force=false){
   for(const at of visible){
     const x=at*10-offset
     if(!tiles.has(at)&&Math.abs(at-center)<=8){
-      const tile=group(x,0,0)
+      const tile=group(x,0,0,exteriorRoot)
       if(Math.abs(at)>7)extension(tile,at)
       if((at-2)%3===0&&at!==2)directions(tile,at)
       if(!layout.homes.has(at)){
@@ -359,7 +502,7 @@ function stream(force=false){
       delete tile.userData.trees
     }
     const {id,name,index,theme,own,inside:room}=layout.homes.get(at)
-    const house=group(x,0,3)
+    const house=group(x,0,3,exteriorRoot)
     frontage(house,index,room,!room)
     paint(house,theme)
     let remoteDoor
@@ -374,7 +517,7 @@ function stream(force=false){
     let inside
     if(room){
       paint(interior,theme)
-      inside=group(0,2.74,2.74)
+      inside=group(0,2.74,2.74,interiorRoot)
       inside.rotation.y=Math.PI
       sign(0,0,0,name,inside,id)
     }
@@ -402,64 +545,86 @@ function stream(force=false){
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
 }
+
+function destinationPoint(place){
+  if(!layout)return null
+  if(place==='square')return {x:20,z:8}
+  if(place.startsWith('camp:'))return allCamps(layout.districtMax).find(c=>c.id===place.slice(5))??null
+  if(place.startsWith('district:')){
+    const [,id,tier='0']=place.split(':'),i=DISTRICTS.findIndex(d=>d.id===id)
+    const n=Number(tier)
+    if(i<0||!Number.isSafeInteger(n)||n<0||!cityBlocks(layout.districtMax).some(b=>b.index===i&&b.tier===n))return null
+    return cityBlock(i,n)
+  }
+  const id=place==='home'?String(stateActor()):String(place)
+  const addr=layout.districtHomes.get(id)?.address
+  if(addr)return {x:addr.x,z:addr.roadZ}
+  const slot=layout.plates.get(id)
+  return slot==null?null:{x:slot*10,z:roadCenter(slot*10)}
+}
+function stateActor(){
+  for(const [id,slot] of layout.plates)if(slot===layout.origin)return id
+  return ''
+}
 export function taxiRequest(place,label){
-  if(!layout||camera.position.z<3.35||seated()||table.busy||tea.busy||delivery.placing)return false
-  let x
-  if(place==='square')x=20
-  else if(place==='home')x=layout.origin*10
-  else if(place.startsWith('camp:'))x=CAMPS.find(c=>c.id===place.slice(5))?.x
-  else {const slot=layout.plates.get(place);if(slot!=null)x=slot*10}
-  if(!Number.isFinite(x))return false
+  if(!layout||camera.position.z<3.35||districtInterior||seated()||table.busy||tea.busy||delivery.placing)return false
+  const p=destinationPoint(place)
+  if(!p)return false
   pendingCampSeat=null
-  return taxi.request(camera.position.x+offset,x,layout.left*10-4,layout.right*10+4,label)
+  const origin=worldView(),maxPlate=layout.districtMax
+  return taxi.request({...origin,maxPlate},{x:p.x,z:p.z,maxPlate},layout.left*10-4,layout.right*10+4,label)
 }
 export function taxiAction(action){return taxi.action(action)}
 export function taxiInfo(){return taxi.info()}
 export function travel(place){
   if(!layout||table.busy||tea.busy||delivery.placing)return false
-  const slot=layout.plates.get(place)
-  if(place!=='square'&&place!=='home'&&slot==null)return false
+  const p=destinationPoint(place)
+  if(!p)return false
   delete camera.userData.seat
-  pendingCampSeat=null
-  taxi.abort()
-  const square=place==='square'
-  camera.position.set(square?market:place==='home'?layout.origin*10-offset:slot*10-offset,1.59,square?8:7)
-  camera.rotation.set(.05,square?Math.PI:0,0,'YXZ')
-  stream()
+  pendingCampSeat=null;taxi.abort();districtMode(false)
+  camera.position.set(p.x-offset,1.59,p.z)
+  camera.rotation.set(.05,place==='square'?Math.PI:0,0,'YXZ')
+  stream(true)
   return true
 }
 export function outsideDoor(host){
   const slot=layout?.plates.get(String(host))
   if(slot==null)return false
-  taxi.abort()
-  delete camera.userData.seat
-  camera.position.set(slot*10-offset,1.59,3.8)
-  camera.rotation.set(.05,Math.PI,0,'YXZ')
+  taxi.abort();delete camera.userData.seat;districtMode(false)
+  const a=layout.districtHomes.get(String(host))?.address
+  const p=a?fromRoom(a,0,3.8,Math.PI):{x:slot*10,z:3.8,yaw:Math.PI}
+  camera.position.set(p.x-offset,1.59,p.z);camera.rotation.set(.05,p.yaw,0,'YXZ')
   stream(true)
   return true
 }
 export function canWalkEntry(host){
   const slot=layout?.plates.get(String(host))
-  return slot!=null&&nearDoor(camera.position.x,camera.position.z,offset,slot)&&!table.busy&&!tea.busy&&!delivery.placing
+  if(slot==null||districtInterior||table.busy||tea.busy||delivery.placing||seated())return false
+  const a=layout.districtHomes.get(String(host))?.address
+  return a?districtDoorNear(a,camera.position.x+offset,camera.position.z):nearDoor(camera.position.x,camera.position.z,offset,slot)
 }
 export function enterHouse(){
   if(!layout)return false
-  taxi.abort()
-  delete camera.userData.seat
-  windowOpen=true
-  // neighborhood() has already rebased the camera. Preserve its exact
-  // position, height, view direction and joystick velocity at the threshold.
+  taxi.abort();delete camera.userData.seat;windowOpen=true
+  if(activeDistrict&&!districtInterior){
+    const p=toRoom(activeDistrict,camera.position.x+offset,camera.position.z,camera.rotation.y)
+    if(Math.abs(p.x)>.8||p.z<3.2||p.z>4.5)return false
+    districtMode(true)
+    camera.position.set(p.x,camera.position.y,3.29);camera.rotation.y=p.yaw
+    guestEntered=layout.homeAt!==layout.origin
+    showNeighbors([])
+  }
   door.rotation.y=doorOpen?-Math.PI/2:0
   stream(true)
   return true
 }
-const door=group(-.9,0,3)
+const door=group(-.9,0,3,interiorRoot)
 for(let i=0;i<9;i++)box(.1+i*.2,1.24,0,.195,2.48,.1,i%2?wood:'#703437',door)
 for(const y of [.23,2.26])box(.9,y,0,1.8,.12,.14,dark,door)
 box(1.55,1.18,0,.12,.12,.27,gold,door)
 door.userData.action='door'
 const panes=[-1,1].map(s=>{
-  const hinge=group(s,1.736,-2.97)
+  const hinge=group(s,1.736,-2.97,interiorRoot)
   hinge.rotation.y=s*1.48
   hinge.userData.action='window'
   for(let i=0;i<5;i++)box(-s*(.1+i*.2),0,0,.196,1.96,.06,wood,hinge)
@@ -472,7 +637,7 @@ build(door,b=>{
     for(const y of [.5,1.22,1.94])jewel(b,.18+i*.36,y,s*.102,.148,i%2?blue:dark)
   }
 })
-export const delivery=mail(scene,camera,canvas)
+export const delivery=mail(interiorRoot,camera,canvas)
 const sky=heavens(scene)
 let doorOpen=false,windowOpen=true
 export function update(data){
@@ -485,7 +650,8 @@ export function setDoorOpen(open){doorOpen=!!open;return doorOpen}
 export function toggle(which){
   if(which==='window')return windowOpen=!windowOpen
   // Opening is always safe; only prevent closing on the player's body.
-  if(doorOpen&&Math.abs(camera.position.z-3)<.27 && Math.abs(camera.position.x)<1)return null
+  const pos=activeDistrict&&!districtInterior?toRoom(activeDistrict,camera.position.x+offset,camera.position.z):camera.position
+  if(doorOpen&&Math.abs(pos.z-3)<.27 && Math.abs(pos.x)<1)return null
   return doorOpen=!doorOpen
 }
 const advance=controls(canvas,camera,delivery,hit,free)
@@ -499,7 +665,9 @@ function hit(x,y,expected){
   }
   ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
   for(const h of ray.intersectObjects(scene.children)){
-    if(!h.object.visible || h.object.parent.visible===false || h.object.parent.parent?.visible===false)continue
+    let visible=true
+    for(let o=h.object;o;o=o.parent)if(!o.visible){visible=false;break}
+    if(!visible)continue
     for(let o=h.object;o;o=o.parent){
       if(o.userData.action){
         const action=o.userData.action
@@ -552,6 +720,21 @@ function guestExitDoor(){
   return !!layout&&layout.homeAt!==layout.origin&&guestEntered&&camera.position.z<3.35&&camera.position.z>1.8&&Math.abs(camera.position.x)<1.1
 }
 function free(x,z){
+  if(districtInterior&&activeDistrict){
+    const passage=doorOpen||guestExitDoor()
+    if(z>=3.35){
+      if(passage&&Math.abs(x)<.68&&!districtExitPending){
+        districtExitPending=true
+        queueMicrotask(()=>{districtExitPending=false;exitDistrict(x,z)})
+      }
+      return false
+    }
+    if(z< -2.26||Math.abs(x)>4.09)return false
+    if(Math.abs(z-3)<.28&&(!passage||Math.abs(x)>.68))return false
+    if(passage&&Math.abs(x+.9)<.24&&z>2.8)return false
+    return !obstacles.slice(0,exteriorObstacleStart).some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
+  }
+  if(cityEnabled&&layout&&z>12.24&&cityZone(x+offset,z,layout.districtMax))return districtFree(x,z)
   if(layout&&camera.position.z>=3.35&&z<3.35){
     const at=Math.round((x+offset)/10),home=layout.homes.get(at)
     if(home&&!home.inside){
@@ -613,13 +796,19 @@ renderer.setAnimationLoop(now=>{
   const ease=(a,b)=>still?b:T.MathUtils.damp(a,b,9,dt)
   door.rotation.y=ease(door.rotation.y,doorOpen||guestExitDoor()?-Math.PI/2:0)
   for(const [at,house] of built)if(house.remoteDoor)house.remoteDoor.rotation.y=ease(house.remoteDoor.rotation.y,layout.homes.get(at)?.open?-Math.PI/2:0)
+  for(const [id,h] of cityHouses)if(h.remoteDoor)h.remoteDoor.rotation.y=ease(h.remoteDoor.rotation.y,layout.districtHomes.get(id)?.open?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
   const time=readClock(Date.now()+serverOffset)
   if(displayTime.textContent!==time.label)displayTime.textContent=time.label
   if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
-  weather?.(camera.position,still?0:ms*.001,time,table.fire.on)
+  const view=worldView(),viewPosition=districtInterior?new T.Vector3(view.x-offset,camera.position.y,view.z):camera.position
+  weather?.(viewPosition,still?0:ms*.001,time,table.fire.on)
+  for(const t of cityTiles.values())t.camp(viewPosition,still?0:ms*.001)
+  const area=cityEnabled&&layout?districtAt(view.x,view.z,layout.districtMax):null
+  const locationLabel=document.querySelector('#districtLocation')
+  if(locationLabel){const text=area?area.label:view.z>23?'مسیر بین محله‌ها':'محلهٔ انارستان';if(locationLabel.textContent!==text)locationLabel.textContent=text}
   clock.value=still?0:ms*.001
   drawWorld(prefs.quality)
   if(!tea.busy&&!table.busy)delivery.overlay(renderer)

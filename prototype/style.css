@@ -390,3 +390,5 @@ html.pwa-required body>:not(#installGate):not(script):not(style):not(link){displ
 #gameDialog[open],#taxiPhone[open]{cursor:auto}#gameDialog input,#gameDialog textarea,#gameDialog select{touch-action:auto}#gameDialogContent{min-width:0}#gameDialogContent:empty{display:none}
 
 .key-guide{display:grid;grid-template-columns:minmax(75px,auto) 1fr;gap:7px 12px;align-items:center;text-align:right}.key-guide dt,.key-guide dd{margin:0}.key-guide kbd{display:inline-block;direction:ltr;font:12px monospace;background:#221a2d;border:1px solid #d5ab73;border-radius:6px;padding:4px 7px;color:#ffe4aa;white-space:normal}
+
+#districtLocation{position:fixed;top:max(59px,calc(env(safe-area-inset-top) + 52px));right:max(2%,env(safe-area-inset-right));padding:5px 10px;background:#1b172be0;border:1px solid #e6b17066;border-radius:8px;color:#ffe4aa;font-size:12px;pointer-events:none;z-index:2}body:has(#menu:not([hidden])) #districtLocation,body.photo #districtLocation,body.placing #districtLocation{display:none}

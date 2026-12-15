@@ -5,7 +5,8 @@ import {colors} from './winter.js'
 import {taxiRequest,taxiAction,taxiInfo,requestCampSeat,confirmCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
-import {CAMPS} from './city.js'
+import {allCamps} from './city.js'
+import {DISTRICTS,cityBlocks,districtAddress,LEGACY_THROUGH} from './districts.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('#gameDialog'),form=dialog.querySelector('#gameForm'),dialogContent=form.querySelector('#gameDialogContent'),dialogTitle=form.querySelector('#gameDialogTitle')
@@ -330,7 +331,7 @@ async function use(kind){
   const [type,id]=kind.split(':')
   if(type==='entry'||type==='walkEntry'){
     const target=Number(id)
-    if(target===state.actor&&Number(state.home??state.actor)===state.actor)return use('door')
+    if(target===state.actor&&Number(state.home??state.actor)===state.actor)return type==='walkEntry'?enterHouse():use('door')
     if(type==='walkEntry')return enterVisit(target)
     return note(state.doors?.[target]?'از در باز عبور کن.':'در خانه بسته است.')
   }
@@ -528,16 +529,17 @@ document.addEventListener('teaDrop',()=>play('drop'))
 async function visit(destination){
   if(!state||busy)return
   if(state.home!==state.actor){
-    await leaveVisit()
-    if(state.home!==state.actor)return
+    $('#routeNote').textContent='ابتدا از خانهٔ مهمان بیرون بیا.';return
   }
   const target=Number(destination)
   if(destination!=='home'&&destination!=='square'&&(!Number.isSafeInteger(target)||!state.homes[target])){
     $('#routeNote').textContent='پلاک پیدا نشد.'
     return
   }
-  if(!travel(destination==='square'?'square':destination==='home'||target===state.actor?'home':String(target))){
-    $('#routeNote').textContent='مقصد پیدا نشد یا هنوز مشغول کاری هستی.'
+  const place=destination==='square'?'square':destination==='home'||target===state.actor?'home':String(target)
+  const label=place==='square'?'میدان انار':place==='home'?'خانهٔ من':state.homes[target]
+  if(!(hosted?taxiRequest(place,label):travel(place))){
+    $('#routeNote').textContent='ابتدا از خانه بیرون بیا و مطمئن شو سفر یا کار دیگری فعال نیست.'
     return
   }
   $('#routes').open=false
@@ -553,10 +555,16 @@ const phone=$('#taxiPhone'),phoneSearch=$('#taxiSearch'),phoneList=$('#taxiDesti
 const normalizeTaxi=s=>String(s).trim().toLowerCase().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)&15)).replace(/ي/g,'ی').replace(/ك/g,'ک')
 function renderTaxiDestinations(){
   if(!state)return
-  const choices=[{id:'home',name:'خانهٔ من',detail:'پلاک '+state.actor},
-    {id:'square',name:'میدان انار',detail:'مرکز کوچه'},
-    ...CAMPS.map(c=>({id:'camp:'+c.id,name:c.name,detail:'دورهمی یلدایی'})),
-    ...Object.entries(state.homes).filter(([id])=>Number(id)!==state.actor).map(([id,name])=>({id,name,detail:'پلاک '+id}))]
+  const maxPlate=Math.max(LEGACY_THROUGH,...Object.keys(state.districtHomes||{}).map(Number))
+  const homeDetail=id=>{
+    const a=state.districtHomes?.[id]===1?districtAddress(Number(id)):null
+    return 'پلاک '+id+' • '+(a?DISTRICTS[a.index].name:'انارستان')
+  }
+  const choices=[{id:'home',name:'خانهٔ من',detail:homeDetail(state.actor)},
+    {id:'square',name:'میدان انار',detail:'مرکز شهر'},
+    ...cityBlocks(maxPlate).map(b=>({id:'district:'+b.id+':'+b.tier,name:b.label+(b.tier?' '+(b.tier+1):''),detail:'مرکز محله • ظرفیت ۳۲ خانه'})),
+    ...allCamps(maxPlate).map(c=>({id:'camp:'+c.id,name:c.name,detail:'دورهمی یلدایی'})),
+    ...Object.entries(state.homes).filter(([id])=>Number(id)!==state.actor).map(([id,name])=>({id,name,detail:homeDetail(id)}))]
   const query=normalizeTaxi(phoneSearch.value)
   const filtered=choices.filter(c=>normalizeTaxi(c.name+' '+c.detail).includes(query))
   phoneList.replaceChildren()

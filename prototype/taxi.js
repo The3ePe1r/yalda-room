@@ -1,6 +1,6 @@
 import * as T from './three.module.js'
 import {build,group,wood,dark,gold} from './models.js'
-import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip} from './city.js'
+import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip,taxiRoute,taxiPosition,nearestCityRoad} from './city.js'
 import {roadCenter} from './street.js'
 
 // Low-poly pixel sedan, open sightlines from the passenger seat.
@@ -63,14 +63,12 @@ export function taxiController(scene,camera,offset,free,notify,sound){
   const passenger=new T.Vector3(),step=new T.Vector3()
   function worldPoint(x,y,z,out){return out.set(x,y,z).applyAxisAngle(new T.Vector3(0,1,0),root.rotation.y).add(root.position)}
   function atCurb(){
-    const x=root.position.x,z=root.position.z
-    // Pick a walkable curb on the opening side; the second choice is the other side.
-    const preferred=Math.sign(Math.sin(root.rotation.y))*-side||1
-    for(const sign of [preferred,-preferred])for(const d of [1.8,2.05,1.45]){
-      const zz=z+sign*d
-      if(free(x,zz))return new T.Vector3(x,1.59,zz)
+    const x=root.position.x,z=root.position.z,dx=Math.cos(root.rotation.y),dz=-Math.sin(root.rotation.y)
+    for(const s of [side,-side])for(const d of [1.8,2.05,1.45,2.5]){
+      const xx=x+dx*s*d,zz=z+dz*s*d
+      if(free(xx,zz))return new T.Vector3(xx,1.59,zz)
     }
-    return new T.Vector3(x,1.59,z+preferred*1.35)
+    return new T.Vector3(x,1.59,z)
   }
   function finish(message,emergency=false){
     if(emergency&&camera.userData.taxiRide)camera.position.copy(atCurb())
@@ -80,13 +78,23 @@ export function taxiController(scene,camera,offset,free,notify,sound){
     if(message)notify(message)
   }
   function request(pickup,destination,min,max,name){
-    if(trip||![pickup,destination,min,max].every(Number.isFinite)||min>=max)return false
-    pickup=clamp(pickup,min+.65,max-.65)
-    destination=clamp(destination,min+.65,max-.65)
-    const direction=Math.sign(destination-pickup)||1
-    let spawn=clamp(pickup-direction*15,min+.65,max-.65)
-    if(Math.abs(spawn-pickup)<4)spawn=clamp(pickup+direction*15,min+.65,max-.65)
-    trip=makeTaxiTrip(spawn,pickup,destination)
+    if(trip||![min,max].every(Number.isFinite)||min>=max)return false
+    if(typeof pickup==='number'&&typeof destination==='number'){
+      pickup=clamp(pickup,min+.65,max-.65);destination=clamp(destination,min+.65,max-.65)
+      const direction=Math.sign(destination-pickup)||1
+      let spawn=clamp(pickup-direction*15,min+.65,max-.65)
+      if(Math.abs(spawn-pickup)<4)spawn=clamp(pickup+direction*15,min+.65,max-.65)
+      trip=makeTaxiTrip(spawn,pickup,destination)
+    }else{
+      if(!pickup||!destination||![pickup.x,pickup.z,destination.x,destination.z].every(Number.isFinite))return false
+      const maxPlate=Math.max(pickup.maxPlate||0,destination.maxPlate||0)
+      pickup={...nearestCityRoad(pickup,maxPlate),maxPlate}
+      destination={...nearestCityRoad(destination,maxPlate),maxPlate}
+      let route=taxiRoute(pickup,destination)
+      if(route.length<6)route=taxiRoute(pickup,{x:pickup.x+15,z:pickup.z,maxPlate})
+      const spawn={...taxiPosition(route,Math.min(15,route.length)),maxPlate}
+      trip=makeTaxiTrip(spawn,pickup,destination)
+    }
     label=name
     const pose=taxiTripPose(trip)
     root.position.set(pose.x-offset(),0,pose.z)

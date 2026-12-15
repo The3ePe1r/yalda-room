@@ -900,3 +900,32 @@ test('new district taxi routes are connected, remain on the walkable map, and pr
   assert.equal(updatePresence([],{actor:101,name:'A'},p,1000).campSeat,s.id)
   assert.equal(updatePresence([],{actor:101,name:'A'},{x:500,z:500,yaw:0},1000),undefined)
 })
+
+test('city collision footprints, civic landmarks and both door orientations agree with the rendered lot grid',async()=>{
+  const {districtLot,districtLotAt,cityBlock,fromRoom,toRoom,districtDoorNear,districtLandmarkSolid,cityCamp,cityZone}=await import('./districts.js')
+  for(let k=0;k<4;k++){
+    const block=cityBlock(k),camp=cityCamp(k)
+    assert.ok(cityZone(block.x,block.z))
+    assert.ok(districtLandmarkSolid(camp.x,camp.z))
+    for(let i=0;i<32;i++){
+      const a=districtLot(k,0,i),inner=fromRoom(a,0,2.9),outer=fromRoom(a,0,3.7)
+      assert.equal(districtLotAt(inner.x,inner.z)?.slot,i)
+      assert.equal(districtLotAt(outer.x,outer.z),null)
+      assert.ok(districtDoorNear(a,outer.x,outer.z))
+      assert.equal(districtDoorNear(a,outer.x+2,outer.z),false)
+      assert.ok(Math.abs(toRoom(a,outer.x,outer.z).z-3.7)<1e-8)
+    }
+  }
+})
+test('new district rendering uses a shared exterior frame, public routes, and only marked homes',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const room=read('./room.js'),ui=read('./ui.js'),build=read('./build-live.js')
+  assert.match(room,/districtInterior&&activeDistrict\?fromRoom/)
+  assert.match(room,/exteriorRoot\.rotation\.y=inside\?-activeDistrict\.yaw:0/)
+  assert.match(room,/districtLotAt\(worldX,z,layout\.districtMax\)/)
+  assert.match(room,/doorwayAction\('walkEntry:'\+h\.id\)/)
+  assert.match(ui,/type==='walkEntry'\?enterHouse\(\):use\('door'\)/)
+  assert.match(ui,/hosted\?taxiRequest\(place,label\):travel\(place\)/)
+  assert.match(build,/'districts'/)
+})

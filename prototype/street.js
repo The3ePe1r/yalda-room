@@ -1,4 +1,4 @@
-import {districtAddress,cityWalkable,LEGACY_THROUGH} from './districts.js'
+import {districtAddress,cityWalkable,LEGACY_THROUGH,lotKey} from './districts.js'
 // Alternate left and right from the first lot, without moving existing homes.
 export function lot(index){
   return index===0?0:Math.ceil(index/2)*(index%2?-1:1)
@@ -7,7 +7,7 @@ export function street(data){
   const homes=new Map(),plates=new Map(),districtHomes=new Map()
   let districtMax=LEGACY_THROUGH
   // Keep the square accessible before the first homes opposite it are built.
-  let left=0,right=3
+  let left=0,right=data.live?5:3
   const home=Number(data.home??data.actor)
   Object.entries(data.homes).forEach(([id,name],index)=>{
     const at=lot(data.live?Number(id)-101:index)
@@ -19,7 +19,7 @@ export function street(data){
     left=Math.min(left,at)
     right=Math.max(right,at)
   })
-  return {homes,plates,districtHomes,districtMax,left,right,origin:plates.get(String(data.actor)),home,homeAt:plates.get(String(home))}
+  return {homes,plates,districtHomes,districtByLot:new Map([...districtHomes.values()].map(h=>[lotKey(h.address),h])),districtMax,left,right,origin:plates.get(String(data.actor)),home,homeAt:plates.get(String(home))}
 }
 // Rebase the active room without changing the player's world position.
 export function rebaseX(x,oldOffset,newOffset){return x+oldOffset-newOffset}

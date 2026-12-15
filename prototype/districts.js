@@ -106,3 +106,32 @@ export function cityCamp(index,tier=0){
   return {id,name:'کمپ '+b.name+(tier?' '+(tier+1):''),kind:index===1?'logs':'rug',x,z,
     seats:[-1,1].map((s,i)=>({id:id+'-'+i,x,z:z+s*1.17,yaw:s<0?Math.PI:0}))}
 }
+
+export function districtAt(x,z,maxPlate=LEGACY_THROUGH){
+  if(!Number.isFinite(x)||!Number.isFinite(z))return null
+  const row=Math.round((z-FIRST_ROW_Z)/ROW_STEP)
+  if(row<0||row>=tierCount(maxPlate)*2||Math.abs(z-FIRST_ROW_Z-row*ROW_STEP)>BLOCK_HALF_Z)return null
+  const col=Math.abs(x+16)<=BLOCK_HALF_X?0:Math.abs(x-96)<=BLOCK_HALF_X?1:-1
+  if(col<0)return null
+  return cityBlock(col*2+row%2,Math.floor(row/2))
+}
+export function lotKey(a){return a.index+':'+a.tier+':'+a.slot}
+export function districtLotAt(x,z,maxPlate=LEGACY_THROUGH){
+  const block=districtAt(x,z,maxPlate)
+  if(!block)return null
+  for(let i=0;i<BLOCK_CAPACITY;i++){
+    const a=districtLot(block.index,block.tier,i),p=toRoom(a,x,z)
+    if(Math.abs(p.x)<4.88&&p.z>=-3.55&&p.z<3.35)return a
+  }
+  return null
+}
+export function districtLandmarkSolid(x,z,maxPlate=LEGACY_THROUGH){
+  const b=districtAt(x,z,maxPlate)
+  if(!b)return false
+  const camp=cityCamp(b.index,b.tier)
+  if(Math.abs(x-camp.x)<.61&&Math.abs(z-camp.z)<.61)return true
+  if(camp.seats.some(s=>Math.abs(x-s.x)<.6&&Math.abs(z-s.z)<.48))return true
+  // Each neighborhood has one distinctive public landmark and two planters.
+  return Math.abs(x-(b.x-9))<2.1&&Math.abs(z-b.z)<2.1||
+    [b.x-16,b.x+16].some(cx=>Math.abs(x-cx)<.8&&Math.abs(z-b.z)<.8)
+}

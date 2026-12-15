@@ -1,6 +1,7 @@
 import {mist} from './effects.js'
 import {roadSamples,ROAD_STEP} from './street.js'
 import {CAMPS} from './city.js'
+import {districtLot,BLOCK_CAPACITY,lotKey} from './districts.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
@@ -393,7 +394,7 @@ function road(b,origin,left,right){
 }
 
 // Small, deliberately asymmetric camps: no geometry in the through-road.
-function campScene(land,camp,offset,solid){
+export function campScene(land,camp,offset,solid){
   const root=group(land,camp.x,0,camp.z)
   const rug=camp.kind==='rug'
   build(root,b=>{
@@ -460,8 +461,8 @@ function campScene(land,camp,offset,solid){
   const glow=new T.PointLight(0xff9d54,2.2,3.7)
   glow.position.set(0,.52,0);root.add(glow)
   let crackleAt=-1
-  return (pos,t)=>{
-    root.visible=Math.abs(pos.x-(camp.x+land.position.x))<55
+  const animate=(pos,t)=>{
+    root.visible=Math.hypot(pos.x-(camp.x+land.position.x),pos.z-camp.z)<65
     const close=Math.hypot(pos.x-camp.x-land.position.x,pos.z-camp.z)<4.4
     glow.intensity=root.visible?(2.2+.22*Math.sin(t*7)):0
     if(t&&close&&t-crackleAt>3.5&&!document.hidden){
@@ -480,9 +481,11 @@ function campScene(land,camp,offset,solid){
       p.scale.setScalar(Math.max(.12,1-f))
     }
   }
+  animate.root=root
+  return animate
 }
 
-export function landscape(scene,offset,solid,vents){
+export function landscape(scene,offset,solid,vents,cityEnabled=false){
   const rnd=random(451)
   scene.background=new T.Color('#14204e')
   scene.fog=new T.FogExp2('#586799',.022)
@@ -507,6 +510,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<32;j++){
       const x=rnd()*148-74,z=(j%2?1:-1)*(37+rnd()*25),h=z<0?4+rnd()*5:8+rnd()*11
+      if(cityEnabled&&z>0&&x>-95&&x<172)continue
       for(let i=0;i<12;i++){
         const w=(13-i)*1.61
         b(x+i*.18,h*(i+.5)/12,z,w,h/12+.05,w,i>8?snow:'#475587',0,.78)
@@ -514,7 +518,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<90;j++){
       const x=rnd()*123-61,z=j%2?-13-rnd()*23:24+rnd()*14,h=z<0?1.3+rnd()*.85+Math.abs(z)*.04:2+rnd()*4+Math.abs(z)*.08
-      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19)continue
+      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || cityEnabled&&z>0&&x>-95&&x<172)continue
       b(x,h/2,z,4,h,4,plaster[j%5])
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
@@ -543,7 +547,7 @@ export function landscape(scene,offset,solid,vents){
     // The street continues into streamed lots beyond the original boundaries.
   })
   for(let i=-7;i<=7;i++){
-    if(i>=1&&i<=3)continue
+    if(i>=1&&i<=3||cityEnabled&&i===4)continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
   for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
@@ -655,11 +659,12 @@ export function extension(tile,slot){
 
 // The horizon is streamed independently of occupied lots, with a continuous
 // snowy ground slab and layered distant ridges on both sides of the road.
-export function scenery(tile,slot){
+export function scenery(tile,slot,cityEnabled=false){
   const rnd=random(Math.imul(slot,1597334677)^451)
   build(tile,b=>{
     b(0,-.43,3,10,.80,185,'#a8b9dc')
     for(const side of [-1,1]){
+      if(cityEnabled&&side>0&&slot*10>=-90&&slot*10<=170)continue
       for(let k=0;k<2;k++){
         const x=-3+k*6+(rnd()-.5)*3,z=side*(39+rnd()*22)
         const h=side<0?5+rnd()*6:9+rnd()*11
@@ -729,5 +734,117 @@ export function vacantPlot(root,at){
       pine(b,i*1.79,1.7-rnd()*1.7,3.8+rnd()*3)
       pine(b,i*1.8+.45,2.38,1.18+rnd()*1.1)
     }
+  })
+}
+
+// The new blocks are rendered in shared world coordinates. Vacant houses
+// remain closed until the server assigns a real plate; they never impersonate
+// another player. Occupied lots use the full interactive house geometry.
+export function districtGround(root,block,occupied){
+  const {x,z,index,color}=block,style=block.style
+  const rnd=random(10231+index*7919+block.tier*137)
+  build(root,b=>{
+    b(x,-.45,z,104,.82,60,'#a8b9dc')
+    b(x,.005,z,102,.05,12,style==='moon'?'#9caecb':style==='woodland'?'#a0b7ba':'#b09eb0')
+    // Central public plaza: four genuinely different silhouettes.
+    const cx=x-9
+    b(cx,.035,z,4.2,.13,4.2,'#777d9b')
+    if(style==='woodland'){
+      pine(b,cx,z,6.6)
+      for(const s of [-1,1])b(cx+s*1.6,.34,z,.3,.68,2.4,wood)
+    }else if(style==='bazaar'){
+      for(const s of [-1,1])for(const t of [-1,1]){
+        b(cx+s*1.65,1.55,z+t*1.65,.18,3.1,.18,dark)
+        lamp(b,cx+s*1.65,2.65,z+t*1.65,.36)
+      }
+      for(let j=0;j<8;j++)b(cx,3.15+j*.12,z,3.9-j*.42,.16,3.9-j*.42,j%2?gold:color)
+      b(cx,.9,z,2.7,.3,2.7,wood)
+    }else if(style==='moon'){
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4
+        b(cx+Math.sin(a)*1.26,.27,z+Math.cos(a)*1.26,.85,.5,.5,'#91a7cc',0,a)
+      }
+      for(let i=0;i<9;i++){
+        const a=i*Math.PI/8
+        b(cx+Math.cos(a)*1.05,1.13+Math.sin(a)*1.4,z,.37,.45,.46,'!#a7c7f5',a)
+      }
+    }else{
+      for(const s of [-1,1])b(cx+s*1.62,1.45,z,.34,2.9,.65,color)
+      for(let i=0;i<9;i++){const a=i*Math.PI/8;b(cx+Math.cos(a)*1.58,2.65+Math.sin(a)*1.2,z,.49,.43,.68,i%2?wood:color,a)}
+      b(cx,.35,z,2.2,.65,1.8,blue)
+      for(let j=0;j<5;j++)jewel(b,cx-.8+j*.4,.79,z,.2,red)
+    }
+    for(const dx of [-16,16]){
+      b(x+dx,.23,z,1.2,.45,1.2,wood)
+      if(style==='woodland')pine(b,x+dx,z,3.8)
+      else{b(x+dx,.63,z,.86,.54,.86,color);lamp(b,x+dx,1.22,z,.34)}
+    }
+    // Closed plots are visibly unoccupied. Actual entrances use the same
+    // door plane and width, so allocating a lot never changes a road.
+    for(let i=0;i<BLOCK_CAPACITY;i++){
+      const a=districtLot(index,block.tier,i)
+      if(occupied.has(lotKey(a)))continue
+      const s=a.side==='south'?-1:1,depth=a.z-s*3,h=2.85+rnd()*.42
+      const facade=[color,'#b17f79','#b6a098','#8c879e'][i%4]
+      b(a.x,h/2,depth,8.85,h,5.95,facade)
+      b(a.x,.22,depth,9.0,.43,6.08,dark)
+      const roofColor=style==='woodland'?'#346064':style==='moon'?'#586e99':style==='bazaar'?'#a36543':'#824352'
+      const levels=style==='woodland'?8:style==='moon'?5:style==='bazaar'?3:1
+      for(let j=0;j<levels;j++){
+        const w=9.4-j*(8.4/levels)
+        b(a.x,h+.13+j*.22,depth,w,.23,6.48,roofColor)
+        b(a.x,h+.28+j*.22,depth,w+.04,.10,6.52,snow)
+      }
+      b(a.x,1.13,a.z+s*.09,1.62,2.26,.19,dark)
+      for(let j=-3;j<=3;j++)b(a.x+j*.21,1.1,a.z+s*.2,.2,2.1,.12,wood)
+      b(a.x+.58*s,1.07,a.z+s*.29,.09,.11,.11,gold)
+      for(const side of [-1,1]){
+        const wx=a.x+side*2.7
+        b(wx,1.68,a.z+s*.13,1.48,1.35,.2,dark)
+        b(wx,1.68,a.z+s*.25,1.17,1.06,.07,style==='moon'?'!#97b4da':'#676075')
+        for(const j of [-.35,.35])b(wx+j,1.68,a.z+s*.30,.055,1.13,.08,wood)
+        b(wx,1.57,a.z+s*.30,1.22,.056,.08,wood)
+        b(wx,2.46,a.z+s*.18,1.78,.11,.45,snow)
+        if(style==='bazaar')lamp(b,wx,2.53,a.z+s*.44,.34)
+      }
+      // A neutral boarded plaque distinguishes a vacant plot from a player.
+      b(a.x,2.54,a.z+s*.24,1.85,.38,.12,wood)
+      b(a.x,2.54,a.z+s*.32,1.55,.075,.05,'#b59d89')
+      if(style==='courtyard')for(let j=-4;j<=4;j++)b(a.x+j*.89,h-.08,a.z+s*.12,.38,.2,.16,j%2?gold:blue)
+    }
+  })
+}
+export function districtRoadGeometry(root,roads){
+  build(root,b=>{
+    for(const {a,b:end} of roads){
+      const x=(a.x+end.x)/2,z=(a.z+end.z)/2,dx=Math.abs(a.x-end.x),dz=Math.abs(a.z-end.z)
+      const vertical=dz>dx
+      b(x,-.45,z,vertical?8.2:dx+.2,.82,vertical?dz+.2:8.2,'#a8b9dc')
+      b(x,.035,z,vertical?5.8:dx+.18,.075,vertical?dz+.18:5.8,'#8089a7')
+      for(const s of [-1,1]){
+        b(x+(vertical?s*3.13:0),.04,z+(vertical?0:s*3.13),vertical?.28:dx+.2,.14,vertical?dz+.2:.28,snow)
+      }
+      const len=Math.max(dx,dz)
+      for(let u=3;u<len-2;u+=6)b(vertical?x:Math.min(a.x,end.x)+u,.079,vertical?Math.min(a.z,end.z)+u:z,vertical?.10:2.5,.018,vertical?2.5:.10,'#c7c2ae')
+    }
+  })
+}
+export function districtHouseStyle(root,style){
+  build(root,b=>{
+    if(style==='woodland')for(let i=0;i<7;i++){
+      const w=9.5-i*1.28
+      b(0,4.0+i*.26,-3,w,.27,6.75,'#386064')
+      b(0,4.18+i*.26,-3,w+.04,.10,6.79,snow)
+    }
+    else if(style==='bazaar'){
+      for(let i=-4;i<=4;i++)lamp(b,i*.92,3.08,.46,.28)
+      b(0,3.75,.28,9.32,.19,.28,'#bf985b')
+    }else if(style==='moon'){
+      for(const s of [-1,1]){
+        b(s*3.58,4.12,-2.5,1.15,.42,3.4,'#62759b')
+        for(let i=0;i<4;i++)b(s*3.58,4.32+i*.17,-2.5,1.18-i*.23,.18,3.42-i*.54,snow)
+        b(s*3.58,2.1,.44,.17,.9,.13,'!#a8c8ed')
+      }
+    }else for(let i=-5;i<=5;i++)jewel(b,i*.73,3.55,.31,.14,i%2?red:gold)
   })
 }
