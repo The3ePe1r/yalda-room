@@ -392,3 +392,139 @@ html.pwa-required body>:not(#installGate):not(script):not(style):not(link){displ
 .key-guide{display:grid;grid-template-columns:minmax(75px,auto) 1fr;gap:7px 12px;align-items:center;text-align:right}.key-guide dt,.key-guide dd{margin:0}.key-guide kbd{display:inline-block;direction:ltr;font:12px monospace;background:#221a2d;border:1px solid #d5ab73;border-radius:6px;padding:4px 7px;color:#ffe4aa;white-space:normal}
 
 .camp-track-list{display:grid;gap:8px}.camp-track-list button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:right;padding:10px 12px}.camp-track-list button small{opacity:.8}.camp-track-list button[aria-pressed=true]{border-color:#e9b46b;background:#674034}#campVolume{width:100%;accent-color:#e9b46b}#campMusicStatus{font-size:.88rem;min-height:1.5em}
+
+
+/* Original Anar-night UI polish: same palette, ornaments and lettering. */
+:root{--ui-height:100dvh;--ui-top:max(12px,env(safe-area-inset-top));--ui-bottom:max(12px,env(safe-area-inset-bottom));--ui-left:max(12px,env(safe-area-inset-left));--ui-right:max(12px,env(safe-area-inset-right));--panel-height:calc(var(--ui-height) - var(--ui-top) - var(--ui-bottom))}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #87dfce;outline-offset:2px}
+button:disabled{opacity:.55;cursor:default;transform:none}
+button,summary{line-height:1.55}
+header{top:var(--ui-top);left:var(--ui-left);right:var(--ui-right);max-width:none;gap:7px;align-items:stretch}
+header>span:first-child{min-width:0;max-width:min(38vw,290px);grid-template-columns:36px minmax(0,1fr);align-content:center;white-space:normal}
+header #name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;line-height:1.55}
+header #plate{font-size:11px;line-height:1.5;white-space:nowrap}
+header #time{display:flex;align-items:center;justify-content:center;white-space:nowrap;font-variant-numeric:tabular-nums;padding-inline:12px}
+header>button{flex:none;min-height:42px}
+#taxiPhoneButton{gap:5px;padding-inline:10px}
+#taxiPhoneButton .taxi-label{font-size:13px}
+#social{top:calc(var(--ui-top) + 60px);right:var(--ui-right);display:flex;flex-wrap:wrap;gap:5px;max-width:45vw;align-items:center}
+#social button{min-height:35px;font-size:12px;line-height:1.6}
+#micLevel{flex-basis:100%;margin:1px 0}
+#feed{top:calc(var(--ui-top) + 112px);right:var(--ui-right);max-width:min(36vw,340px)}
+#feed div{line-height:1.7;padding:6px 10px}
+#note{max-width:min(86vw,440px);padding:9px 14px;line-height:1.7;overflow-wrap:anywhere;z-index:6}
+#menu{padding:var(--ui-top) var(--ui-right) var(--ui-bottom) var(--ui-left);align-items:center}
+#menu article{max-height:var(--panel-height);max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#menu #releaseLabel{font-size:9px;opacity:.72;margin:4px 0}
+#menu #welcome{overflow-wrap:anywhere}
+#menu summary{padding-inline:7px;border-radius:8px;gap:10px}
+#menu summary:hover{background:#ffcf9209}
+#menu details[open] summary{position:sticky;top:0;background:#291b30;z-index:1}
+#menu #privateKey{direction:ltr;text-align:left}
+#menu #privateKey::placeholder{direction:rtl;text-align:right}
+#gameDialog,#taxiPhone{max-width:calc(100vw - var(--ui-left) - var(--ui-right));max-height:var(--panel-height);margin:auto;overscroll-behavior:contain}
+#gameDialog{overflow:hidden;padding:0}
+#gameForm{display:flex;flex-direction:column;align-items:stretch;min-height:0;max-height:var(--panel-height);padding:clamp(12px,3vw,22px);gap:10px;overflow:hidden}
+.dialog-heading{display:flex;justify-content:center;align-items:center;gap:10px;flex:none;padding:0 0 8px;border-bottom:1px solid #e8ad682d;min-width:0}
+.dialog-heading img{flex:none;width:36px;height:36px}
+#gameDialogTitle{font-size:clamp(21px,4vw,27px);line-height:1.5;margin:0;overflow-wrap:anywhere}
+#gameDialogContent{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#b68357 transparent;padding:2px 3px}
+#gameDialogContent:empty{display:none}
+#gameDialogContent label,#gameDialogContent p{line-height:1.8}
+#gameDialogContent :is(input:not([type=radio],[type=checkbox],[type=range]),textarea,select){max-width:100%;min-width:0;font-size:16px;line-height:1.5}
+#gameDialogContent textarea{min-height:66px;resize:vertical}
+#gameDialogContent .gallery,#gameDialogContent #inventory{max-height:none;overflow:visible}
+#gameDialogContent .shop{min-width:0;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
+#gameDialogContent .wrap{min-width:0}
+#gameDialogContent .addresses{grid-template-columns:repeat(2,minmax(0,1fr))}
+#gameDialogContent .card{min-width:0;overflow-wrap:anywhere;touch-action:pan-y}
+#gameDialogContent .card strong,#gameDialogContent .card small{white-space:normal;overflow-wrap:anywhere}
+#gameDialogContent button{touch-action:pan-y;max-width:100%;overflow-wrap:anywhere}
+#gameForm>[role=alert]{flex:none;margin:0;max-height:4.5em;overflow:auto;line-height:1.5}
+#gameForm>[role=alert]:empty{display:none}
+.dialog-actions{flex:none;display:flex;align-items:stretch;gap:8px;padding-top:8px;border-top:1px solid #e8ad682d}
+.dialog-actions button{flex:1;min-width:0;min-height:44px;margin:0;white-space:normal;touch-action:manipulation;overflow-wrap:anywhere}
+.dialog-actions #close{background:#201729;box-shadow:none}
+#gameDialog[data-panel="inventory"] .dialog-heading img{display:none}
+#gameDialog[data-panel="inventory"] #close{width:auto;flex:1}
+#taxiPhone{overflow:auto;touch-action:pan-y;padding:15px}
+#taxiPhoneClose{flex:none}
+.phone-heading>div{min-width:0}
+#taxiSearch{font-size:16px;touch-action:auto}
+.phone-destinations{max-height:none;overflow:visible;display:grid;grid-template-columns:minmax(0,1fr)}
+.phone-destinations button strong{font:15px/1.6 body;color:#ffe7c0;overflow-wrap:anywhere}
+.phone-destinations button small{font-size:12px;line-height:1.5}
+#taxiStatus{top:calc(var(--ui-top) + 60px);max-width:calc(100vw - var(--ui-left) - var(--ui-right));line-height:1.6}
+#taxiStatusLabel{min-width:0;overflow-wrap:anywhere}
+.taxi-actions button{min-width:0;white-space:normal}
+.camp-track-list button{gap:4px;line-height:1.6}
+.camp-track-list button strong{font:18px title}
+.key-guide{grid-template-columns:minmax(65px,auto) minmax(0,1fr)}
+.key-guide dd{overflow-wrap:anywhere}
+@media(max-height:550px) and (min-width:620px){
+ #menu article:not(:has(>details[open])){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-auto-rows:max-content;align-content:start;column-gap:18px;row-gap:2px}
+ #menu article:not(:has(>details[open])) :is(.brand,#releaseLabel,#welcome,#start,#copyPlate){grid-column:1;grid-row:auto}
+ #menu article:not(:has(>details[open])) #account{grid-column:2;grid-row:1/span 5}
+ #menu article:not(:has(>details[open])) #routes{grid-column:2;grid-row:1}
+ #menu article:not(:has(>details[open])) #settings{grid-column:2;grid-row:2}
+ #menu article:not(:has(>details[open])) #identity{grid-column:2;grid-row:3}
+ #menu article:not(:has(>details[open])) #helpMenu{grid-column:2;grid-row:4}
+ #menu article:has(#account:not([hidden])):not(:has(>details[open])) #settings{grid-column:1;grid-row:6}
+ #menu article:has(#account:not([hidden])):not(:has(>details[open])) #helpMenu{grid-column:2;grid-row:6}
+ #menu article:has(>details[open]){display:block}
+}
+@media(max-height:500px){
+ #menu article{padding:12px 18px}
+ #gameForm{padding:10px 14px;gap:6px}
+ .dialog-heading{padding-bottom:4px}
+ .dialog-heading img{width:26px;height:26px}
+ #gameDialogTitle{font-size:20px}
+ .dialog-actions{padding-top:5px}
+ .dialog-actions button{min-height:38px;padding:5px 10px}
+ #taxiPhone{padding:10px 14px}
+ #social{top:calc(var(--ui-top) + 50px)}
+ #feed{top:calc(var(--ui-top) + 93px)}
+ #taxiStatus{top:calc(var(--ui-top) + 50px)}
+}
+@media(max-width:650px){
+ header{gap:4px}
+ header>span:first-child{grid-template-columns:26px minmax(0,1fr);column-gap:5px;padding:5px 7px;max-width:34vw}
+ header>span:first-child img{width:26px;height:26px}
+ header #name{font-size:12px}header #plate{font-size:10px}
+ header #time{font-size:12px;padding:5px 7px}
+ header>button{padding:6px 8px;font-size:12px;min-width:36px}
+ #taxiPhoneButton{padding-inline:6px}
+ #taxiPhoneButton .taxi-label{font-size:11px}
+ #social button{font-size:11px;padding:5px 8px}
+ #gameDialogContent .gallery{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #gameDialogContent .gallery .art{width:min(100%,72px)}
+ #gameDialogContent .shop{display:block}
+ #gameDialogContent .swatches{gap:3px;padding:8px 2px}
+ #gameDialogContent .swatches em{width:16px;height:16px}
+}
+@media(max-width:420px){
+ #menu article{width:100%;padding:16px}
+ #taxiPhoneButton .taxi-label{display:none}
+ header #name{font-size:11px}
+ #gameDialogContent .addresses{grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr))}
+ #taxiStatus{width:calc(100vw - 32px);top:calc(var(--ui-top) + 99px)}
+}
+@media(pointer:coarse){
+ header>button,#social button{min-height:44px;touch-action:manipulation}
+ .dialog-actions button,.taxi-actions button{min-height:44px}
+ #jump{right:var(--ui-right);bottom:max(15px,env(safe-area-inset-bottom))}
+ #emote,#snowball{bottom:calc(max(15px,env(safe-area-inset-bottom)) + 68px)}
+ #pad{bottom:max(15px,env(safe-area-inset-bottom));left:var(--ui-left)}
+ #note{bottom:calc(max(15px,env(safe-area-inset-bottom)) + 122px);max-width:min(50vw,440px)}
+ body.placing #note{bottom:78px;max-width:82vw}
+ #gameDialogContent input,#gameDialogContent textarea,#taxiSearch{font-size:16px}
+}
+@media(pointer:coarse) and (max-height:390px){
+ #pad{width:96px;height:96px}
+ #stick{width:43px;height:43px}
+ #emote,#snowball{width:44px;height:44px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 57px)}
+ #jump{width:49px;height:49px;bottom:max(12px,env(safe-area-inset-bottom))}
+ #note{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px)}
+}
+body:has(#menu:not([hidden])) :is(header,#social,#feed,#note,#taxiStatus),body.photo :is(header,#social,#feed,#note,#taxiStatus),body.placing :is(header,#social,#feed){display:none}

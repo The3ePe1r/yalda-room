@@ -43,7 +43,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 @media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
 </style><link rel="stylesheet" href="/style.css">
 <canvas></canvas><i></i>
-<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag" title="کیف · I">کیف</button><button id="taxiPhoneButton" aria-label="گوشی تاکسی" title="گوشی تاکسی · M"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10 5h4M10 18.5h4"/></svg><span class="taxi-label">تاکسی</span></button><button id="pause" aria-label="مکث" title="مکث · Esc">مکث</button></header>
+<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag" aria-label="کیف و صندوق" title="کیف · I">کیف</button><button id="taxiPhoneButton" aria-label="گوشی تاکسی" title="گوشی تاکسی · M"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10 5h4M10 18.5h4"/></svg><span class="taxi-label">تاکسی</span></button><button id="pause" aria-label="مکث" title="مکث · Esc">مکث</button></header>
 <aside></aside>
 <div id="social" hidden><button id="chat">گفت‌وگو · T</button><button id="voice" aria-pressed="false">میکروفن · V</button><progress id="micLevel" max="1" value="0" hidden aria-label="شدت صدای ورودی میکروفون"></progress></div><button id="emote" hidden aria-label="حرکات نمایشی" title="حرکات نمایشی · B"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8 3.9a8.5 8.5 0 1 0 4.3 7.5"/><path d="M7.6 13.2c1 1.8 2.5 2.7 4.3 2.7 1.7 0 3.2-.9 4.2-2.7"/><path d="M8.5 9.5h.01m6.7 0h.01" stroke-width="2.4"/><path d="M19 2.5v6m-3-3h6"/></svg></button><button id="snowball" hidden aria-pressed="false" aria-label="برداشتن برف" title="برف‌بازی · F"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4.5l3 3 3-3M9 19.5l3-3 3 3M4.4 10.5l4.1-1.1-1.1-4.1M19.6 13.5l-4.1 1.1 1.1 4.1M4.4 13.5l4.1 1.1-1.1 4.1M19.6 10.5l-4.1-1.1 1.1-4.1"/></svg></button><div id="feed" aria-live="polite"></div><button id="jump" aria-label="پرش" title="Space">↥</button>
 <span id="note" role="status"></span>
@@ -70,7 +70,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
   <article>
     <div class="brand"><img src="/logo.svg" alt="" width="90" height="90"><div><div class="crest">کـوچـهٔ انـار</div>
     <h1 id="headline">یلدانه</h1></div></div><div class="weave"></div>
-    <div id="releaseLabel" dir="ltr">CITY TEST · __YALDANE_RELEASE__</div><div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div>
+    <div id="releaseLabel" dir="ltr">YALDANE · __YALDANE_RELEASE__</div><div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div>
     <div id="account" hidden>
       <div class="modes">
         <button id="newHome" aria-pressed="true" aria-controls="createPane">خانهٔ من</button>
@@ -151,12 +151,12 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     </details>
   </article>
 </main>
-<dialog id="gameDialog"><form id="gameForm"><img width="40" height="40" src="/logo.svg" alt="یلدانه"><h2 id="gameDialogTitle"></h2><section id="gameDialogContent"></section><p role="alert"></p><button class="primary" id="submit">ثبت</button> <button type="button" id="close">برگشت</button></form></dialog>
+<dialog id="gameDialog" aria-labelledby="gameDialogTitle"><form id="gameForm"><div class="dialog-heading"><img width="40" height="40" src="/logo.svg" alt=""><h2 id="gameDialogTitle"></h2></div><section id="gameDialogContent"></section><p role="alert"></p><div class="dialog-actions"><button class="primary" id="submit" type="submit">ثبت</button><button type="button" id="close" autofocus>برگشت</button></div></form></dialog>
 <dialog id="taxiPhone" aria-labelledby="taxiPhoneTitle">
   <div class="phone-notch" aria-hidden="true"></div>
-  <div class="phone-heading"><div><small>خدمات کوچهٔ انار</small><h2 id="taxiPhoneTitle">تاکسی یلدانه</h2></div><button id="taxiPhoneClose" type="button" aria-label="بستن گوشی">×</button></div>
+  <div class="phone-heading"><div><small>خدمات کوچهٔ انار</small><h2 id="taxiPhoneTitle">تاکسی یلدانه</h2></div><button id="taxiPhoneClose" type="button" autofocus aria-label="بستن گوشی">×</button></div>
   <div class="phone-map" aria-hidden="true"><svg viewBox="0 0 250 65" preserveAspectRatio="none"><path d="M0 50 Q45 0 91 32 T180 30 T250 15" fill="none" stroke="#64758a" stroke-width="12"/><path d="M0 50 Q45 0 91 32 T180 30 T250 15" fill="none" stroke="#e9b86b" stroke-width="1.5" stroke-dasharray="4 7"/><circle cx="92" cy="33" r="6" fill="#7de4cd"/><circle cx="181" cy="29" r="6" fill="#ffb75d"/></svg><strong>مسیرت از کوچه می‌گذره.</strong></div>
-  <label for="taxiSearch">کجا می‌خوای بری؟</label><input id="taxiSearch" autocomplete="off" placeholder="نام یا شمارهٔ پلاک">
+  <label for="taxiSearch">کجا می‌خوای بری؟</label><input id="taxiSearch" type="search" autocomplete="off" placeholder="نام یا شمارهٔ پلاک">
   <div id="taxiDestinations" class="phone-destinations"></div>
   <p id="taxiPhoneNote" role="status"></p>
 </dialog>

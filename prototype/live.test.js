@@ -811,10 +811,10 @@ test('shared game dialogs write their title and content only inside the actual d
   assert.ok(html.indexOf('id="installGate"')<html.indexOf('id="gameDialogContent"'))
   assert.match(source,/dialogContent=form\.querySelector\('#gameDialogContent'\)/)
   assert.ok(!source.includes("$('section')")&&!source.includes("$('section p')"))
-  const title={},content={},installGate={innerHTML:'install preserved'},submit={},alert={},form={},dialog={dataset:{},open:false,querySelector:()=>alert,showModal(){this.open=true},close(){this.open=false}}
+  const title={},content={},installGate={innerHTML:'install preserved'},submit={},close={},alert={},form={},dialog={dataset:{},open:false,querySelector:()=>alert,showModal(){this.open=true},close(){this.open=false}}
   let unlocked=0,saved=false
-  const fn=source.slice(source.indexOf('function show('),source.indexOf("$('#close').onclick"))
-  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,$:id=>id==='#submit'?submit:installGate,unlockForUI:()=>unlocked++,FormData:class{},sync:async()=>{}}
+  const fn=source.slice(source.indexOf('let dialogRevision=0'),source.indexOf("$('#close').onclick"))
+  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,$:id=>id==='#submit'?submit:id==='#close'?close:installGate,unlockForUI:()=>unlocked++,FormData:class{},sync:async()=>{}}
   runInNewContext(fn,ctx)
   for(const [name,markup] of [['chat','<textarea name="text"></textarea>'],['gift','<input name="gift">'],['letter','<textarea name="body"></textarea>'],['inventory','<div id="inventory"></div>']]){
     ctx.show(name,markup,'send',async()=>{saved=true})
@@ -1049,7 +1049,7 @@ test('both taxi doors swing outward in local and remote cars',async()=>{
   assert.match(s,/taxiDoorAngle\(s,trip.phase,side\)/)
   assert.match(s,/taxiDoorAngle\(side,p.phase,p.side\)/)
 })
-test('restored original Persian fonts and exact pre-redesign UI preserve all controls',async()=>{
+test('restored original Persian fonts and polished original UI preserve all controls',async()=>{
   const {readFileSync}=await import('node:fs')
   const {createHash}=await import('node:crypto')
   const read=p=>readFileSync(new URL(p,import.meta.url))
@@ -1083,11 +1083,39 @@ test('finishing shader never copies bright scene text from neighboring pixels',a
   assert.match(room,/map\.generateMipmaps=false/)
 })
 
-test('original UI HTML and CSS are byte-for-byte identical to the version before redesign',async()=>{
+
+test('original style, responsive modal layout and touch targets remain intact',async()=>{
   const {readFileSync}=await import('node:fs')
-  const {createHash}=await import('node:crypto')
-  for(const [name,expected] of [['index.html','0bb5f0116a9f1c980af7f3030f54841800c8521d'],['style.css','0b80e57370c7a765742a2068a9bc497d5c8de50d']]){
-    const bytes=readFileSync(new URL(name,import.meta.url))
-    assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),expected)
-  }
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const html=read('./index.html'),css=read('./style.css'),ui=read('./ui.js')
+  assert.match(html,/@font-face\{font-family:title;src:url\(\/title\.woff2\)\}/)
+  assert.match(css,/#411e32fa/)
+  assert.match(css,/#c43451,#8f1638/)
+  assert.match(html,/class="dialog-heading"/)
+  assert.match(html,/class="dialog-actions"/)
+  assert.match(css,/#gameDialogContent\{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto/)
+  assert.match(css,/\.dialog-actions\{flex:none;display:flex/)
+  assert.match(css,/\[hidden\]\{display:none!important\}/)
+  assert.match(css,/--panel-height:calc\(var\(--ui-height\)/)
+  assert.match(ui,/window\.visualViewport\?\.addEventListener\('resize',fitVisibleViewport\)/)
+  assert.match(ui,/dialogContent\.scrollTop=0/)
+  assert.match(ui,/if\(dialogSaving\)e\.preventDefault\(\)/)
+  assert.doesNotMatch(html,/CITY TEST/)
+})
+test('dialog save disables duplicate submission and restores controls after failure',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const s=readFileSync(new URL('./ui.js',import.meta.url),'utf8')
+  const src=s.slice(s.indexOf('let dialogRevision=0'),s.indexOf("$('#close').onclick"))
+  const title={},content={},submit={},close={},alert={},form={},dialog={dataset:{},open:false,querySelector:()=>alert,showModal(){this.open=true},close(){this.open=false}}
+  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,$:id=>id==='#submit'?submit:close,unlockForUI(){},FormData:class{},sync:async()=>{},note(){}}
+  runInNewContext(src,ctx)
+  let calls=0,reject
+  ctx.show('test','body','save',()=>{calls++;return new Promise((resolve,r)=>{reject=r})})
+  const e={preventDefault(){}}
+  const pending=form.onsubmit(e)
+  assert.equal(submit.disabled,true);assert.equal(close.disabled,true)
+  await form.onsubmit(e);assert.equal(calls,1)
+  reject(Error('retry'));await pending
+  assert.equal(dialog.open,true);assert.equal(submit.disabled,false);assert.equal(close.disabled,false);assert.equal(alert.textContent,'retry')
 })

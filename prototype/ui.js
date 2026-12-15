@@ -9,6 +9,13 @@ import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {CAMPS} from './city.js'
 const $=s=>document.querySelector(s)
+function fitVisibleViewport(){
+  const viewport=window.visualViewport
+  document.documentElement.style.setProperty('--ui-height',Math.round(viewport?.height||innerHeight)+'px')
+}
+fitVisibleViewport()
+window.visualViewport?.addEventListener('resize',fitVisibleViewport)
+window.addEventListener('resize',fitVisibleViewport)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('#gameDialog'),form=dialog.querySelector('#gameForm'),dialogContent=form.querySelector('#gameDialogContent'),dialogTitle=form.querySelector('#gameDialogTitle')
 let state, timer, busy=false, loading=false, held=false, activeHome=null, doorSaving=false, doorRevision=0, visitChanging=false
@@ -68,26 +75,42 @@ async function api(action,data={},override){
   }
   return r.json()
 }
+let dialogRevision=0,dialogSaving=false
 function show(title,html,button,save,panel=''){
+  const revision=++dialogRevision
+  dialogSaving=false
   dialog.dataset.panel=panel
   dialogTitle.textContent=title
   dialogContent.innerHTML=html
+  dialogContent.scrollTop=0
+  $('#close').disabled=false
   dialog.querySelector('[role=alert]').textContent=''
   $('#submit').disabled=false
   $('#submit').hidden=!button
   $('#submit').textContent=button||''
   form.onsubmit=async e=>{
     e.preventDefault()
-    if(busy||!save)return
-    busy=true
-    try{await save(new FormData(form));dialog.close();await sync()}
-    catch(err){dialog.querySelector('[role=alert]').textContent=err.message}
-    finally{busy=false}
+    if(busy||!save||dialogSaving)return
+    const data=new FormData(form)
+    busy=true;dialogSaving=true
+    $('#submit').disabled=true;$('#close').disabled=true
+    try{
+      await save(data)
+      if(revision===dialogRevision&&dialog.open)dialog.close()
+      await sync()
+    }catch(err){
+      if(revision===dialogRevision&&dialog.open)dialog.querySelector('[role=alert]').textContent=err.message
+      else note(err.message)
+    }finally{
+      busy=false
+      if(revision===dialogRevision){dialogSaving=false;$('#submit').disabled=false;$('#close').disabled=false}
+    }
   }
   unlockForUI()
   if(!dialog.open)dialog.showModal()
 }
-$('#close').onclick=()=>dialog.close()
+$('#close').onclick=()=>{if(!dialogSaving)dialog.close()}
+dialog.addEventListener('cancel',e=>{if(dialogSaving)e.preventDefault()})
 let active
 function inventory(){
   $('#bag').textContent=held?'در دست':state.inbox.some(r=>!r.collected)?'صندوق ●':'کیف'
@@ -709,7 +732,7 @@ if(hosted){
   $('#chat').onclick=()=>{
     const loc=refreshScope()
     if(loc==null||dialog.open)return
-    show(loc==='street'?'گفت‌وگو در کوچه':'گفت‌وگو در خانه','<label>پیامت رو بازیکن‌های همین محیط می‌بینن<input name="message" maxlength="140" required autofocus autocomplete="off"></label>','ارسال',async f=>{
+    show(loc==='street'?'گفت‌وگو در کوچه':'گفت‌وگو در خانه','<label>پیامت رو بازیکن‌های همین محیط می‌بینن<input name="message" maxlength="140" required autocomplete="off"></label>','ارسال',async f=>{
       const text=f.get('message').trim()
       if(!text)throw Error('یه پیام بنویس.')
       if(chat||performance.now()-lastChat<1300)throw Error('یه لحظه صبر کن.')
