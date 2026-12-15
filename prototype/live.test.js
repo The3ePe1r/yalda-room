@@ -158,6 +158,36 @@ test('street messages expire, jumps persist across polls and voice offers are sc
   assert.deepEqual(enter(2).messages,[])
 })
 
+test('snowballs use server position, hit nearby players, expire and stay outdoors',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  let rows=[],now=50000
+  function send(actor,input={}){
+    const result=updatePresence(rows,{actor,name:String(actor)},{x:0,z:10,yaw:0,...input},now)
+    if(result.save)rows=result.rows
+    return result.players
+  }
+  const id='a'.repeat(36),next='b'.repeat(36)
+  send(2,{z:6})
+  send(3,{home:3,z:2})
+  send(1,{snowball:{id,pitch:0,x:900,target:3}})
+  let shot=send(2,{z:6})[0].snowballs[0]
+  assert.equal(shot.x,0)
+  assert.equal(shot.z,10)
+  assert.equal(shot.target,2)
+  assert.ok(shot.duration>0&&shot.duration<=1.2)
+  now+=200
+  send(1,{snowball:{id:next,pitch:0}})
+  assert.equal(send(2,{z:6})[0].snowballs.length,1)
+  now+=1200
+  send(1,{snowball:{id,pitch:0}})
+  assert.equal(send(2,{z:6})[0].snowballs.length,1)
+  send(1,{home:1,z:2,snowball:{id:next,pitch:0}})
+  assert.deepEqual(send(4,{home:1,z:2})[0].snowballs,[])
+  send(1,{snowball:{id:next,pitch:0}})
+  now+=7100
+  send(1)
+  assert.deepEqual(send(2,{z:6})[0].snowballs,[])
+})
 test('emotes are validated, scoped, rate limited and expire',async()=>{
   const {updatePresence}=await import('./presence.js')
   let rows=[],now=50000
