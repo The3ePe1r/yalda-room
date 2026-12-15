@@ -14,7 +14,9 @@ export function updatePresence(rows,player,input,now){
   if(indoors)self.home=home
   const old=active.find(p=>p.actor===actor)
   // Events survive a missed poll. Sender identity and timestamps are server-owned.
-  self.messages=(old?.messages||[]).filter(m=>now-m.at<15000)
+  // Messages must not follow a player between the street and private homes.
+  const sameRoom=p=>p?.home===self.home
+  self.messages=(old&&sameRoom(old)?old.messages||[]:[]).filter(m=>now-m.at<15000)
   const text=typeof input.chat==='string'?input.chat.trim().slice(0,140):''
   if(text&&now-(self.messages.at(-1)?.at??-Infinity)>=1000)
     self.messages=[...self.messages.slice(-5),{text,at:now}]
@@ -30,7 +32,7 @@ export function updatePresence(rows,player,input,now){
   self.signals=[]
   if(self.voice&&Array.isArray(input.signals)){
     for(const s of input.signals.slice(0,4)){
-      if(!s||!others.some(p=>p.actor===s.to&&p.voice&&p.voice===s.session&&distance(p)<18))continue
+      if(!s||!others.some(p=>p.actor===s.to&&sameRoom(p)&&p.voice&&p.voice===s.session&&distance(p)<18))continue
       if(['offer','answer'].includes(s.type)&&typeof s.sdp==='string'&&s.sdp.startsWith('v=0')&&s.sdp.length<12000)
         self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp})
     }
