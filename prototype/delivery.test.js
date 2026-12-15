@@ -84,7 +84,7 @@ test('two isolated houses, retry, release and offline restart',async t=>{
     ...item,design:1,gift:2,slot:11,opened:1,collected:1,seen:1,sender:17})
 })
 
-test('local homes only admit visitors after the owner approves them',async t=>{
+test('local homes admit guests directly through an open door',async t=>{
   const path=mkdtempSync(tmpdir()+'/yalda-visits-')+'/fixture.db'
   const {keys,server}=instance(path,()=>Date.now())
   server.listen(0,'127.0.0.1')
@@ -100,17 +100,12 @@ test('local homes only admit visitors after the owner approves them',async t=>{
   const owner=(await call(ownerKey,'state')).data
   const guest=(await call(guestKey,'state')).data
   assert.equal((await call(guestKey,'state',{home:owner.actor})).status,403)
-  assert.equal((await call(guestKey,'state',{home:owner.actor,enter:true})).data.error,'صاحب خانه هنوز اجازهٔ ورود نداده.')
-  assert.equal((await call(guestKey,'visitRequest',{to:owner.actor})).data.pending,true)
-  const request=(await call(ownerKey,'state')).data.visitRequests[0]
-  assert.equal(request.actor,guest.actor)
-  assert.equal((await call(ownerKey,'visitRespond',{id:request.id,accept:true})).data.accepted,true)
-  assert.equal((await call(guestKey,'state',{home:owner.actor,enter:true})).data.error,'در خانه بسته است. از صاحب خانه بخواه در را باز کند.')
+  assert.equal((await call(guestKey,'state',{home:owner.actor,enter:true})).data.error,'در خانه بسته است.')
   await call(ownerKey,'doorState',{open:true})
-  const entered=(await call(guestKey,'state',{home:owner.actor,enter:true})).data
-  assert.equal(entered.home,owner.actor)
-  assert.equal(entered.doorOpen,true)
-  assert.equal((await call(ownerKey,'state')).data.visitors[0].actor,guest.actor)
-  await call(ownerKey,'visitRevoke',{visitor:guest.actor})
+  assert.equal((await call(guestKey,'state')).data.doors[owner.actor],true)
+  assert.equal((await call(guestKey,'state',{home:owner.actor,enter:true})).data.home,owner.actor)
+  await call(ownerKey,'doorState',{open:false})
+  assert.equal((await call(guestKey,'state',{home:owner.actor})).data.home,owner.actor)
+  await call(guestKey,'visitLeave')
   assert.equal((await call(guestKey,'state',{home:owner.actor})).status,403)
 })
