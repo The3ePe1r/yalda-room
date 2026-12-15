@@ -1,4 +1,5 @@
 import {mist} from './effects.js'
+import {roadSamples,ROAD_STEP} from './street.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
@@ -286,13 +287,7 @@ function bazaarRoof(b){
   b(20,5.98,19.82,.16,.16,.07,red,.785)
 }
 
-function winterHomes(draw,repeat=false){
-  const rnd=random(239)
-  const skip=()=>{}
-  let b=draw
-  for(let i=-7;i<=7;i++){
-    b=repeat&&i!==0?skip:draw
-    const x=i*10
+function gardenFence(b,x){
     for(const sign of [-1,1]){
       const a=x+sign*2.85
       for(const y of [.26,.54])b(a,y,-8.7,3.65,.098,.127,wood)
@@ -307,15 +302,12 @@ function winterHomes(draw,repeat=false){
     b(x-1.23,1.565,-8.64,.189,.341,.189,'!#ffc768')
     for(const h of [1.38,1.75])b(x-1.23,h,-8.64,.291,.071,.296,wood)
     b(x-1.23,1.82,-8.64,.297,.083,.301,snow)
-  }
-  for(let i=-15;i<=15;i++){
-    // Keep the original seeded geometry, including the house behind lot zero.
-    // In extended lots draw only that exact house, using tile-local coordinates.
-    b=repeat&&i!==0?skip:draw
-    const x=i*5.15+.66*rnd(),z=-14-rnd()*4.1
+
+}
+function rearHome(b,i,x,z,rnd){
     const h=1.82+rnd()*.67,w=3.45+rnd()*.85
-    const accent=[blue,'#923646','#58446d','#347272'][(i+16)%4]
-    b(x,h/2,z,w,h,3,plaster[(i+15)%5])
+    const accent=[blue,'#923646','#58446d','#347272'][((i%4)+4)%4]
+    b(x,h/2,z,w,h,3,plaster[((i%5)+5)%5])
     b(x,.2,z,w+.14,.42,3.09,'#504054')
     b(x,h,z,w+.32,.16,3.38,wood)
     const flat=i%3===0
@@ -349,6 +341,32 @@ function winterHomes(draw,repeat=false){
       b(x+.69*Math.sin(a)+(j%2?.103:-.103),-.022,z+2.62+j*.39,.117,.023,.24,'#7587b2',0,.26*Math.cos(a))
     }
     if(i%2===0)pine(b,x+2.49,z+1.4,2.38+rnd()*1.34)
+
+}
+function winterHomes(b){
+  const rnd=random(239)
+  for(let i=-7;i<=7;i++)gardenFence(b,i*10)
+  for(let i=-15;i<=15;i++){
+    const x=i*5.15+.66*rnd(),z=-14-rnd()*4.1
+    rearHome(b,i,x,z,rnd)
+  }
+}
+// Draw the same meandering asphalt in every ten-metre section. Samples use
+// absolute X, not tile-local X, so neither the curve nor texture resets.
+function road(b,origin,left,right){
+  for(const {x,z:curve,n} of roadSamples(left,right)){
+    const u=x-origin,distance=Math.abs(x-20),rnd=random(Math.imul(n,2654435761)^451)
+    for(let j=-4;j<=4;j++){
+      const z=curve+j*.55
+      b(u,.018,z,ROAD_STEP+.018,.05,.55,['#797fa1','#8990ae','#919abb'][Math.floor(rnd()*3)])
+      if(rnd()<.42)b(u,.051,z,ROAD_STEP*(.38+.62*rnd()),.025,.47,snow)
+    }
+    for(const side of [-1,1]){
+      if(side===1&&distance<9.9)continue
+      b(u,.01,curve+side*2.8,ROAD_STEP+.02,.155,.31,snow)
+      b(u,.005,curve+side*3.08,ROAD_STEP+.02,.014,.29,'#8e9dc0')
+      if(n%11!==0)b(u,.03,8+side*4.44,ROAD_STEP+.03,rnd()*.23,.76,snow)
+    }
   }
 }
 
@@ -358,7 +376,7 @@ export function landscape(scene,offset,solid,vents){
   scene.fog=new T.FogExp2('#586799',.022)
   const land=group(scene,-offset)
   build(land,b=>{
-    b(0,-.43,3,200,.80,185,'#a8b9dc')
+    b(0,-.43,3,150,.80,185,'#a8b9dc')
     // Winter garden walls divide the lots without sealing the view beyond them.
     for(let i=-7;i<=6;i++){
       const x=i*10+5
@@ -389,21 +407,7 @@ export function landscape(scene,offset,solid,vents){
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
     }
-    for(let i=-84;i<=84;i++){
-      const distance=Math.abs(i*.87-20)
-      const curve=8+.94*Math.sin(i*.18)*Math.max(0,Math.min(1,(distance-10)/6))
-      for(let j=-4;j<=4;j++){
-        const z=curve+j*.55
-        b(i*.87,.018,z,.84,.05,.53,['#797fa1','#8990ae','#919abb'][Math.floor(rnd()*3)])
-        if(rnd()<.42)b(i*.87,.051,z,.83*rnd(),.025,.47,snow)
-      }
-      for(const s of [-1,1]){
-        if(s===1 && distance<9.9)continue
-        b(i*.87,.01,curve+s*2.8,.85,.155,.31,snow)
-        b(i*.87,.005,curve+s*3.08,.87,.014,.29,'#8e9dc0')
-        if(i%11!==0)b(i*.87,.03,8+s*4.44,.95,rnd()*.38,.76,snow)
-      }
-    }
+    road(b,0,-75,75)
     for(let i=-7;i<=7;i++){
       const x=i*10+5
       for(const s of [-1,1]){
@@ -500,32 +504,80 @@ export function landscape(scene,offset,solid,vents){
   return animate
 }
 
-// Additional street tiles use the same local ten-metre grid as the first block.
+// Occupied and vacant buildable lots share the same street details.
 export function extension(tile,slot){
-  const side=Math.sign(slot)
+  const origin=slot*10,rnd=random(Math.imul(slot,2654435761)^239)
   build(tile,b=>{
-    b(0,-.46,3,10,.8,185,'#a8b9dc')
-    for(let i=0;i<12;i++){
-      const x=-5+(i+.5)*10/12
-      for(let j=-4;j<=4;j++){
-        b(x,.018,8+j*.55,.805,.05,.53,['#797fa1','#8990ae','#919abb'][Math.abs(slot+i+j)%3])
-        if((slot+3*i+j)%5===0)b(x,.051,8+j*.55,.53,.025,.44,snow)
+    road(b,origin,origin-5,origin+5)
+    // Align all boundaries to the same grid on BOTH sides of the village.
+    const edge=4.92
+    b(edge,.46,-2,.54,1.02,10,wood)
+    b(edge,1,-2,.63,.16,10.13,snow)
+    for(const z of [-6.6,2.68]){
+      b(edge,.69,z,.84,1.45,.84,dark)
+      b(edge,1.44,z,.97,.16,.97,snow)
+      vase(b,edge,1.53,z,.184)
+      for(let j=0;j<8;j++){
+        const a=j*2.4,h=.3+rnd()*.41
+        b(edge+.2*Math.cos(a),1.81+h*.5,z+.19*Math.sin(a),.12,h,.13,j%2?'#37605b':'#285549')
+        b(edge+.2*Math.cos(a),1.82+h,z+.19*Math.sin(a),.14,.104,.14,j%3?snow:red)
       }
-      for(const s of [-1,1])b(x,.01,8+s*2.8,.834,.155,.31,snow)
     }
-    const edge=-4.92*side
-    b(edge,.48,-2,.41,1.04,10,wood)
-    b(edge,1,-2,.52,.11,10,snow)
-    pine(b,edge,-8,4)
-    pine(b,edge,11.86,3.8)
+    pine(b,edge,-9,5+rnd()*3)
+    pine(b,edge,11.8,3+rnd()*2.5)
     b(edge,1.56,4.24,.15,3.12,.15,wood)
-    lamp(b,edge,2.52,4.24,.42)
-    for(const z of [-17,26])pine(b,1,z,6)
+    b(edge,3.08,4.55,.16,.15,.8,dark)
+    lamp(b,edge,2.52,4.84,.42)
+    gardenFence(b,0)
+    // Two individually seeded houses, like the original rear neighborhood.
+    for(let i=0;i<2;i++){
+      const x=-2.5+i*5+.42*rnd()
+      if(Math.abs(origin+x)<80)continue // avoid overlapping the original end house
+      rearHome(b,slot*2+i,x,-14-rnd()*4.1,rnd)
+    }
   })
-  // Repeat the existing garden and the original house behind lot zero
-  // instead of the old plain background block.
-  build(group(tile),b=>winterHomes(b,true))
   frontage(group(tile,0,0,13,Math.PI),Math.abs(slot)+13,false)
+}
+
+// The horizon is streamed independently of occupied lots, with a continuous
+// snowy ground slab and layered distant ridges on both sides of the road.
+export function scenery(tile,slot){
+  const rnd=random(Math.imul(slot,1597334677)^451)
+  build(tile,b=>{
+    b(0,-.43,3,10,.80,185,'#a8b9dc')
+    for(const side of [-1,1]){
+      for(let k=0;k<2;k++){
+        const x=-3+k*6+(rnd()-.5)*3,z=side*(39+rnd()*22)
+        const h=side<0?5+rnd()*6:9+rnd()*11
+        const base=14+rnd()*9,shift=(rnd()-.5)*.8
+        for(let i=0;i<12;i++){
+          const w=base*(13-i)/13
+          b(x+i*shift,h*(i+.5)/12,z,w,h/12+.05,w*.86,i>8?snow:(i>5?'#596a98':'#475587'),0,.78)
+        }
+      }
+      // Softly stepped snowy hills and a varied tree line away from walkable paths.
+      for(let k=0;k<3;k++){
+        const x=-3.6+k*3.6+(rnd()-.5),z=side*(22+rnd()*11)
+        const h=.38+rnd()*1.25,w=3+rnd()*2
+        for(let i=0;i<4;i++)b(x,.15+h*(i+.5)/4,z,w*(1-i*.19),h/4+.13,w*(1-i*.19),i>0?snow:'#8e9dc0',0,.28)
+        pine(b,x,z,2.9+rnd()*3.5)
+      }
+      // Secondary skyline: varied rooflines and lit windows behind the real houses.
+      const x=(rnd()-.5)*4,z=side*(27+rnd()*7),h=2.2+rnd()*2.9,w=3.5+rnd()*.8
+      b(x,h/2,z,w,h,3.4,plaster[Math.floor(rnd()*5)])
+      const roof=[blue,'#923646','#58446d','#347272'][Math.floor(rnd()*4)]
+      for(let i=0;i<5;i++){
+        b(x,h+i*.19,z,w+.45-i*.58,.22,3.8-i*.44,roof)
+        b(x,h+.12+i*.19,z,w+.48-i*.58,.1,3.84-i*.44,snow)
+      }
+      for(const dx of [-.9,.9]){
+        b(x+dx,h*.53,z-side*1.72,.8,.93,.14,wood)
+        b(x+dx,h*.53,z-side*1.81,.61,.72,.07,'!#ffba61')
+        b(x+dx,h*.53,z-side*1.87,.06,.75,.07,dark)
+        b(x+dx,h*.59,z-side*1.87,.63,.05,.07,dark)
+      }
+    }
+  })
 }
 
 // A staggered woodland edge, in local coordinates facing into the street.
