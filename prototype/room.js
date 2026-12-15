@@ -234,7 +234,7 @@ export function throwSnowball(){
   const shot=snowballPath(pos.x,pos.z,pos.yaw,pitch,snowPeers)
   playSnowball(shot)
   setPackedSnow(false)
-  return {pitch}
+  return {pitch,yaw:pos.yaw}
 }
 function tickSnow(dt){
   snowHand.visible=packedSnow&&!!outsidePosition()
