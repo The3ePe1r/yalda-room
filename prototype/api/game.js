@@ -235,7 +235,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const world=file?await new Response(file.stream).json():[]
       const now=Date.now()
       const nearby=player&&updatePresence(world,player,input,now)
-      const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
+      const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,taxis:nearby.taxis,...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
         change(world,hash,input.action,input,now>=release,now)
       if(!result)return res.status(409).json({})
       if(player&&input.home!=null){
@@ -246,6 +246,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       if(player){
         const allowedNames=new Map(accountsWorld.filter(p=>!prohibitedName(p.name)).map(p=>[p.actor,p.name]))
         result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)).map(p=>({...p,name:allowedNames.get(p.actor)}))
+        result.data.taxis=result.data.taxis.filter(t=>allowedNames.has(t.actor))
       }
       if(result.save){
         try{

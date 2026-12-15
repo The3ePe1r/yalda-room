@@ -761,7 +761,7 @@ if(hosted){
         lastChat=performance.now()
         line('من',sent.text)
       }
-      showNeighbors(data.players)
+      showNeighbors(data.players,data.taxis||[])
       voice.update(state.actor,data.players)
       if(outdoors)for(const player of data.players)for(const shot of player.snowballs||[]){
         const key=player.actor+'-'+shot.id
@@ -791,6 +791,20 @@ if(hosted){
     $('#emote').hidden=emoteLocation()==null||delivery.placing
     snowButton.hidden=current!=='street'||delivery.placing
   },150)
+  // Immediately publish phase changes; retain the normal heartbeat for motion.
+  let taxiDirty=false,taxiTimer=null
+  function publishTaxi(){
+    taxiDirty=true
+    if(taxiTimer!==null)return
+    taxiTimer=setTimeout(async()=>{
+      taxiTimer=null
+      if(!taxiDirty)return
+      if(busy){publishTaxi();return}
+      taxiDirty=false;await presence()
+      if(taxiDirty)publishTaxi()
+    },100)
+  }
+  document.addEventListener('taxiChanged',publishTaxi)
   setInterval(presence,1600)
   document.addEventListener('visibilitychange',presence)
 }

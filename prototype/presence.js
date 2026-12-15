@@ -1,5 +1,5 @@
 import {snowballPath,outdoorWalkable} from './street.js'
-import {claimCampSeat} from './city.js'
+import {claimCampSeat,validateTaxi} from './city.js'
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
   const {actor,name}=player
@@ -10,12 +10,14 @@ export function updatePresence(rows,player,input,now){
   if(!leave&&(![x,z,yaw].every(Number.isFinite)||(indoors?!validInside:!validOutside)))return
   const active=rows.filter(p=>now-p.at<12000)
   const others=active.filter(p=>p.actor!==actor)
-  if(leave)return {rows:others,save:others.length!==rows.length,players:[]}
+  if(leave)return {rows:others,save:others.length!==rows.length,players:[],taxis:[]}
   const round=v=>Math.round(v*20)/20
   const self={actor,name,x:round(x),z:round(z),yaw:round(yaw%(2*Math.PI)),seated:!!seated,at:now}
   if(indoors)self.home=home
   const old=active.find(p=>p.actor===actor)
-  const reserved=!indoors&&claimCampSeat(input.campSeat,x,z,others,old)
+  const taxi=validateTaxi(input.taxi,self,old,now)
+  if(taxi)self.taxi=taxi
+  const reserved=!indoors&&!taxi&&claimCampSeat(input.campSeat,x,z,others,old)
   if(reserved){self.campSeat=reserved.id;self.x=round(reserved.x);self.z=round(reserved.z);self.seated=true}
   else if(input.campSeat!=null)self.seated=false
   // Events survive a missed poll. Sender identity and timestamps are server-owned.
@@ -52,7 +54,7 @@ export function updatePresence(rows,player,input,now){
         self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp,...(typeof s.exchange==='string'&&/^[a-f0-9-]{36}$/.test(s.exchange)?{exchange:s.exchange}:{})})
     }
   }
-  const changed=old&&(old.campSeat!==self.campSeat||old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||
+  const changed=old&&(JSON.stringify(old.taxi)!==JSON.stringify(self.taxi)||old.campSeat!==self.campSeat||old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||
     JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
     JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
@@ -63,5 +65,7 @@ export function updatePresence(rows,player,input,now){
       return {...p,snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
     })
-  return {rows:[...others,self],save,players,campSeat:self.campSeat??null}
+  const taxis=indoors?[]:others.filter(p=>p.home==null&&p.taxi&&now-p.taxi.at<12000&&Math.hypot(p.taxi.x-self.x,p.taxi.z-self.z)<62)
+    .sort((a,b)=>Math.hypot(a.taxi.x-self.x,a.taxi.z-self.z)-Math.hypot(b.taxi.x-self.x,b.taxi.z-self.z)).slice(0,24).map(p=>({...p.taxi,actor:p.actor}))
+  return {rows:[...others,self],save,players,taxis,campSeat:self.campSeat??null}
 }

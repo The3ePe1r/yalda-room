@@ -1,6 +1,6 @@
 import * as T from './three.module.js'
 import {build,group,wood,dark,gold} from './models.js'
-import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip} from './city.js'
+import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip,taxiRoute,taxiPosition,remoteTaxiPose} from './city.js'
 import {roadCenter} from './street.js'
 
 // Low-poly pixel sedan, open sightlines from the passenger seat.
@@ -59,7 +59,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 export function taxiController(scene,camera,offset,free,notify,sound){
   const car=taxiModel(scene),{root,doors,wheels}=car
-  let trip=null,label='',origin=null,exitTarget=null,angle=0,engine=0,side=1
+  let trip=null,label='',origin=null,exitTarget=null,angle=0,engine=0,side=1,id=null,departure=null,bounds=null
+  const changed=()=>document.dispatchEvent(new Event('taxiChanged'))
   const passenger=new T.Vector3(),step=new T.Vector3()
   function worldPoint(x,y,z,out){return out.set(x,y,z).applyAxisAngle(new T.Vector3(0,1,0),root.rotation.y).add(root.position)}
   function atCurb(){
@@ -76,23 +77,26 @@ export function taxiController(scene,camera,offset,free,notify,sound){
     if(emergency&&camera.userData.taxiRide)camera.position.copy(atCurb())
     delete camera.userData.taxiRide
     root.visible=false
-    trip=null;origin=null;exitTarget=null;engine=0
+    trip=null;departure=null;id=null;origin=null;exitTarget=null;engine=0
+    changed()
     if(message)notify(message)
   }
   function request(pickup,destination,min,max,name){
-    if(trip||![pickup,destination,min,max].every(Number.isFinite)||min>=max)return false
+    if(trip||departure||![pickup,destination,min,max].every(Number.isFinite)||min>=max)return false
     pickup=clamp(pickup,min+.65,max-.65)
     destination=clamp(destination,min+.65,max-.65)
     const direction=Math.sign(destination-pickup)||1
     let spawn=clamp(pickup-direction*15,min+.65,max-.65)
     if(Math.abs(spawn-pickup)<4)spawn=clamp(pickup+direction*15,min+.65,max-.65)
     trip=makeTaxiTrip(spawn,pickup,destination)
+    id=crypto.randomUUID();bounds={min,max};side=1
     label=name
     const pose=taxiTripPose(trip)
     root.position.set(pose.x-offset(),0,pose.z)
     angle=root.rotation.y=pose.yaw
     for(const door of doors)door.rotation.y=0
     root.visible=true
+    changed()
     return true
   }
   function action(kind){
@@ -114,10 +118,23 @@ export function taxiController(scene,camera,offset,free,notify,sound){
     if(next===trip)return false
     trip=next
     if(trip.phase==='cancelled')finish('درخواست تاکسی لغو شد.')
-    if(trip.phase==='exiting'){origin=camera.position.clone();exitTarget=atCurb();sound('doorOpen')}
+    if(trip?.phase==='exiting'){origin=camera.position.clone();exitTarget=atCurb();sound('doorOpen')}
+    changed()
     return true
   }
   function tick(dt,still){
+    if(departure){
+      const previousX=root.position.x,previousZ=root.position.z
+      departure.elapsed+=dt;departure.distance=Math.min(departure.route.length,departure.distance+dt*7)
+      const p=taxiPosition(departure.route,departure.distance)
+      root.position.set(p.x-offset(),0,p.z)
+      const d=Math.atan2(Math.sin(p.yaw-angle),Math.cos(p.yaw-angle))
+      angle+=still?d:d*(1-Math.exp(-7*dt));root.rotation.y=angle
+      for(const wheel of wheels)wheel.rotation.x-=Math.hypot(root.position.x-previousX,root.position.z-previousZ)/.27
+      for(const door of doors)door.rotation.y=still?0:T.MathUtils.damp(door.rotation.y,0,10,dt)
+      if(departure.elapsed>=Math.max(3,departure.route.length/7+.3))finish(null)
+      return
+    }
     if(!trip)return
     const prev=trip.phase,previousX=root.position.x,previousZ=root.position.z
     trip=advanceTaxiTrip(trip,dt)
@@ -142,6 +159,7 @@ export function taxiController(scene,camera,offset,free,notify,sound){
       const s=i===0?-1:1,desired=open&&(trip.phase==='waiting'||s===side)?-s*1.15:0
       door.rotation.y=still?desired:T.MathUtils.damp(door.rotation.y,desired,10,dt)
     }
+    if(prev!==trip.phase&&trip.phase!=='complete')changed()
     if(prev==='approaching'&&trip.phase==='waiting')notify('تاکسی رسید؛ به خودرو نزدیک شو و سوار شو.')
     if(prev==='boarding'&&trip.phase==='riding')sound('doorClose')
     if(prev==='riding'&&trip.phase==='arrived'){notify('به مقصد رسیدی. برای پیاده شدن بزن.');sound('doorOpen')}
@@ -150,7 +168,14 @@ export function taxiController(scene,camera,offset,free,notify,sound){
       worldPoint(side*.32,1.39,.09,passenger)
       if(trip.phase==='boarding')camera.position.copy(origin).lerp(passenger,smooth(trip.elapsed/.9))
       else if(trip.phase==='exiting')camera.position.copy(origin).lerp(exitTarget,smooth(trip.elapsed/.9))
-      else if(trip.phase==='complete'){camera.position.copy(exitTarget);sound('doorClose');finish('به مقصد رسیدی؛ سفر خوش!')}
+      else if(trip.phase==='complete'){
+        camera.position.copy(exitTarget);delete camera.userData.taxiRide;sound('doorClose')
+        const x=pose.x,direction=Math.sign(trip.journey.points.at(-1).x-trip.journey.points[0].x)||1
+        let end=clamp(x+direction*28,bounds.min+.65,bounds.max-.65)
+        if(Math.abs(end-x)<6)end=clamp(x-direction*28,bounds.min+.65,bounds.max-.65)
+        departure={route:taxiRoute(x,end),distance:0,elapsed:0}
+        trip=null;origin=null;exitTarget=null;notify('به مقصد رسیدی؛ سفر خوش!');changed()
+      }
       else camera.position.copy(passenger)
     }
   }
@@ -161,5 +186,65 @@ export function taxiController(scene,camera,offset,free,notify,sound){
     const progress=['waiting','boarding'].includes(trip.phase)?0:['arrived','exiting','complete'].includes(trip.phase)?1:total?clamp(trip.distance/total,0,1):1
     return {phase:trip.phase,label,progress,remaining:Math.max(0,total-trip.distance),x:pose.x,z:pose.z}
   }
-  return {request,action,tick,info,abort:()=>finish(null,true),active:()=>!!trip}
+  function snapshot(){
+    if(!id||(!trip&&!departure))return null
+    const route=departure?.route??(trip.phase==='approaching'?trip.approach:trip.journey)
+    const p=departure?taxiPosition(route,departure.distance):taxiTripPose(trip)
+    const endX=route.points.at(-1).x
+    const direction=Math.sign(endX-route.points[0].x)||1
+    return {id,x:p.x,z:p.z,yaw:angle,phase:departure?'departing':trip.phase,side,direction,endX,elapsed:departure?.elapsed??trip.elapsed}
+  }
+  return {request,action,tick,info,snapshot,abort:()=>finish(null,true),active:()=>!!(trip||departure)}
+}
+
+// Remote cars share the exact same model. Keep their predicted position in
+// global coordinates so a local room rebase never shifts another taxi.
+export function remoteTaxis(scene,camera,offset,discard){
+  const cars=new Map()
+  function update(items){
+    const now=performance.now()
+    const active=new Set()
+    for(const t of items||[]){
+      if(!t||typeof t.id!=='string'||!Number.isFinite(t.x)||!Number.isFinite(t.z))continue
+      const key=t.actor+':'+t.id
+      active.add(key)
+      let c=cars.get(key)
+      if(!c){
+        c={...taxiModel(scene),data:t,received:now,x:t.x,z:t.z,yaw:t.yaw,elapsed:t.elapsed}
+        // Remote models never intercept interaction with a local taxi or object.
+        c.root.traverse(o=>o.raycast=()=>{})
+        cars.set(key,c)
+      }else if(c.data.at!==t.at){c.data=t;c.received=now}
+      c.seen=now
+    }
+    for(const [key,c] of cars)if(!active.has(key)){discard(c.root);cars.delete(key)}
+  }
+  function tick(dt,still){
+    const now=performance.now()
+    for(const [key,c] of cars){
+      if(now-c.seen>12000){discard(c.root);cars.delete(key);continue}
+      const p=remoteTaxiPose(c.data,(now-c.received)/1000)
+      const prevX=c.x,prevZ=c.z
+      const f=still||Math.hypot(p.x-c.x,p.z-c.z)>24?1:1-Math.exp(-dt*5.5)
+      c.x+=(p.x-c.x)*f;c.z+=(p.z-c.z)*f
+      const delta=Math.atan2(Math.sin(p.yaw-c.yaw),Math.cos(p.yaw-c.yaw))
+      c.yaw+=delta*(still?1:1-Math.exp(-dt*8))
+      c.elapsed=p.elapsed
+      c.root.position.set(c.x-offset(),0,c.z);c.root.rotation.y=c.yaw
+      c.root.visible=camera.position.z>=3.35&&Math.hypot(c.x-offset()-camera.position.x,c.z-camera.position.z)<65
+      for(const wheel of c.wheels)wheel.rotation.x-=Math.hypot(c.x-prevX,c.z-prevZ)/.27
+      const open=['waiting','boarding','arrived','exiting'].includes(p.phase)
+      for(const [i,door] of c.doors.entries()){
+        const side=i===0?-1:1
+        const target=open&&(p.phase==='waiting'||side===p.side)?-side*1.15:0
+        door.rotation.y=still?target:T.MathUtils.damp(door.rotation.y,target,10,dt)
+      }
+    }
+  }
+  function pose(actor,id){
+    const c=cars.get(actor+':'+id)
+    return c?{x:c.x,z:c.z,yaw:c.yaw,elapsed:c.elapsed}:null
+  }
+  return {update,tick,pose}
+}
 }

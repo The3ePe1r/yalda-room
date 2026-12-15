@@ -138,3 +138,48 @@ export function advanceTaxiTrip(trip,dt){
   }
   return {...trip,phase,elapsed,distance}
 }
+
+
+// Shared public taxi snapshots. The owner drives the existing controller;
+// the server validates and timestamps the compact snapshot, not an arbitrary mesh.
+export const TAXI_PHASES=Object.freeze(['approaching','waiting','boarding','riding','arrived','exiting','departing'])
+export function taxiSpeed(phase){return phase==='approaching'?8:phase==='riding'?10:phase==='departing'?7:0}
+export function validateTaxi(raw,owner,old,now){
+  if(!raw||owner.home!=null||typeof raw.id!=='string'||!/^[a-f0-9-]{36}$/.test(raw.id)||!TAXI_PHASES.includes(raw.phase))return null
+  const {x,z,yaw,side,direction,endX}=raw
+  if(![x,z,yaw,endX].every(Number.isFinite)||Math.abs(x)>1e7||Math.abs(endX)>1e7||
+     Math.abs(z-roadCenter(x))>.35||![1,-1].includes(side)||![1,-1].includes(direction))return null
+  const riding=['boarding','riding','arrived','exiting'].includes(raw.phase)
+  if(riding&&Math.hypot(x-owner.x,z-owner.z)>4.5)return null
+  const previous=old?.taxi
+  if(previous?.id===raw.id){
+    const age=Math.max(0,now-(previous.at??now))/1000
+    if(Math.abs(x-previous.x)>12*age+5)return null
+    if(previous.phase==='departing'&&raw.phase!=='departing')return null
+  }else if(Math.hypot(x-owner.x,z-owner.z)>34)return null
+  if(taxiSpeed(raw.phase)&&((endX-x)*direction<-.5))return null
+  const elapsed=Number.isFinite(raw.elapsed)?Math.max(0,Math.min(45,raw.elapsed)):0
+  return {id:raw.id,x,z:roadCenter(x),yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),phase:raw.phase,side,direction,endX,elapsed,at:now}
+}
+export function remoteTaxiPose(t,age=0){
+  const seconds=Math.max(0,Math.min(2.4,Number(age)||0))
+  const speed=taxiSpeed(t.phase)
+  const remaining=Math.max(0,(t.endX-t.x)*t.direction)
+  const x=t.x+t.direction*Math.min(remaining,speed*seconds)
+  const moving=speed>0&&remaining>.01
+  const z=roadCenter(x)
+  const dx=t.direction*.05,dz=roadCenter(x+dx)-z
+  const yaw=moving?Math.atan2(-dx,-dz):t.yaw
+  return {x,z,yaw,phase:t.phase,side:t.side,elapsed:t.elapsed+seconds}
+}
+// Render coordinates for an avatar relative to the very same moving car.
+export function taxiPassengerPose(t,car){
+  if(!t||!car||!['boarding','riding','arrived','exiting'].includes(t.phase))return null
+  const a=car.yaw,side=t.side
+  const u=Math.max(0,Math.min(1,(car.elapsed??t.elapsed)/.9))
+  const s=u*u*(3-2*u)
+  const inside=t.phase==='boarding'?s:t.phase==='exiting'?1-s:1
+  const lx=side*(1.85*(1-inside)+.32*inside),lz=.09*inside
+  return {x:car.x+lx*Math.cos(a)+lz*Math.sin(a),z:car.z-lx*Math.sin(a)+lz*Math.cos(a),
+    yaw:a+Math.PI,inside,seat:inside>.5}
+}

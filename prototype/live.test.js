@@ -945,3 +945,70 @@ test('camp player can select, stop and change volume without affecting voice or 
     assert.ok(sources[1].stopped)
   }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous}
 })
+
+test('taxi public snapshots are validated, scoped and expire independently of passenger distance',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  const {roadCenter}=await import('./street.js')
+  const id='12345678-1234-1234-1234-123456789012'
+  const a={actor:101,name:'A'},b={actor:102,name:'B'}
+  const car=(x,phase='approaching',endX=25)=>({id,x,z:roadCenter(x),yaw:-Math.PI/2,phase,side:1,direction:1,endX,elapsed:0})
+  const owner={x:25,z:8,yaw:0,taxi:car(10)}
+  let world=updatePresence([],a,owner,1000)
+  assert.equal(world.rows[0].taxi.id,id)
+  assert.equal(world.taxis.length,0)
+  let other=updatePresence(world.rows,b,{x:-25,z:8,yaw:0},1200)
+  assert.equal(other.players.length,0)
+  assert.equal(other.taxis.length,1)
+  assert.equal(other.taxis[0].actor,101)
+  assert.equal(updatePresence(world.rows,b,{x:10,z:2,yaw:0,home:102},1200),undefined)
+  assert.equal(updatePresence(world.rows,b,{x:0,z:2,yaw:0,home:102},1200).taxis.length,0)
+  assert.equal(updatePresence([],a,{...owner,taxi:{...car(10),z:35}},1000).rows[0].taxi,undefined)
+  assert.equal(updatePresence([],a,{...owner,taxi:car(-500)},1000).rows[0].taxi,undefined)
+  assert.equal(updatePresence(world.rows,a,{...owner,taxi:car(25,'boarding',40)},1200).rows[0].taxi,undefined)
+  world=updatePresence(world.rows,a,{...owner,taxi:car(25,'boarding',40)},2900)
+  assert.equal(world.rows[0].taxi.phase,'boarding')
+  world=updatePresence(world.rows,a,{...owner,taxi:car(25,'riding',40)},3900)
+  assert.equal(world.rows[0].taxi.phase,'riding')
+  world=updatePresence(world.rows,a,{...owner,taxi:car(25,'departing',50)},4900)
+  assert.equal(world.rows[0].taxi.phase,'departing')
+  assert.equal(updatePresence(world.rows,b,{x:25,z:8,yaw:0},17001).taxis.length,0)
+  assert.equal(updatePresence(world.rows,a,{...owner,taxi:null},5100).rows[0].taxi,undefined)
+  assert.equal(updatePresence(world.rows,a,{leave:true},5100).rows.length,0)
+})
+test('remote taxi prediction follows road, stops at endpoints and carries passenger through boarding and exit',async()=>{
+  const {remoteTaxiPose,taxiPassengerPose}=await import('./city.js')
+  const {roadCenter}=await import('./street.js')
+  const base={x:20,z:8,yaw:-Math.PI/2,side:1,direction:1,endX:40,elapsed:0}
+  const move=remoteTaxiPose({...base,phase:'riding'},1.2)
+  assert.equal(move.x,32)
+  assert.equal(move.z,roadCenter(32))
+  assert.equal(remoteTaxiPose({...base,phase:'riding'},99).x,40)
+  assert.equal(remoteTaxiPose({...base,phase:'waiting'},2).x,20)
+  const board={...base,phase:'boarding'}
+  const outside=taxiPassengerPose(board,remoteTaxiPose(board,0))
+  const inside=taxiPassengerPose(board,remoteTaxiPose(board,.9))
+  assert.equal(outside.inside,0);assert.equal(inside.inside,1)
+  assert.ok(Math.hypot(outside.x-20,outside.z-8)>1.7)
+  assert.ok(Math.hypot(inside.x-20,inside.z-8)<.4)
+  const exit={...base,phase:'exiting'}
+  assert.equal(taxiPassengerPose(exit,remoteTaxiPose(exit,0)).inside,1)
+  assert.equal(taxiPassengerPose(exit,remoteTaxiPose(exit,.9)).inside,0)
+  assert.equal(taxiPassengerPose({...base,phase:'departing'},move),null)
+  assert.equal(remoteTaxiPose({...base,phase:'departing',direction:-1,endX:0},1).x,13)
+})
+test('taxi replication connects server snapshots to remote car and avatar animation without new storage',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {spawnSync}=await import('node:child_process')
+  const {fileURLToPath}=await import('node:url')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  for(const name of ['taxi.js','city.js','people.js','presence.js','room.js','ui.js','api/game.js']){
+    const check=spawnSync(process.execPath,['--check',fileURLToPath(new URL(name,import.meta.url))],{encoding:'utf8'})
+    assert.equal(check.status,0,name+': '+check.stderr)
+  }
+  assert.match(read('./room.js'),/taxi:taxi\.snapshot\(\)/)
+  assert.match(read('./ui.js'),/showNeighbors\(data\.players,data\.taxis\|\|\[\]\)/)
+  assert.match(read('./ui.js'),/addEventListener\('taxiChanged',publishTaxi\)/)
+  assert.match(read('./taxi.js'),/export function remoteTaxis/)
+  assert.match(read('./people.js'),/taxiPassengerPose\(p\.taxi,taxiPose/)
+  assert.match(read('./api/game.js'),/taxis:nearby\.taxis/)
+})

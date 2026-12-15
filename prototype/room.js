@@ -11,7 +11,7 @@ import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,campWalkable,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS} from './city.js'
-import {taxiController} from './taxi.js'
+import {taxiController,remoteTaxis} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
@@ -205,7 +205,8 @@ function discard(root){
     }
   })
 }
-const people=crowd(scene,camera,discard)
+const otherTaxis=remoteTaxis(scene,camera,()=>offset,discard)
+const people=crowd(scene,camera,discard,(actor,id)=>otherTaxis.pose(actor,id),()=>offset)
 export function outsidePosition(){
   const {x,z}=camera.position
   if(!layout||paused()||document.hidden||z<3.35)return null
@@ -241,10 +242,10 @@ export function presencePosition(home){
   if(pendingCampSeat&&(!seat||z<3.35||Math.hypot(x+offset-seat.x,z-seat.z)>2.2))pendingCampSeat=null
   const requested=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat
   const position={x,z,yaw:camera.rotation.y,seated:seated()&&!(active?.campSeat&&active.leaving)}
-  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset,...(requested?{campSeat:requested}:{})}
+  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset,...(requested?{campSeat:requested}:{}),taxi:taxi.snapshot()}
 }
 let snowPeers=[]
-export function showNeighbors(players){snowPeers=players;people.update(players,offset)}
+export function showNeighbors(players,taxis=[]){snowPeers=players;otherTaxis.update(taxis);people.update(players,offset)}
 // Reusable particle meshes; projectiles use world coordinates so a room
 // origin change cannot move a snowball to another house.
 const snowGeometry=new T.IcosahedronGeometry(.115,1)
@@ -625,6 +626,7 @@ renderer.setAnimationLoop(now=>{
     else if(guestEntered||camera.position.z>4.3||Math.abs(camera.position.x)>1.5)doorwayAction('walkLeave')
   }
   stream()
+  otherTaxis.tick(dt,still)
   people.tick(dt,still)
   tickSnow(dt)
   life.tick(ms*.001,still)
