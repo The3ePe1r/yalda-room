@@ -229,7 +229,6 @@ export function travel(place){
 export function enterHouse(actor){
   if(!layout)return false
   delete camera.userData.seat
-  doorOpen=false
   windowOpen=true
   const spots=[[-2.2,1.5],[2.2,1.5],[-2.2,-1.5],[2.2,-1.5],[-1.5,2.4],[1.5,2.4],[-1.5,-2.1],[1.5,-2.1]]
   const [x,z]=spots[Math.abs(Number(actor)||0)%spots.length]
@@ -262,9 +261,11 @@ const sky=heavens(scene)
 let doorOpen=false,windowOpen=true
 export function update(data){
   painted=false
+  doorOpen=!!data.doorOpen
   neighborhood(data)
   delivery.update(data)
 }
+export function setDoorOpen(open){doorOpen=!!open;return doorOpen}
 export function toggle(which){
   if(which==='window')return windowOpen=!windowOpen
   if(Math.abs(camera.position.z-3)<.27 && Math.abs(camera.position.x)<1)return null
