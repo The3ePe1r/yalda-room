@@ -10,8 +10,11 @@ const nameRules=/^[\p{L}\p{M}\p{N} ‌_-]{1,20}$/u
 const latinWords='fuck fucking fucker motherfucker shit bullshit bitch asshole dickhead dick cock cunt pussy whore slut bastard idiot moron retard nigger nigga porn porno blowjob handjob rape rapist pedophile pedo incest hentai'.split(' ')
 const persianWords='کیر کیری کیرم کیرت کیرخور کیرکش کیرکلفت کونی کونده کصکش کسکش کسخل کصخل کسشر کصشر کسخول جنده جاکش دیوث دیوس قرمساق قحبه گوه گهخور گوهخور پدرسگ مادرجنده مادرخر تخمی تخمحرام حرومزاده حرامزاده بی ناموس بیناموس بیغیرت احمق ابله کثافت گاو گوساله لاشی عوضی سگصفت سکسی پورن تجاوز'.split(' ').filter(x=>x!=='بی')
 const finglishWords='kir keer kire kirm kiram kiret kos koss koos koon kun koun kuni kooni koskesh koskes kosskesh koskhol kossher kosher koshol jende jendeh jande jakesh jakash jakessh dayoos dayus dayous dioos dyus dius divoos divus ghoh goh gooh gohkhor goskesh tokhmi tokhmharam haroomzade haramzade haroomzadeh binamoos binamus ahmagh ahmaq ahmak ahmag ahmogh laashi lashi lashii aghabmande pedarsag madarjende madarjendeh'.split(' ')
+// Explicit sexual slang, including local spellings and transliterations.
+const adultNames='جق جقی جقزنی جقزن جقزدن جقکش جقیان جقله جقکده جکزن جکزدن جقیباز خودارضایی استمنا استمناء سکس سکسو سکسی سکسچت سکسکده سکسباز سکسکار سکسکردن پورنو پورنوگرافی پورنستار کسلیس کونلیس کیرلیس کیرمک کیرخور کیرمال کیرلاپایی کیرتوش کیرگنده کوندهباز کونکش کونخور کوندهگی کسده کسخور کصخور کسمال کصمال کسگشاد کصگشاد کونیباز گاییدن گاییدم گاییدنت گاییده گاینده گاییدنی گاییدنتون گاییدنیه میگامت میگایمت بگام بگایم بگایمت بکنت بکنمت کصلیس ساکزن ساکزدن ساکزنی ساکس زناکار شهوتی شهوتپرست آلتتناسلی آلتجنسی واژن کلیتوریس اورگاسم ارگاسم انزال ماستربیشن مستربیشن جندهباز فاحشه فاحشگی هرزه هرزگی jaq jagh jagh jaqi jaghi jaghy jagi jaqy jighi jeghi jeqi jeqy jegi jgh jghi jqi jaqzan jaghzan jaghzadan jaqzadan jaghbaz khodarzayi khoderzayi khoderezaei estemna estemnaa seks sekssi seksi sexchat sexkar sexbaz pornstar pornography p0rn masturbate masturbate masturbation fap fapping jerkoff jerkingoff cumshot creampie anal oral orgasm orgazm penis vagina clitoris dildo sexting gangbang hentai xxx gayidan gaeidan gaidan gayidam gayidani gayidane gayide migamet migayamat migayamet begamet begayam begonam bokonamet sakzan sakzadan sakzani sakzadan kirles kirlis kirmak kirmaal kirkhor koonlis koonkesh koonkhor koslis kosles koskhor kosmaal kosgoshad faheshe fahesheh harze harzeh shahvati'.split(' ').filter(Boolean)
+const adultExact=new Set(['جق','جقی','سکس','jaq','jaqi','jagh','jaghi','jaghy','jagi','jaqy','jeqi','jeqy','jeghi','jighi','jgh','jghi','jqi','jegi','fap','anal','oral','sex','xxx','زنا','انزال','واژن','کلیتوریس','penis','vagina','clitoris','orgasm','orgazm','dildo','هرزه','harze','harzeh','sakzan','saks','ساکس'])
 const shortWords=new Set(['ass','sex','cum','fag','tit','کس','کص','کون','گه','گای','خر','کیر','kir','ker','kos','kun','koon','koun','goh','koos','koss'])
-const exactOnly=new Set(['goh','kir','ker','kos','koss','koos','kun','koon','koun','kosher','kire','kuni','kooni','گوه','گاو','گوساله','ابله','خر','کیر','کون','کس','کص','گه','گای','ass','sex','cum','fag','tit','cock','dick','rape','pedo','lashi'])
+const exactOnly=new Set([...adultExact,'goh','kir','ker','kos','koss','koos','kun','koon','koun','kosher','kire','kuni','kooni','گوه','گاو','گوساله','ابله','خر','کیر','کون','کس','کص','گه','گای','ass','sex','cum','fag','tit','cock','dick','rape','pedo','lashi'])
 // Common legitimate names/words that contain an accidental substring.
 const legitimate=new Set(['dickens','scunthorpe','classic','classical','assistant','passion','cassie','cassidy','shakira','shakir','kiran','kirei','kosher','کیران','شاکیر','شاکیرا','کسری','کسرا','کسراء','کسریا','کسر','کسایی','گوهری','گوهر','گوهرشاد'])
 const confusable={'а':'a','е':'e','о':'o','р':'p','с':'c','х':'x','у':'y','і':'i','ј':'j','ѕ':'s','ԁ':'d','һ':'h','к':'k','м':'m','т':'t','в':'b','н':'h','ӏ':'l','α':'a','β':'b','ε':'e','ι':'i','κ':'k','ο':'o','ρ':'p','τ':'t','υ':'u','χ':'x','ν':'v','σ':'s','ς':'s','η':'n','ζ':'z','ı':'i'}
@@ -24,7 +27,7 @@ function normalizeName(value){
     .replace(/[يىئ]/g,'ی').replace(/ك/g,'ک').replace(/[أإآٱ]/g,'ا').replace(/[ؤ]/g,'و').replace(/[ةۀ]/g,'ه')
     .replace(/./gu,c=>confusable[c]??digits[c]??c)
 }
-const blocked=[...new Set([...latinWords,...persianWords,...finglishWords,...shortWords].map(normalizeName))]
+const blocked=[...new Set([...latinWords,...persianWords,...finglishWords,...adultNames,...shortWords].map(normalizeName))]
 const compact=s=>s.replace(/[^\p{L}\p{N}]/gu,'')
 function nearWord(a,b){
   if(a===b||Math.abs(a.length-b.length)>1)return false
@@ -44,6 +47,11 @@ export function prohibitedName(value){
   const raw=compact(normalized)
   const parts=normalized.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   const candidates=new Set([raw,...parts])
+  // Strip only outer numeric decorations before leetspeak conversion.
+  const unnumbered=value.normalize('NFKC').replace(/^[\p{N}\p{P}\p{S}\s]+|[\p{N}\p{P}\p{S}\s]+$/gu,'')
+  candidates.add(compact(normalizeName(unnumbered)))
+  // Recognize an explicit adult marker, without blocking ordinary years.
+  if(/^(?:18|۱۸|١٨)\s*\+$|^\+\s*(?:18|۱۸|١٨)$/u.test(value.trim()))return true
   if(/[a-z]/.test(raw)&&/[\u0600-\u06ff]/u.test(raw)){
     candidates.add([...raw].map(c=>latinToFa[c]??c).join(''))
     candidates.add([...raw].map(c=>faToLatin[c]??c).join(''))
