@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16182c">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="یلدانه">
+<link rel="icon" href="/logo.svg"><title>یلدانه • کوچهٔ انار</title>
+<style>
+@font-face{font-family:body;src:url(/font.woff2)}
+@font-face{font-family:title;src:url(/title.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#241329;color:#ffe4aa;font:15px body}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+header,footer,nav,aside{position:fixed;display:flex;align-items:center;gap:6px;max-width:96vw}
+header{top:12px;right:2%;left:2%;justify-content:space-between}
+footer,nav{bottom:14px;left:50%;transform:translateX(-50%);width:max-content}
+nav{bottom:68px}
+aside{left:2%;top:75px;flex-direction:column;align-items:start}
+button,span,dialog{font:inherit;background:#311929ec;color:inherit;border:2px solid #aa6643;box-shadow:0 3px #160f22;padding:7px 13px;border-radius:7px}
+button{cursor:pointer;touch-action:none}
+button:hover,button:focus-visible,button.primary{background:#176061;border-color:#ffc06d}
+dialog{background:#321928;color:#ffe3ad;width:min(410px,94vw);padding:22px;border:3px double #ffbe70}
+dialog::backdrop{background:#120c21aa}
+h2,b{font:24px title;margin:0;color:#ffd380}
+label,textarea,select,input{display:block;width:100%;font:inherit;margin:7px 0}
+textarea,select,input{background:#ffebbe;color:#391424;border:0;border-radius:4px;padding:8px}
+textarea{height:110px}
+p{white-space:pre-wrap;overflow-wrap:any}
+#note{position:fixed;bottom:122px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:94vw;pointer-events:none}
+#note:empty,aside:empty{display:none}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0;direction:ltr}
+i{position:fixed;left:50%;top:50%;width:5px;height:5px;background:#ffeac1;box-shadow:0 0 2px black;pointer-events:none}
+.photo>:not(canvas,dialog){display:none}
+@media(pointer:fine){nav{display:none}#note{bottom:72px}}
+header{gap:8px;justify-content:flex-start}
+#time{margin-left:auto}
+header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
+</style><link rel="stylesheet" href="/style.css">
+<canvas></canvas><i></i>
+<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="smoke" hidden title="C" aria-pressed="false">سیگار</button><button id="bag">کیف</button><button id="pause" aria-label="مکث">مکث</button></header>
+<aside></aside>
+<div id="social" hidden><button id="chat">گفت‌وگو · T</button><button id="voice" aria-pressed="false">میکروفن · V</button></div><div id="feed" aria-live="polite"></div><button id="jump" aria-label="پرش" title="Space">↥</button>
+<span id="note" role="status"></span>
+<div id="pad" aria-label="حرکت"><div id="stick"></div></div>
+<footer><button class="primary" id="act">گذاشتن هدیه</button></footer>
+<div id="rotate" role="status">برای بازی گوشی رو افقی کن</div>
+<main id="menu">
+  <article>
+    <div class="brand"><img src="/logo.svg" alt="" width="90" height="90"><div><div class="crest">کـوچـهٔ انـار</div>
+    <h1 id="headline">یلدانه</h1></div></div><div class="weave"></div>
+    <div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div>
+    <button id="retryConnection" hidden>تلاش دوباره برای اتصال</button>
+    <div id="account" hidden>
+      <div class="modes">
+        <button id="newHome" aria-pressed="true" aria-controls="createPane">خانهٔ من</button>
+        <button id="oldHome" aria-pressed="false" aria-controls="restore">ورود با کلید</button>
+      </div>
+      <div id="createPane">
+        <label for="nickname">نام نمایشی</label>
+        <input id="nickname" placeholder="نام یا لقب تو" maxlength="20" autocomplete="nickname">
+        <button class="primary" id="register">خانه‌ام رو بساز</button>
+      </div>
+      <div id="restore" hidden>
+        <label for="privateKey">کلید خصوصی خانه</label>
+        <input type="password" dir="ltr" id="privateKey" placeholder="کلیدت رو اینجا وارد کن" autocomplete="off">
+        <button class="primary" id="recover">ورود به خانهٔ قبلی</button>
+      </div>
+      <p id="accountError" role="alert"></p>
+    </div>
+    <button class="primary" id="start" disabled>ورود به خانه</button>
+    <button id="wardrobe" hidden>تغییر کاراکتر</button>
+    <button id="copyPlate" disabled>کپی آدرس عمومی خانه</button>
+    <details id="routes" hidden><summary>مقصد و پلاک‌ها</summary>
+      <button type="button" id="homeRoute">جلوی خانهٔ من</button>
+      <button type="button" id="squareRoute">میدان انار</button>
+      <input id="routePlate" inputmode="numeric" placeholder="شمارهٔ پلاک دوستت" aria-label="پلاک مقصد">
+      <button type="button" id="goRoute">رفتن به پلاک</button>
+      <p id="routeNote" role="status"></p>
+    </details>
+    <details id="settings"><summary>تنظیمات بازی</summary>
+      <button type="button" id="fullscreen" hidden>تمام‌صفحه</button>
+      <p id="screenHelp" role="status" hidden></p>
+      <label>حساسیت نگاه <output id="sensitivity"></output><input type="range" min=".35" max="2" step=".05" name="speed"></label>
+      <label>کیفیت تصویر <output id="qualityName"></output><input type="range" min=".45" max="1" step=".05" name="quality"></label>
+      <label>صدا<input type="checkbox" name="sound"></label>
+      <label>حرکت‌های تزئینی<input type="checkbox" name="motion"></label>
+    </details>
+      <details id="identity" hidden><summary>حساب و کلید خصوصی</summary>
+        <p>کلید خصوصی برای ورود از دستگاه دیگه‌ست. هر کسی این کلید رو داشته باشه به نامه‌هات دسترسی داره.</p>
+        <button id="backup">کپی کلید خصوصی</button>
+        <button id="logout">خروج از حساب</button>
+      </details>
+    <details id="helpMenu"><summary>راهنمای کوچه</summary>
+      <p>در کوچه و میدان، بازیکن‌های نزدیک نام، پلاک و حرکتت رو می‌بینن. برای خارج شدن از دید بقیه وارد خانه شو یا بازی رو مکث کن.</p>
+      <p>با شست چپ راه برو و با کشیدن روی تصویر نگاه کن. برای تعامل به خود وسیله بزن.</p>
+      <p>روی کامپیوتر با WASD حرکت کن، با موس نگاه کن و با کلیک یا E انتخاب کن. با I کیف رو باز کن و با Esc مکث کن.</p>
+      <p>روی قند بزن تا توی چای بیفته، بعد استکان رو بردار. میوه و آجیل هم روی کرسیه. روی ظرف انار بزن تا پیاله پر بشه، بعد برای خوردن روی پیاله بزن. برای فال گرفتن دیوان سبز روی کرسی رو بردار. بخاری کنار در با لمس روشن و خاموش می‌شه.</p>
+      <p>از در بیرون برو و ریسه‌های میدان رو پیدا کن. هدیه‌سرا، پست و خانهٔ رنگ کنار حوض هستن. بسته‌ها توی صندوق قرمز کنار در می‌رسن. برای چیدن هدیه به یکی از دو طاقچه نزدیک شو و روش بزن.</p>
+    </details>
+  </article>
+</main>
+<dialog><form><img width="40" height="40" src="/logo.svg" alt="یلدانه"><h2></h2><section></section><p role="alert"></p><button class="primary" id="submit">ثبت</button> <button type="button" id="close">برگشت</button></form></dialog>
+<script type="module" src="/ui.js"></script>
+</html>
