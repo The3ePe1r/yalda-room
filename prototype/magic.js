@@ -67,7 +67,7 @@ export function heavens(scene){
 
 export function mail(scene,camera,canvas){
   const boxes=new Map(), slots=[],ray=new T.Raycaster()
-  let side=0,held,hover,ready=false,focus=false,selection=0,previous,armed=false
+  let side=0,held,hover,ready=false,focus=false,selection=0,previous,armed=false,privateVisible=true
   const handScene=new T.Scene(),handCamera=new T.PerspectiveCamera(54,1,.01,4)
   const hand=new T.Group()
   const carryHand=servingHand(handScene,handCamera)
@@ -95,6 +95,9 @@ export function mail(scene,camera,canvas){
     }
   }
   function update(data){
+    privateVisible=!data.hidePrivate
+    for(const entry of boxes.values()){entry.letter.visible=privateVisible;entry.gift.visible=privateVisible&&!!entry.item?.collected}
+    if(!privateVisible){hover=null;return}
     const now=performance.now()
     data.inbox.forEach((item,index)=>{
       if(!boxes.has(item.id)){
@@ -125,6 +128,7 @@ export function mail(scene,camera,canvas){
     ready=data.ready;armed=true
   }
   function aim(x,y){
+    if(!privateVisible)return null
     ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
     if(focus){
       const hit=ray.intersectObjects(slots.slice(side,side+12),false)[0]
@@ -160,6 +164,7 @@ export function mail(scene,camera,canvas){
     slots.forEach((s,n)=>s.visible=on&&n>=side&&n<side+12)
   }
   function animate(ms,still,open){
+    if(!privateVisible)return
     const t=still?0:ms*.001
     const age=(start,duration)=>still||!start?1:Math.max(0,Math.min(1,(ms-start)/duration))
     if(!open)hover=null
@@ -212,7 +217,7 @@ export function mail(scene,camera,canvas){
     carryHand(palm,1,.75,0,1.51*hand.scale.x)
   }
   function overlay(renderer){
-    if(!held||focus)return
+    if(!privateVisible||!held||focus)return
     handCamera.aspect=camera.aspect;handCamera.updateProjectionMatrix()
     renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCamera);renderer.autoClear=true
   }
