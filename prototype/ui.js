@@ -2,13 +2,13 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {syncTime,outsidePosition,presencePosition,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {syncTime,outsidePosition,presencePosition,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('dialog'),form=$('form')
-let state, timer, busy=false, loading=false, held=false, activeHome=null, doorSaving=false, doorRevision=0
+let state, timer, busy=false, loading=false, held=false, activeHome=null, doorSaving=false, doorRevision=0, visitChanging=false
 function note(msg){
   clearTimeout(timer)
   $('#note').textContent=msg
@@ -98,41 +98,37 @@ function renderVisitControls(){
   }
 }
 async function enterVisit(host){
-  if(busy||!state||host===state.home)return
-  busy=true
+  if(busy||!state||host===state.home||!canWalkEntry(host))return
+  busy=true;visitChanging=true;doorRevision++
   try{
     const next=await api('state',{home:host,enter:true})
     if(next.error)throw Error(next.error)
     activeHome=host
     state=next
     update(state)
-    if(!enterHouse(state.actor))throw Error('ورود به خانه انجام نشد.')
+    if(!enterHouse())throw Error('ورود به خانه انجام نشد.')
     renderVisitControls()
     $('#routes').open=false
-    $('#start').click()
-    note('وارد خانهٔ '+state.homeName+' شدی.')
   }catch(err){note(err.message)}
-  finally{busy=false}
+  finally{busy=false;visitChanging=false;doorRevision++}
 }
-async function leaveVisit(){
+async function leaveVisit(walking=false){
   if(busy||!state||state.home===state.actor)return
-  busy=true
+  busy=true;visitChanging=true;doorRevision++
   const host=state.home
   try{
     await api('visitLeave')
-    activeHome=state.actor
     const next=await api('state',{home:state.actor})
+    activeHome=state.actor
     state=next
     update(state)
-    outsideDoor(host)
+    if(!walking)outsideDoor(host)
     renderVisitControls()
     $('#routes').open=false
-    $('#start').click()
-    note('از خانهٔ '+(state.homes[host]||'دوستت')+' خارج شدی.')
   }catch(err){note(err.message)}
-  finally{busy=false}
+  finally{busy=false;visitChanging=false;doorRevision++}
 }
-$('#leaveVisit').onclick=leaveVisit
+$('#leaveVisit').onclick=()=>{if(state&&state.home!==state.actor){$('#start').click();note('از در خانه بیرون برو.')}}
 function bag(){
   show('کیف','<div id="inventory"></div>',null,null,'inventory')
   const list=$('#inventory')
@@ -261,7 +257,7 @@ if(hosted){
   }
 }
 async function sync(){
-  if(loading||doorSaving)return
+  if(loading||doorSaving||visitChanging)return
   loading=true
   const revision=doorRevision
   try{
@@ -328,13 +324,13 @@ async function sync(){
 async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
-  if(type==='entry'){
+  if(type==='entry'||type==='walkEntry'){
     const target=Number(id)
-    // The owner never passes through the guest authorization flow.
     if(target===state.actor&&Number(state.home??state.actor)===state.actor)return use('door')
-    return enterVisit(target)
+    if(type==='walkEntry')return enterVisit(target)
+    return note(state.doors?.[target]?'از در باز عبور کن.':'در خانه بسته است.')
   }
-  if(type==='leaveHome')return leaveVisit()
+  if(type==='walkLeave')return leaveVisit(true)
   kind=type
   if(id && !held){active=id;inventory()}
   const {mine,inbox,ready,actor,homes}=state
@@ -381,7 +377,7 @@ async function use(kind){
     return
   }
   if(kind==='door'||kind==='window'){
-    if(kind==='door'&&Number(state.home??state.actor)!==state.actor)return leaveVisit()
+    if(kind==='door'&&Number(state.home??state.actor)!==state.actor)return note(state.doorOpen?'از در عبور کن.':'از صاحب خانه بخواه در را باز کند.')
     if(kind==='door'&&busy)return
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
