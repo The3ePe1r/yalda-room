@@ -56,7 +56,8 @@ export function crowd(scene,camera,sign,discard){
       const fresh=!peers.has(info.actor)
       if(fresh)peers.set(info.actor,neighbor(scene,info,sign))
       const p=peers.get(info.actor)
-      p.goal.set(info.x-offset,0,info.z)
+      p.home=info.home??null
+      p.goal.set(p.home==null?info.x-offset:info.x,0,info.z)
       if(fresh||p.goal.distanceTo(p.root.position)>12)p.root.position.copy(p.goal)
       if(!fresh&&info.jump&&info.jump!==p.jump)p.air=.66
       p.jump=info.jump
@@ -72,7 +73,9 @@ export function crowd(scene,camera,sign,discard){
       p.air=Math.max(0,(p.air||0)-dt)
       root.position.y=p.seated?0:6*p.air*(.66-p.air)
       const dist=root.position.distanceTo(camera.position)
-      root.visible=camera.position.z>=3.35&&dist>1.65
+      root.visible=p.home==null
+        ?camera.position.z>=3.35&&dist>1.65
+        :camera.position.z<3.35&&dist>1.2
       label.visible=dist<15
       label.quaternion.copy(camera.quaternion)
       body.rotation.y=p.angle
