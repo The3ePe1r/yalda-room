@@ -187,3 +187,54 @@ test('private toggle excludes old pickups and duplicate registrations',async()=>
   const rows=updatePresence([],world[0],{x:0,z:5,yaw:0,pack:true},100).rows
   assert.equal('pack' in rows[0],false)
 })
+
+test('open doors admit authenticated guests; close blocks new guests but allows exit',async()=>{
+ const {updatePresence}=await import('./presence.js')
+ const host={actor:101,name:'Host'},guest={actor:102,name:'Guest'},other={actor:103,name:'Other'}
+ let rows=[],now=100000
+ const run=(player,input)=>{const r=updatePresence(rows,player,input,now++);if(r?.save)rows=r.rows;return r}
+ const streetPos={x:0,z:4.25,yaw:0},inside={x:0,z:2.17,yaw:0,room:101}
+ assert.deepEqual(run(host,inside).doors,[])
+ run(guest,streetPos);run(other,streetPos)
+ assert.equal(run(guest,{...inside,enter:true}),undefined)
+ assert.equal(run(guest,{...inside,door:true}),undefined)
+ assert.deepEqual(run(host,{...inside,door:true}).doors,[101])
+ const entered=run(guest,{...inside,enter:true})
+ assert.equal(entered.room,101)
+ assert.deepEqual(entered.players.map(p=>p.actor),[101])
+ assert.equal(entered.players[0].hash,undefined)
+ assert.deepEqual(run(host,inside).players.map(p=>p.actor),[102])
+ assert.deepEqual(run(other,streetPos).players,[])
+ assert.equal(run(guest,{...inside,door:false}),undefined)
+ assert.deepEqual(run(host,{...inside,door:false}).doors,[])
+ assert.equal(run(other,{...inside,enter:true}),undefined)
+ assert.equal(run(guest,inside).room,101)
+ assert.equal(run(guest,streetPos).room,null)
+ assert.equal(run(guest,{...inside,enter:true}),undefined)
+ run(host,{...inside,door:true})
+ assert.equal(run(guest,{...inside,x:7,enter:true}),undefined)
+ assert.equal(run(guest,{...inside,enter:true}).room,101)
+ now+=13000
+ assert.deepEqual(run(other,streetPos).doors,[])
+ assert.equal(run(other,{...inside,enter:true}),undefined)
+})
+test('indoor messages and voice signaling stay inside the same authorized room',async()=>{
+ const {updatePresence}=await import('./presence.js')
+ let rows=[],now=200000
+ const host={actor:101,name:'H'},guest={actor:102,name:'G'},streetPlayer={actor:103,name:'S'}
+ const run=(p,input)=>{const r=updatePresence(rows,p,input,now++);if(r?.save)rows=r.rows;return r}
+ const inside={x:0,z:2,yaw:0,room:101},streetPos={x:0,z:4.25,yaw:0}
+ run(host,{...inside,door:true})
+ run(guest,streetPos);run(guest,{...inside,enter:true})
+ run(streetPlayer,streetPos)
+ const hVoice='a'.repeat(36),gVoice='b'.repeat(36),sVoice='c'.repeat(36)
+ run(guest,{...inside,voice:gVoice})
+ run(streetPlayer,{...streetPos,voice:sVoice})
+ run(host,{...inside,voice:hVoice,chat:'inside only',signals:[{to:102,session:gVoice,type:'offer',sdp:'v=0'},{to:103,session:sVoice,type:'offer',sdp:'v=0'}]})
+ const visible=run(guest,{...inside,voice:gVoice}).players[0]
+ assert.equal(visible.messages[0].text,'inside only')
+ assert.equal(visible.signal.type,'offer')
+ assert.deepEqual(run(streetPlayer,{...streetPos,voice:sVoice}).players,[])
+ run(host,streetPos)
+ assert.ok(!run(streetPlayer,streetPos).players.some(p=>p.messages?.some(m=>m.text==='inside only')))
+})

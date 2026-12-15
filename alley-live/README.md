@@ -145,3 +145,17 @@ audiences, measure Blob operations before considering a dedicated provider.
 ### Outdoor interactions
 Hosted sessions use the existing authenticated presence channel. T opens nearby chat, Space jumps and V opens microphone consent or disconnects. Messages expire from responses after 15 seconds. The private snapshot is pruned on subsequent writes, not by a scheduled deletion. Jump events appear on the next poll.
 Voice uses direct WebRTC audio with Google STUN for address discovery, no recording and no TURN relay. Restricted networks may fail. Four nearby participants per client and the 18-unit range are initial tuning choices. SDP is shared only with the addressed, opted-in nearby session. Range uses client-reported locations and is not a security boundary.
+
+## Shared homes
+Production uses the existing Supabase versioned storage adapter; no Blob data is deleted.
+Open your own physical door to invite nearby residents. Entry is checked by the
+authenticated presence handler against the host's current door state and the guest's
+recent street position. A closed door blocks new arrivals; existing guests can
+leave. Door availability expires with the owner's 12-second presence lease.
+Indoor and outdoor positions, chat and voice signaling are scoped separately.
+Guests see a furnished copy of the host's public theme and may sit; private mail,
+gifts, and owner-only objects are not copied into the guest interior. Other
+food and object animations remain local to the owner's room for this first version.
+Reconnecting returns a guest to their own home. No schema or existing account
+migration is required; the presence row additions expire naturally.
+Use separate preview and production storage tokens configured server-side.

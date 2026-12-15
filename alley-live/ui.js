@@ -2,7 +2,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {pocket,syncTime,outsidePosition,showNeighbors,travel,table,seated,update,toggle,near,life,delivery} from './room.js'
+import {pocket,syncTime,outsidePosition,showNeighbors,travel,table,seated,update,toggle,near,life,delivery,setDoors,guestHome,homeRequest,finishHomeRequest,leaveGuest} from './room.js'
 import {catalog} from './magic.js'
 import {outfitPicker} from './people.js'
 import {appearance} from './appearance.js'
@@ -11,6 +11,7 @@ const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('dialog'),form=$('form')
 let state, timer, busy=false, loading=false, held=false
+let requestHome=()=>{}
 function note(msg){
   clearTimeout(timer)
   $('#note').textContent=msg
@@ -52,7 +53,7 @@ async function api(action,data={},override){
         const r=await fetch('/api/game',{method:'POST',signal:controller.signal,cache:'no-store',
           headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body})
         if(r.ok)return await r.json()
-        if(r.status===409)throw Error('نام یا کلید واردشده رو بررسی کن.')
+        if(r.status===409)throw Object.assign(Error(action==='presence'?'در بسته است یا ورود تأیید نشد.':'نام یا کلید واردشده رو بررسی کن.'),{status:409})
         if(r.status<500)throw Error('درخواست پذیرفته نشد. دوباره امتحان کن.')
       }catch(err){
         if(!['AbortError','TypeError','SyntaxError'].includes(err.name))throw err
@@ -255,6 +256,9 @@ async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
   kind=type
+  if(hosted&&kind==='visit')return requestHome('visit',Number(id))
+  if(hosted&&kind==='door')return requestHome('door')
+  if(guestHome()!==null&&['inventory','box','letter','gift','pickup','shelf','left','slot','theme','window','stove','cat'].includes(kind))return note('این وسایل خصوصیِ صاحب خانه است.')
   if(id && !held){active=id;inventory()}
   const {mine,inbox,ready,actor,homes}=state
   const r=inbox.find(x=>x.id===(id||active))
@@ -429,7 +433,7 @@ $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
 
 if(hosted){
-  let active=false,busy=false,last=0,chat='',jump=false,lastChat=-Infinity
+  let active=false,busy=false,homeBusy=false,last=0,chat='',jump=false,lastChat=-Infinity,lastScope=undefined
   const seen=new Set()
   const voice=voiceRoom($('#voice'),note,presence,outsidePosition,show)
   function line(name,text){
@@ -442,7 +446,7 @@ if(hosted){
   }
   $('#chat').onclick=()=>{
     if(!outsidePosition()||dialog.open)return
-    show('گفت‌وگو در کوچه','<label>پیامت رو بازیکن‌های نزدیک می‌بینن<input name="message" maxlength="140" required autofocus autocomplete="off"></label>','ارسال',async f=>{
+    show('گفت‌وگو با بازیکن‌های نزدیک','<label>پیامت رو بازیکن‌های نزدیک می‌بینن<input name="message" maxlength="140" required autofocus autocomplete="off"></label>','ارسال',async f=>{
       const text=f.get('message').trim()
       if(!text)throw Error('یه پیام بنویس.')
       if(chat||performance.now()-lastChat<1300)throw Error('یه لحظه صبر کن.')
@@ -458,9 +462,39 @@ if(hosted){
     chat=''
     jump=false
   }
+  requestHome=async(kind,id)=>{
+    if(homeBusy)return
+    homeBusy=true
+    try{
+      const deadline=Date.now()+8500
+      while(busy&&Date.now()<deadline)await new Promise(r=>setTimeout(r,35))
+      if(busy)return note('ارتباط هنوز در حال برقراریه.')
+      const req=homeRequest(kind,id)
+      if(!req)return note(kind==='door'?'کمی از در فاصله بگیر یا نزدیک خانهٔ خودت برو.':'در بسته است؛ نزدیک در باز خانه برو.')
+      if(req.kind==='enter'){
+        clearStreet()
+        const before=await api('presence',req.from)
+        setDoors(before.doors)
+      }
+      if(req.kind==='exit')clearStreet()
+      const data=await api('presence',req.packet)
+      if(data.room!==(req.packet.room??null))throw Error('ورود تأیید نشد.')
+      finishHomeRequest(req,data)
+      lastScope=data.room
+      last=Date.now();active=true
+      showNeighbors(data.players)
+      if(req.kind==='door'){play(req.packet.door?'doorOpen':'doorClose');note(req.packet.door?'در بازه؛ دوستات می‌تونن وارد شن.':'در بسته شد؛ مهمون‌های داخل می‌تونن خارج شن.')}
+      else{play('doorOpen');note(req.kind==='enter'?'به خانهٔ '+state.homes[req.id]+' خوش اومدی!':'به کوچه برگشتی.')}
+    }catch(err){
+      if(kind==='visit'&&guestHome()!==null){leaveGuest();clearStreet()}
+      note(err.message||'ارتباط برقرار نشد.')
+    }finally{homeBusy=false}
+  }
   async function presence(){
-    if(!state||busy)return
+    if(!state||busy||homeBusy)return
     const location=outsidePosition()
+    if(location&&lastScope!==undefined&&lastScope!==location.room)clearStreet()
+    if(location)lastScope=location.room
     if(!location){
       clearStreet()
       if(!active)return
@@ -473,7 +507,9 @@ if(hosted){
     try{
       const data=await api('presence',packet)
       last=Date.now()
-      if(!outsidePosition()){clearStreet();return}
+      if(!location){setDoors([]);return}
+      setDoors(data.doors)
+      if(!outsidePosition()||outsidePosition().room!==location.room){clearStreet();return}
       if(sent){
         chat=''
         lastChat=performance.now()
@@ -490,7 +526,8 @@ if(hosted){
       }
     }catch{
       if(sent){chat='';note('ارسال پیام تأیید نشد.')}
-      if(Date.now()-last>12000)clearStreet()
+      if(err.status===409&&guestHome()!==null){leaveGuest();clearStreet();note('نشست مهمانی منقضی شد؛ دوباره از در باز وارد شو.')}
+      if(Date.now()-last>12000){clearStreet();setDoors([])}
     }finally{busy=false}
   }
   setInterval(()=>{

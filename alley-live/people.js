@@ -89,6 +89,7 @@ export function crowd(scene,camera,sign,discard){
       p.angle=info.yaw+Math.PI
       if(fresh)p.body.rotation.y=p.angle
       p.seated=info.seated
+      p.room=info.room??null
     }
   }
   function tick(dt,still){
@@ -105,7 +106,7 @@ export function crowd(scene,camera,sign,discard){
       const jump=p.seated?0:6*p.air*(.66-p.air)
       root.position.y=jump
       const dist=root.position.distanceTo(camera.position)
-      root.visible=camera.position.z>=3.35&&dist>1.65
+      root.visible=p.room===(camera.userData.room??null)&&dist>(p.room===null?1.65:.65)
       label.visible=dist<15
       label.scale.setScalar(T.MathUtils.smoothstep(dist,10,15)*-.25+Math.min(1.25,Math.max(.54,dist*.29)))
       label.quaternion.copy(camera.quaternion)
@@ -127,7 +128,7 @@ export function crowd(scene,camera,sign,discard){
         joint.rotation.x=still?flex:T.MathUtils.damp(joint.rotation.x,flex,23,dt)
       }
       p.breath=(p.breath+dt)%3.8
-      if(still||!root.visible||dist>13)continue
+      if(still||!root.visible||dist>13||p.room!==null)continue
       for(let i=0;i<14;i++){
         const u=(p.breath-i*.055)/1.58
         if(u<=0||u>=1)continue

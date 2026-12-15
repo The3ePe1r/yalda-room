@@ -1,6 +1,6 @@
 import {validLook} from '../appearance.js'
 import {updatePresence} from '../presence.js'
-import {get,put} from '@vercel/blob'
+import {get,put} from '../alley-storage.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 
 const key='village-v1.json'
@@ -94,7 +94,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     const file=await read(path,{access:'private',useCache:false})
     const world=file?await new Response(file.stream).json():[]
     const nearby=player&&updatePresence(world,player,input,Date.now())
-    const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players}}):
+    const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,doors:nearby.doors,room:nearby.room}}):
       change(world,hash,input.action,input,Date.now()>=release)
     if(!result){
       return res.status(409).json({})

@@ -68,7 +68,8 @@ export const table=feast(scene,camera,solid)
 const tea=teaTime(scene,camera)
 // Only indoor solids participate in the overhead shadow pass.
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
-let layout,center
+let layout,center,ownActor,guestActor=null,liveHomes=false
+let openHomes=new Set(),lastDoorAttempt=0
 let drawSmoke
 export const pocket={active:false}
 const woods=[-1,1].map(side=>({side,root:group(0,0,0),target:null}))
@@ -86,6 +87,8 @@ let weather,offset=0,market=20
 const built=new Map(),vents=[]
 function neighborhood(data){
   layout=street(data)
+  ownActor=data.actor
+  liveHomes=!!data.live
   if(!weather){
     offset=10*layout.origin
     market-=offset
@@ -156,12 +159,76 @@ function nickname(x,y,z,name,parent){
   return put(tag,x,y,z,parent)
 }
 const people=crowd(scene,camera,nickname,discard)
+function roomId(){return camera.position.z<3.32?(guestActor??ownActor):null}
+export function guestHome(){return guestActor}
 export function outsidePosition(){
   const {x,z}=camera.position
-  if(!layout||paused()||document.hidden||z<3.35)return null
-  return {x:x+offset,z,yaw:camera.rotation.y,seated:seated()}
+  if(!layout||paused()||document.hidden)return null
+  return {x:x+offset,z,yaw:camera.rotation.y,seated:seated(),room:roomId()}
 }
 export function showNeighbors(players){people.update(players,offset)}
+export function setDoors(doors){
+  if(!Array.isArray(doors))return
+  const next=new Set(doors.filter(Number.isSafeInteger))
+  const changed=next.size!==openHomes.size||[...next].some(id=>!openHomes.has(id))
+  openHomes=next
+  doorOpen=next.has(ownActor)
+  if(changed){stream(true);painted=false}
+}
+function guestInterior(at,entry){
+  if(!liveHomes||entry.own)return
+  const x=at*10-offset
+  const needed=guestActor===entry.id||(openHomes.has(entry.id)&&Math.abs(camera.position.x-x)<32)
+  if(needed&&!entry.guestRoom){
+    const room=group(x,0,0),blocks=[]
+    furnish(room,(a,b,w,d)=>blocks.push([a,b,w/2+.19,d/2+.19]))
+    paint(room,entry.theme)
+    put(new T.PointLight(0xffbc75,15,7),0,2.7,.2,room)
+    for(const s of [-1,1])put(new T.PointLight(0xff9238,3.8,3.6),s*1.52,2.49,-2.04,room)
+    const plaque=group(0,2.74,2.74,room);plaque.rotation.y=Math.PI
+    sign(0,0,0,entry.name,plaque,entry.id)
+    entry.guestRoom=room;entry.blocks=blocks
+  }else if(!needed&&entry.guestRoom){discard(entry.guestRoom);entry.guestRoom=null;entry.blocks=null}
+}
+function visitEvent(id){
+  if(performance.now()-lastDoorAttempt<950)return
+  lastDoorAttempt=performance.now()
+  canvas.dispatchEvent(new CustomEvent('use',{detail:'visit:'+id}))
+}
+export function homeRequest(kind,id){
+  const pos=outsidePosition()
+  if(!liveHomes||!pos||delivery.placing||table.busy||tea.busy)return null
+  if(kind==='door'){
+    if(guestActor!==null||Math.abs(camera.position.x)>2.5||pos.z<.6||pos.z>7)return null
+    if(doorOpen&&Math.abs(pos.z-3)<.27&&Math.abs(camera.position.x)<1)return null
+    return {kind:'door',packet:{...pos,door:!doorOpen}}
+  }
+  if(guestActor!==null){
+    if(id!==guestActor)return null
+    return {kind:'exit',id,packet:{...pos,room:null,z:4.25,x:layout.plates.get(String(id))*10,seated:false}}
+  }
+  if(id===ownActor||!openHomes.has(id)||pos.room!==null||delivery.carrying||seated())return null
+  const slot=layout.plates.get(String(id))
+  if(slot==null||Math.abs(pos.x-slot*10)>2.5||pos.z<3.32||pos.z>7.5)return null
+  return {kind:'enter',id,from:pos,packet:{...pos,room:id,x:slot*10,z:2.17,seated:false,enter:true}}
+}
+export function finishHomeRequest(req,data){
+  setDoors(data.doors)
+  if(req.kind==='door')return
+  guestActor=req.kind==='enter'?req.id:null
+  delete camera.userData.seat
+  camera.position.set(req.packet.x-offset,1.59,req.packet.z)
+  camera.rotation.set(.05,req.kind==='enter'?0:Math.PI,0,'YXZ')
+  camera.userData.room=roomId()
+  people.update([],offset);stream(true);painted=false
+}
+export function leaveGuest(){
+  if(guestActor===null)return
+  const x=layout.plates.get(String(guestActor))*10-offset
+  guestActor=null;delete camera.userData.seat
+  camera.position.set(x,1.59,4.25);camera.userData.room=null
+  people.update([],offset);stream(true);painted=false
+}
 
 function directions(tile,at){
   // The plaque faces the street (-Z). Increasing world X is to the right.
@@ -191,6 +258,7 @@ function stream(force=false){
     if(!visible.has(at)||old.name!==home?.name||old.theme!==home.theme){
       discard(old.house)
       if(old.inside)discard(old.inside)
+      if(old.guestRoom)discard(old.guestRoom)
       built.delete(at)
     }
   }
@@ -207,7 +275,8 @@ function stream(force=false){
       }
       tiles.set(at,tile)
     }
-    if(built.has(at)||!layout.homes.has(at))continue
+    if(built.has(at)){guestInterior(at,built.get(at));continue}
+    if(!layout.homes.has(at))continue
     const tile=tiles.get(at)
     if(tile?.userData.trees){
       discard(tile.userData.trees)
@@ -215,7 +284,8 @@ function stream(force=false){
     }
     const {id,name,index,theme,own}=layout.homes.get(at)
     const house=group(x,0,3)
-    frontage(house,index,own)
+    frontage(house,index,own||liveHomes)
+    if(house.userData.vent)house.userData.vent[3]=own
     paint(house,theme)
     sign(0,2.78,.53,name,house,id)
     let inside
@@ -225,7 +295,18 @@ function stream(force=false){
       inside.rotation.y=Math.PI
       sign(0,0,0,name,inside,id)
     }
-    built.set(at,{house,theme,name,inside})
+    const entry={house,theme,name,inside,own,id:Number(id)}
+    if(liveHomes&&!own){
+      const otherDoor=makeDoor(house,0)
+      otherDoor.userData.action='visit:'+id
+      otherDoor.rotation.y=openHomes.has(Number(id))?-Math.PI/2:0
+      entry.otherDoor=otherDoor
+      // An invisible interaction plane keeps an open doorway selectable from the street.
+      const trigger=box(0,1.24,.27,1.72,2.48,.03,0xffffff,house)
+      trigger.material.transparent=true;trigger.material.opacity=0;trigger.material.depthWrite=false
+      trigger.userData.action='visit:'+id
+    }
+    built.set(at,entry);guestInterior(at,entry)
   }
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
@@ -234,6 +315,7 @@ export function travel(place){
   if(!layout||table.busy||tea.busy||delivery.placing)return false
   const slot=layout.plates.get(place)
   if(place!=='square'&&place!=='home'&&slot==null)return false
+  leaveGuest()
   delete camera.userData.seat
   const square=place==='square'
   camera.position.set(square?market:place==='home'?0:slot*10-offset,1.59,square?8:7)
@@ -241,11 +323,21 @@ export function travel(place){
   stream()
   return true
 }
-const door=group(-.9,0,3)
-for(let i=0;i<9;i++)box(.1+i*.2,1.24,0,.195,2.48,.1,i%2?wood:'#703437',door)
-for(const y of [.23,2.26])box(.9,y,0,1.8,.12,.14,dark,door)
-box(1.55,1.18,0,.12,.12,.27,gold,door)
-door.userData.action='door'
+function makeDoor(parent=scene,z=3){
+  const d=group(-.9,0,z,parent)
+  for(let i=0;i<9;i++)box(.1+i*.2,1.24,0,.195,2.48,.1,i%2?wood:'#703437',d)
+  for(const y of [.23,2.26])box(.9,y,0,1.8,.12,.14,dark,d)
+  box(1.55,1.18,0,.12,.12,.27,gold,d)
+  build(d,b=>{
+    for(const s of [-1,1])for(let i=0;i<5;i++){
+      b(.18+i*.36,1.24,s*.062,.29,1.79,.035,wood)
+      for(const y of [.5,1.22,1.94])jewel(b,.18+i*.36,y,s*.102,.148,i%2?blue:dark)
+    }
+  })
+  d.userData.action='door'
+  return d
+}
+const door=makeDoor()
 const panes=[-1,1].map(s=>{
   const hinge=group(s,1.736,-2.97)
   hinge.rotation.y=s*1.48
@@ -253,12 +345,6 @@ const panes=[-1,1].map(s=>{
   for(let i=0;i<5;i++)box(-s*(.1+i*.2),0,0,.196,1.96,.06,wood,hinge)
   for(const y of [-.8,.8])box(-s*.5,y,0,1,.09,.09,gold,hinge)
   return hinge
-})
-build(door,b=>{
-  for(const s of [-1,1])for(let i=0;i<5;i++){
-    b(.18+i*.36,1.24,s*.062,.29,1.79,.035,wood)
-    for(const y of [.5,1.22,1.94])jewel(b,.18+i*.36,y,s*.102,.148,i%2?blue:dark)
-  }
 })
 export const delivery=mail(scene,camera,canvas)
 const sky=heavens(scene)
@@ -277,7 +363,7 @@ export function toggle(which){
 const advance=controls(canvas,camera,delivery,hit,free)
 const ray=new T.Raycaster()
 function hit(x,y){
-  const action=delivery.aim(x,y)
+  const action=guestActor===null?delivery.aim(x,y):null
   if(delivery.placing || (windowOpen && action)){
     if(action)canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
     return
@@ -288,6 +374,7 @@ function hit(x,y){
     for(let o=h.object;o;o=o.parent){
       if(o.userData.action){
         const action=o.userData.action
+        if(guestActor!==null&&!['sit'].includes(action)&&!action.startsWith('visit:'))return
         if(['hafez','anar','orange','nuts','seeds','melon','stove'].includes(action) && h.distance>3.5)return
         if(['hafez','anar','orange','nuts','seeds','melon'].includes(action) && (tea.busy||!table.take(o)))return
         if(action==='bakery'||action==='roaster'){
@@ -326,7 +413,20 @@ export function near(){
   return 'window'
 }
 function free(x,z){
-  if(z< -2.26 || (z<3.32 && Math.abs(x)>4.09))return false
+  if(guestActor!==null){
+    const at=layout.plates.get(String(guestActor)),dx=x-(at*10-offset)
+    if(z>=3.32){if(Math.abs(dx)<.9)visitEvent(guestActor);return false}
+    if(z< -2.26||Math.abs(dx)>4.09)return false
+    return !(built.get(at)?.blocks||[]).some(([a,b,w,d])=>Math.abs(dx-a)<w&&Math.abs(z-b)<d)
+  }
+  if(z<3.32&&Math.abs(x)>4.09){
+    if(liveHomes&&camera.position.z>=3.32){
+      const at=Math.round((x+offset)/10),home=layout.homes.get(at)
+      if(home&&openHomes.has(Number(home.id))&&Math.abs(x+offset-at*10)<.72)visitEvent(Number(home.id))
+    }
+    return false
+  }
+  if(z< -2.26)return false
   const worldX=x+offset
   const post=Math.round(worldX/10)
   if(post!==2&&(post-2)%3===0&&Math.abs(worldX-post*10-2.2)<.26&&Math.abs(z-4.52)<.26)return false
@@ -362,6 +462,7 @@ renderer.setAnimationLoop(now=>{
   const ms=elapsed
   moveWoods(dt,still)
   advance(dt)
+  camera.userData.room=roomId()
   stream()
   people.tick(dt,still)
   life.tick(ms*.001,still)
@@ -369,6 +470,7 @@ renderer.setAnimationLoop(now=>{
   tea.tick(ms*.001,still)
   const ease=(a,b)=>still?b:T.MathUtils.damp(a,b,9,dt)
   door.rotation.y=ease(door.rotation.y,doorOpen?-Math.PI/2:0)
+  for(const entry of built.values())if(entry.otherDoor)entry.otherDoor.rotation.y=ease(entry.otherDoor.rotation.y,openHomes.has(entry.id)?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
