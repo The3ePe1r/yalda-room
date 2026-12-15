@@ -1049,7 +1049,7 @@ test('both taxi doors swing outward in local and remote cars',async()=>{
   assert.match(s,/taxiDoorAngle\(s,trip.phase,side\)/)
   assert.match(s,/taxiDoorAngle\(side,p.phase,p.side\)/)
 })
-test('restored original Persian fonts, versioned font URLs and refreshed HUD preserve all controls',async()=>{
+test('restored original Persian fonts and exact pre-redesign UI preserve all controls',async()=>{
   const {readFileSync}=await import('node:fs')
   const {createHash}=await import('node:crypto')
   const read=p=>readFileSync(new URL(p,import.meta.url))
@@ -1060,10 +1060,10 @@ test('restored original Persian fonts, versioned font URLs and refreshed HUD pre
     const hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
     assert.equal(hash,name==='body'?'2acc6c5d32d363d275ecfd1c3377d514196dcf41':'050cc91e6fe32455db45f627917cfc5f0fef5161')
   }
-  assert.match(html,/class="game-hud"/)
+  assert.doesNotMatch(html,/class="game-hud"/)
   for(const id of ['name','plate','time','bag','taxiPhoneButton','pause','chat','voice','jump','emote','snowball','gameDialog','gameDialogContent','gameDialogTitle','taxiPhone','taxiBoard','taxiExit','taxiCancel'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1)
   assert.match(build,/woff2/)
-  assert.match(css,/text-shadow:none!important/)
+  assert.doesNotMatch(css,/Yaldane UI 2/)
   assert.match(room,/c\.fillText\(String\(label\),120,number\?23:33,210\)/)
   assert.match(room,/c\.fillText\('پلاک '\+Number\(number\)\.toLocaleString\('fa'\),120,47,210\)/)
 })
@@ -1081,4 +1081,13 @@ test('finishing shader never copies bright scene text from neighboring pixels',a
   const room=readFileSync(new URL('./room.js',import.meta.url),'utf8')
   assert.match(room,/new T.MeshBasicMaterial\(\{map,transparent:false,depthTest:true,depthWrite:true\}\)/)
   assert.match(room,/map\.generateMipmaps=false/)
+})
+
+test('original UI HTML and CSS are byte-for-byte identical to the version before redesign',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {createHash}=await import('node:crypto')
+  for(const [name,expected] of [['index.html','0bb5f0116a9f1c980af7f3030f54841800c8521d'],['style.css','0b80e57370c7a765742a2068a9bc497d5c8de50d']]){
+    const bytes=readFileSync(new URL(name,import.meta.url))
+    assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),expected)
+  }
 })
