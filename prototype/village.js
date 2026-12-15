@@ -286,9 +286,12 @@ function bazaarRoof(b){
   b(20,5.98,19.82,.16,.16,.07,red,.785)
 }
 
-function winterHomes(b){
+function winterHomes(draw,repeat=false){
   const rnd=random(239)
+  const skip=()=>{}
+  let b=draw
   for(let i=-7;i<=7;i++){
+    b=repeat&&i!==0?skip:draw
     const x=i*10
     for(const sign of [-1,1]){
       const a=x+sign*2.85
@@ -306,6 +309,9 @@ function winterHomes(b){
     b(x-1.23,1.82,-8.64,.297,.083,.301,snow)
   }
   for(let i=-15;i<=15;i++){
+    // Keep the original seeded geometry, including the house behind lot zero.
+    // In extended lots draw only that exact house, using tile-local coordinates.
+    b=repeat&&i!==0?skip:draw
     const x=i*5.15+.66*rnd(),z=-14-rnd()*4.1
     const h=1.82+rnd()*.67,w=3.45+rnd()*.85
     const accent=[blue,'#923646','#58446d','#347272'][(i+16)%4]
@@ -515,10 +521,10 @@ export function extension(tile,slot){
     b(edge,1.56,4.24,.15,3.12,.15,wood)
     lamp(b,edge,2.52,4.24,.42)
     for(const z of [-17,26])pine(b,1,z,6)
-    b(0,1.72,-14,8,3.5,4,'#81494a')
-    b(0,3.55,-14,8.35,.2,4.3,snow)
-    for(let j=-2;j<=2;j++)b(j*1.41,2,-11.97,.69,.78,.12,'!#ffc368')
   })
+  // Repeat the existing garden and the original house behind lot zero
+  // instead of the old plain background block.
+  build(group(tile),b=>winterHomes(b,true))
   frontage(group(tile,0,0,13,Math.PI),Math.abs(slot)+13,false)
 }
 
