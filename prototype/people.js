@@ -1,7 +1,46 @@
 import * as T from './three.module.js'
 import {build,group,cream,gold,dark} from './models.js'
 
-function neighbor(scene,person,sign){
+// A compact camera-facing name tag, independent from the wooden house plaques.
+function nameTag(person){
+  const canvas=document.createElement('canvas')
+  const ctx=canvas.getContext('2d')
+  const font='30px body, sans-serif'
+  ctx.font=font
+  const name=String(person.name||'همسایه')
+  const width=Math.min(440,Math.max(72,Math.ceil(ctx.measureText(name).width)+32))
+  canvas.width=width*2
+  canvas.height=96
+  ctx.scale(2,2)
+  ctx.font=font
+  ctx.direction='rtl'
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.fillStyle='rgba(20,18,29,.72)'
+  ctx.beginPath()
+  ctx.roundRect(2,3,width-4,42,15)
+  ctx.fill()
+  ctx.fillStyle='#fff5e8'
+  ctx.fillText(name,width/2,24,width-20)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.minFilter=T.LinearFilter
+  map.magFilter=T.LinearFilter
+  map.generateMipmaps=false
+  const material=new T.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false})
+  const label=new T.Sprite(material)
+  label.position.set(0,2.14,0)
+  label.scale.set(width/48*.26,.26,1)
+  label.raycast=()=>{}
+  return label
+}
+function disposeTag(label){
+  label.removeFromParent()
+  label.material.map.dispose()
+  label.material.dispose()
+}
+
+function neighbor(scene,person){
   const root=group(scene),body=group(root),head=group(body,0,1.42,0)
   const coat=['#226779','#a23447','#385896','#278369','#854a82'][person.actor%5]
   const scarf=person.actor%2?'#f3953a':'#ef4658'
@@ -39,23 +78,30 @@ function neighbor(scene,person,sign){
     })
     limbs.push({limb,arm,s})
   }
-  const label=sign(0,2.1,0,person.name,root,person.actor)
-  label.scale.setScalar(.73)
+  const label=nameTag(person)
+  root.add(label)
   root.traverse(o=>o.raycast=()=>{})
-  return {root,body,label,limbs,goal:new T.Vector3(),phase:0}
+  return {root,body,label,name:person.name,limbs,goal:new T.Vector3(),phase:0}
 }
 
-export function crowd(scene,camera,sign,discard){
+export function crowd(scene,camera,discard){
   const peers=new Map()
   function update(players,offset){
     for(const [id,p] of peers)if(!players.some(a=>a.actor===id)){
+      disposeTag(p.label)
       discard(p.root)
       peers.delete(id)
     }
     for(const info of players){
       const fresh=!peers.has(info.actor)
-      if(fresh)peers.set(info.actor,neighbor(scene,info,sign))
+      if(fresh)peers.set(info.actor,neighbor(scene,info))
       const p=peers.get(info.actor)
+      if(p.name!==info.name){
+        disposeTag(p.label)
+        p.label=nameTag(info)
+        p.root.add(p.label)
+        p.name=info.name
+      }
       p.home=info.home??null
       p.goal.set(p.home==null?info.x-offset:info.x,0,info.z)
       if(fresh||p.goal.distanceTo(p.root.position)>12)p.root.position.copy(p.goal)
@@ -77,7 +123,8 @@ export function crowd(scene,camera,sign,discard){
         ?camera.position.z>=3.35&&dist>1.65
         :camera.position.z<3.35&&dist>1.2
       label.visible=dist<15
-      label.quaternion.copy(camera.quaternion)
+      label.position.y=p.seated?1.99:2.14
+      label.material.opacity=dist>12?Math.max(0,(15-dist)/3):1
       body.rotation.y=p.angle
       body.position.y=p.seated?-.15:0
       const walk=still||p.seated?0:Math.min(1,gap*3)
