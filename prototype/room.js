@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor} from './street.js'
+import {street,nearby,rebaseX,nearDoor,snowballPath} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot} from './village.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -196,7 +196,73 @@ export function presencePosition(home){
   const position={x,z,yaw:camera.rotation.y,seated:seated()}
   return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset}
 }
-export function showNeighbors(players){people.update(players,offset)}
+let snowPeers=[]
+export function showNeighbors(players){snowPeers=players;people.update(players,offset)}
+// Reusable particle meshes; projectiles use world coordinates so a room
+// origin change cannot move a snowball to another house.
+const snowGeometry=new T.IcosahedronGeometry(.115,1)
+const snowMaterial=new T.MeshBasicMaterial({color:0xe9f4ff})
+const snowEffects=[]
+let packedSnow=false
+const snowHand=group(0,0,0)
+const heldSnow=new T.Mesh(snowGeometry,snowMaterial)
+heldSnow.scale.setScalar(1.25)
+snowHand.add(heldSnow)
+snowHand.visible=false
+snowHand.traverse(o=>o.raycast=()=>{})
+export function setPackedSnow(value){packedSnow=!!value;snowHand.visible=false}
+export function playSnowball(shot){
+  if(!shot||!Number.isFinite(shot.duration)||shot.duration<=0||shot.duration>1.2)return
+  if(snowEffects.length>=40){const old=snowEffects.shift();old.root.removeFromParent()}
+  const root=group(0,0,0)
+  const ball=new T.Mesh(snowGeometry,snowMaterial)
+  root.add(ball)
+  const pieces=Array.from({length:10},(_,i)=>{
+    const mesh=new T.Mesh(snowGeometry,snowMaterial)
+    mesh.scale.setScalar(.23+(i%3)*.10)
+    mesh.visible=false
+    root.add(mesh)
+    return mesh
+  })
+  root.traverse(o=>o.raycast=()=>{})
+  snowEffects.push({root,ball,pieces,shot,age:0})
+}
+export function throwSnowball(){
+  const pos=outsidePosition()
+  if(!pos||seated()||table.busy||tea.busy||delivery.placing)return null
+  const pitch=camera.rotation.x
+  const shot=snowballPath(pos.x,pos.z,pos.yaw,pitch,snowPeers)
+  playSnowball(shot)
+  setPackedSnow(false)
+  return {pitch}
+}
+function tickSnow(dt){
+  snowHand.visible=packedSnow&&!!outsidePosition()
+  if(snowHand.visible){
+    snowHand.position.set(.32,-.28,-.63).applyQuaternion(camera.quaternion).add(camera.position)
+    snowHand.quaternion.copy(camera.quaternion)
+  }
+  for(let i=snowEffects.length-1;i>=0;i--){
+    const effect=snowEffects[i],{root,ball,pieces,shot}=effect
+    effect.age+=dt
+    const t=Math.min(effect.age,shot.duration),burst=effect.age-shot.duration
+    root.visible=camera.position.z>=3.35
+    if(burst<0){
+      root.position.set(shot.x+shot.vx*t-offset,Math.max(.08,shot.y+shot.vy*t-7*t*t),shot.z+shot.vz*t)
+      ball.rotation.x+=dt*8
+    }else{
+      root.position.set(shot.endX-offset,shot.endY,shot.endZ)
+      ball.visible=false
+      pieces.forEach((p,j)=>{
+        const a=j*2.399
+        p.visible=true
+        p.position.set(Math.sin(a)*burst*(.8+j%3*.38),Math.max(-shot.endY,.7*burst-2.4*burst*burst),Math.cos(a)*burst*(.8+j%3*.38))
+        p.scale.setScalar((.23+j%3*.10)*Math.max(0,1-burst/.45))
+      })
+    }
+    if(burst>.48){root.removeFromParent();snowEffects.splice(i,1)}
+  }
+}
 
 function directions(tile,at){
   // The plaque faces the street (-Z). Increasing world X is to the right.
@@ -469,6 +535,7 @@ renderer.setAnimationLoop(now=>{
   }
   stream()
   people.tick(dt,still)
+  tickSnow(dt)
   life.tick(ms*.001,still)
   table.tick(ms*.001,still)
   tea.tick(ms*.001,still)
