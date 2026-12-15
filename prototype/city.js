@@ -188,7 +188,7 @@ export function taxiPassengerPose(t,car){
 export function missedTaxiTransition(previous,next){
   if(!previous||previous.id!==next.id)return null
   if(['approaching','waiting'].includes(previous.phase)&&['riding','arrived'].includes(next.phase)){
-    const x=previous.endX
+    const x=previous.phase==='waiting'?previous.x:previous.endX
     return {...next,x,z:roadCenter(x),phase:'boarding',elapsed:0}
   }
   if(['riding','arrived'].includes(previous.phase)&&next.phase==='departing'){

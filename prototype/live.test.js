@@ -1016,7 +1016,7 @@ test('taxi replication connects server snapshots to remote car and avatar animat
 test('observers still see boarding and exiting when a short taxi phase was missed',async()=>{
   const {missedTaxiTransition,remoteTaxiPose,taxiPassengerPose}=await import('./city.js')
   const id='12345678-1234-1234-1234-123456789012'
-  const wait={id,phase:'waiting',x:10,z:8,yaw:-Math.PI/2,side:1,direction:1,endX:10,elapsed:0}
+  const wait={id,phase:'waiting',x:10,z:8,yaw:-Math.PI/2,side:1,direction:1,endX:40,elapsed:0}
   const ride={...wait,phase:'riding',x:15,endX:40}
   const board=missedTaxiTransition(wait,ride)
   assert.equal(board.phase,'boarding')
