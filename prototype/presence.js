@@ -32,7 +32,7 @@ export function updatePresence(rows,player,input,now){
   const shot=input.snowball
   if(!indoors&&!seated&&shot&&typeof shot.id==='string'&&/^[a-f0-9-]{36}$/.test(shot.id)&&Number.isFinite(shot.pitch)&&
     !self.snowballs.some(s=>s.id===shot.id)&&now-(self.snowballs.at(-1)?.at??-Infinity)>=1000){
-    const path=snowballPath(x,z,yaw,shot.pitch,others.filter(p=>p.home==null))
+    const path=snowballPath(x,z,Number.isFinite(shot.yaw)?shot.yaw%(2*Math.PI):yaw,shot.pitch,others.filter(p=>p.home==null))
     self.snowballs=[...self.snowballs.slice(-4),{...path,id:shot.id,at:now}]
   }
   self.voice=/^[a-f0-9-]{36}$/.test(String(input.voice))&&typeof input.voice==='string'?input.voice:null
