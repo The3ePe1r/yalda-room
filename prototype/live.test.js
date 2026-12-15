@@ -797,3 +797,47 @@ test('release monitor checks on entry and every 30 seconds; preserves login URL 
   background.document.hidden=false;await background.events.visibilitychange();assert.equal(background.scheduled.length,1)
   assert.ok(!source.includes('localStorage')&&!source.includes('sessionStorage'))
 })
+
+test('shared game dialogs write their title and content only inside the actual dialog',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
+  const html=read('./index.html'),source=read('./ui.js')
+  assert.ok(html.indexOf('id="installGate"')<html.indexOf('id="gameDialogContent"'))
+  assert.match(source,/dialogContent=form\.querySelector\('#gameDialogContent'\)/)
+  assert.ok(!source.includes("$('section')")&&!source.includes("$('section p')"))
+  const title={},content={},installGate={innerHTML:'install preserved'},submit={},alert={},form={},dialog={dataset:{},open:false,querySelector:()=>alert,showModal(){this.open=true},close(){this.open=false}}
+  let unlocked=0,saved=false
+  const fn=source.slice(source.indexOf('function show('),source.indexOf("$('#close').onclick"))
+  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,$:id=>id==='#submit'?submit:installGate,unlockForUI:()=>unlocked++,FormData:class{},sync:async()=>{}}
+  runInNewContext(fn,ctx)
+  for(const [name,markup] of [['chat','<textarea name="text"></textarea>'],['gift','<input name="gift">'],['letter','<textarea name="body"></textarea>'],['inventory','<div id="inventory"></div>']]){
+    ctx.show(name,markup,'send',async()=>{saved=true})
+    assert.equal(title.textContent,name)
+    assert.equal(content.innerHTML,markup)
+    assert.equal(installGate.innerHTML,'install preserved')
+    assert.equal(dialog.open,true)
+    await form.onsubmit({preventDefault(){}})
+    assert.equal(dialog.open,false)
+  }
+  assert.equal(unlocked,4);assert.equal(saved,true)
+})
+test('desktop mouse toggle releases pointer lock and respects the explicit free mode',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const source=readFileSync(new URL('./controls.js',import.meta.url),'utf8')
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
+  assert.match(html,/id="mouseMode"/)
+  assert.match(source,/e\.code==='Tab'&&!touch/)
+  const button={setAttribute(){}},canvas={requestPointerLock(){doc.pointerLockElement=canvas}},doc={pointerLockElement:canvas,body:{classList:{contains:()=>false,toggle(){}}},querySelector:id=>id==='#mouseMode'?button:id==='canvas'?canvas:null,exitPointerLock(){this.pointerLockElement=null}}
+  const code=source.slice(source.indexOf('let releasing=false'),source.indexOf('export function controls(')).replaceAll('export function','function')
+  const ctx={document:doc,touch:false,paused:()=>false}
+  runInNewContext(code,ctx)
+  ctx.toggleMouse()
+  assert.equal(doc.pointerLockElement,null)
+  ctx.lock()
+  assert.equal(doc.pointerLockElement,null)
+  runInNewContext('releasing=false',ctx)
+  ctx.toggleMouse()
+  assert.equal(doc.pointerLockElement,canvas)
+})

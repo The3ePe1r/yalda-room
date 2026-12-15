@@ -8,7 +8,7 @@ import {titles} from './models.js'
 import {CAMPS} from './city.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
-const dialog=$('dialog'),form=$('form')
+const dialog=$('#gameDialog'),form=dialog.querySelector('#gameForm'),dialogContent=form.querySelector('#gameDialogContent'),dialogTitle=form.querySelector('#gameDialogTitle')
 let state, timer, busy=false, loading=false, held=false, activeHome=null, doorSaving=false, doorRevision=0, visitChanging=false
 function note(msg){
   clearTimeout(timer)
@@ -64,8 +64,8 @@ async function api(action,data={},override){
 }
 function show(title,html,button,save,panel=''){
   dialog.dataset.panel=panel
-  $('h2').textContent=title
-  $('section').innerHTML=html
+  dialogTitle.textContent=title
+  dialogContent.innerHTML=html
   dialog.querySelector('[role=alert]').textContent=''
   $('#submit').disabled=false
   $('#submit').hidden=!button
@@ -78,8 +78,8 @@ function show(title,html,button,save,panel=''){
     catch(err){dialog.querySelector('[role=alert]').textContent=err.message}
     finally{busy=false}
   }
-  dialog.showModal()
   unlockForUI()
+  if(!dialog.open)dialog.showModal()
 }
 $('#close').onclick=()=>dialog.close()
 let active
@@ -433,7 +433,7 @@ async function use(kind){
       await api('post',{id:mine.id,to:address})
       play('stamp');note('نامه به آسمان '+homes[address]+' رسید')
     })
-    const cards=[...document.querySelectorAll('.addresses .card')]
+    const cards=[...dialogContent.querySelectorAll('.addresses .card')]
     cards.forEach((card,i)=>card.querySelector('strong').textContent=homes[addresses[i]])
     const normalize=s=>s.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/ي/g,'ی').replace(/ك/g,'ک')
     const refresh=()=>{
@@ -457,7 +457,7 @@ async function use(kind){
       const data=await api('read',{id:r.id})
       play('letter')
       show('نامه‌ای از '+homes[r.sender],'<p class="paper"></p>')
-      $('section p').textContent=data.body
+      dialogContent.querySelector('p.paper').textContent=data.body
     }catch{note('نامه فعلاً در دسترس نیست')}
   }
   if((kind==='gift'||kind==='pickup')&&r){
@@ -579,7 +579,7 @@ $('#taxiPhoneButton').onclick=()=>{
   phoneSearch.value=''
   $('#taxiPhoneNote').textContent=''
   renderTaxiDestinations()
-  phone.showModal();unlockForUI()
+  unlockForUI();phone.showModal()
 }
 phoneSearch.oninput=renderTaxiDestinations
 $('#taxiPhoneClose').onclick=()=>phone.close()

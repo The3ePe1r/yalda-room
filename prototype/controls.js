@@ -6,14 +6,29 @@ const panel=document.querySelector('#menu')
 const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')
 export function paused(){return portrait.matches||!panel.hidden}
 // A fast dialog close can precede the browser's pointerlockchange event.
-let releasing=false
+let releasing=false,mouseFree=false
+const mouseButton=document.querySelector('#mouseMode')
+function mouseStatus(){
+  if(!mouseButton)return
+  mouseButton.hidden=touch
+  const locked=!!document.pointerLockElement
+  mouseButton.textContent=locked?'آزاد کردن موس · Tab':'قفل موس · Tab'
+  mouseButton.setAttribute('aria-pressed',String(locked))
+  document.body.classList.toggle('mouse-free',!locked)
+}
+export function toggleMouse(){
+  if(touch||paused()||document.querySelector('dialog[open]')||document.body.classList.contains('placing'))return
+  if(document.pointerLockElement){mouseFree=true;unlockForUI()}
+  else{mouseFree=false;lock()}
+  mouseStatus()
+}
 export function unlockForUI(){
   if(!document.pointerLockElement)return
   releasing=true
   document.exitPointerLock()
 }
 export function lock(){
-  if(!touch && !paused() && !document.querySelector('dialog[open]')){
+  if(!touch && !mouseFree && !paused() && !releasing && !document.querySelector('dialog[open]')){
     try{document.querySelector('canvas').requestPointerLock()?.catch(()=>{})}catch{}
   }
 }
@@ -40,6 +55,8 @@ export function controls(canvas,camera,delivery,hit,free){
     document.exitPointerLock?.()
   }
   document.querySelector('#pause').onclick=pause
+  mouseButton.onclick=()=>{clear();toggleMouse()}
+  mouseStatus()
   const root=document.documentElement
   const screenButton=document.querySelector('#fullscreen')
   const help=document.querySelector('#screenHelp')
@@ -108,6 +125,8 @@ export function controls(canvas,camera,delivery,hit,free){
     if(!locked && wasLocked && !releasing && !delivery.placing && !modal())pause()
     releasing=false
     wasLocked=locked
+    clear()
+    mouseStatus()
   })
   window.addEventListener('blur',()=>{
     clear()
@@ -135,6 +154,7 @@ export function controls(canvas,camera,delivery,hit,free){
   jumpButton.onclick=e=>{if(e.detail===0)jump()}
   window.onkeydown=e=>{
     if(modal()||paused())return
+    if(e.code==='Tab'&&!touch){e.preventDefault();if(!e.repeat&&!delivery.placing){clear();toggleMouse()}return}
     if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('photo')
     if(delivery.placing){
       const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.code]

@@ -386,3 +386,5 @@ html.pwa-required body>:not(#installGate):not(script):not(style):not(link){displ
 #taxiPhoneButton{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}#taxiPhoneButton .taxi-label{font:11px body;background:none;border:0;box-shadow:none;padding:0}
 
 #releaseUpdateBanner{position:fixed;z-index:2000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:#192a32;color:#e5f6e8;border:1px solid #8cc4b6;border-radius:12px;padding:12px 16px;font:14px body;box-shadow:0 6px 25px #0008;text-align:center;pointer-events:none}
+
+#mouseMode{font-size:12px;padding:6px 9px;white-space:nowrap;touch-action:manipulation}#mouseMode[hidden]{display:none!important}@media(pointer:coarse){#mouseMode{display:none!important}}body.mouse-free canvas{cursor:default}#gameDialog[open],#taxiPhone[open]{cursor:auto}#gameDialog input,#gameDialog textarea,#gameDialog select{touch-action:auto}#gameDialogContent{min-width:0}#gameDialogContent:empty{display:none}
