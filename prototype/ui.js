@@ -537,6 +537,23 @@ $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-
 if(hosted){
   let active=false,busy=false,last=0,chat='',jump=false,lastChat=-Infinity,wasOutside=false
   const seen=new Set()
+  let pendingEmote=null,lastEmote=-Infinity
+  const emotes={wave:'👋 دست تکون دادن',dance:'♫ رقصیدن',laugh:'😄 خندیدن',bow:'سلام کردن',sit:'نشستن'}
+  const emoteLocation=()=>{const pos=state&&presencePosition(state.home);return pos?(pos.home??'street'):null}
+  $('#emote').onclick=()=>{
+    if(dialog.open||delivery.placing||emoteLocation()==null)return
+    show('حرکات نمایشی','<div class="emote-grid">'+Object.entries(emotes).map(([id,label])=>'<button type="button" data-emote="'+id+'">'+label+'</button>').join('')+'</div>','',null,'emotes')
+    for(const button of dialog.querySelectorAll('[data-emote]'))button.onclick=()=>{
+      dialog.close()
+      const loc=emoteLocation()
+      if(loc==null)return
+      if(performance.now()-lastEmote<1100){note('یه لحظه صبر کن.');return}
+      lastEmote=performance.now()
+      pendingEmote={kind:button.dataset.emote,loc}
+      note(emotes[pendingEmote.kind])
+      presence()
+    }
+  }
   const voice=voiceRoom($('#voice'),note,presence,outsidePosition,show)
   function line(name,text){
     const el=document.createElement('div')
@@ -581,11 +598,14 @@ if(hosted){
     busy=true
     active=!!location
     const sent=outdoors?chat:''
-    const packet=location?{...location,...(outdoors?voice.data():{}),chat:outdoors?chat:'',jump:outdoors&&jump}:{leave:true}
+    if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??'street')))pendingEmote=null
+    const sentEmote=pendingEmote
+    const packet=location?{...location,...(outdoors?voice.data():{}),chat:outdoors?chat:'',jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{})}:{leave:true}
     jump=false
     try{
       const data=await api('presence',packet)
       last=Date.now()
+      if(sentEmote===pendingEmote)pendingEmote=null
       if(!presencePosition(state.home)){clearStreet();return}
       if(sent){
         chat=''
@@ -611,6 +631,7 @@ if(hosted){
     const outside=!!outsidePosition()
     if(!outside&&!$('#social').hidden)clearOutdoor()
     $('#social').hidden=!outside
+    $('#emote').hidden=emoteLocation()==null||delivery.placing
   },150)
   setInterval(presence,1600)
   document.addEventListener('visibilitychange',presence)
