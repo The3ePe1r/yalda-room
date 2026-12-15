@@ -186,6 +186,46 @@ test('emotes are validated, scoped, rate limited and expire',async()=>{
   assert.equal(send(2)[0].emote,null)
 })
 
+test('microphone starts after permission and rejects a stale request',async()=>{
+  const {voiceRoom}=await import('./voice.js')
+  const names=['window','document','navigator']
+  const before=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]))
+  const doc=new EventTarget()
+  doc.documentElement={dataset:{}}
+  const win=new EventTarget()
+  win.isSecureContext=true
+  win.RTCPeerConnection=function(){}
+  let grant,scope='street',submit,stops=0,refreshes=0
+  const mic={getTracks:()=>[{stop:()=>stops++}],getAudioTracks:()=>[{readyState:'live'}]}
+  const nav={mediaDevices:{getUserMedia:()=>new Promise(resolve=>{grant=resolve})}}
+  const button={dataset:{},setAttribute(){}}
+  try{
+    for(const [k,v] of Object.entries({document:doc,window:win,navigator:nav}))Object.defineProperty(globalThis,k,{value:v,configurable:true})
+    const voice=voiceRoom(button,()=>{},()=>refreshes++,()=>scope,(_a,_b,_c,fn)=>{submit=fn})
+    button.onclick()
+    let request=submit()
+    assert.equal(doc.documentElement.dataset.micPermission,'pending')
+    grant(mic)
+    await request
+    assert.ok(voice.data().voice)
+    assert.equal(button.dataset.state,'waiting')
+    assert.equal(refreshes,1)
+    assert.equal(doc.documentElement.dataset.micPermission,undefined)
+    voice.stop()
+    assert.equal(voice.data().voice,null)
+    button.onclick()
+    request=submit()
+    scope=12
+    voice.stop()
+    grant(mic)
+    await request
+    assert.equal(voice.data().voice,null)
+    assert.equal(stops,2)
+  }finally{
+    for(const k of names)if(before[k])Object.defineProperty(globalThis,k,before[k]);else delete globalThis[k]
+  }
+})
+
 test('home chat and voice stay within the same home or street',async()=>{
   const {updatePresence}=await import('./presence.js')
   let rows=[],now=50000
