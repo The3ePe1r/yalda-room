@@ -171,3 +171,60 @@ dialog{background:linear-gradient(150deg,#37192e,#17192e 68%)}
  #screenHelp{font-size:14px;color:#ffe0a4}
 }
 #account button{width:100%;margin:5px 0}#identity{font-size:14px}#accountError:empty{display:none}#nickname{text-align:center}
+
+/* Menu panels share one viewport, even with a landscape keyboard. */
+#menu{padding: max(12px,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(5vw,env(safe-area-inset-left))}
+#menu article{width:min(410px,90vw);border-radius:28px;padding:24px;max-height:calc(100dvh - 28px);overflow:auto;scrollbar-width:thin;scrollbar-color:#b68357 transparent;background:linear-gradient(155deg,#411e32fa,#19172bfb 60%);box-shadow:0 12px 48px #0f081aa6,inset 0 0 0 4px #1e1424,inset 0 0 0 5px #c38a523d}
+#menu .brand img{width:64px;height:64px}
+#menu h1{font-size:48px}
+#menu .weave{margin:12px auto}
+#menu #welcome{font-size:15px;line-height:1.75;margin:10px auto;color:#efd9be}
+#menu #welcome:first-line{font-size:inherit;color:inherit}
+#menu button{min-height:44px;font-size:15px;border-radius:11px}
+#menu button.primary{font:21px title;margin:8px 0 14px;padding:7px}
+#menu #copyPlate{margin:0 0 10px;padding:4px 12px}
+#menu .modes{display:flex;padding:4px;gap:4px;background:#120f20;border-radius:14px;border:1px solid #efa55c40}
+#menu .modes button{flex:1;background:none;border:0;box-shadow:none;color:#dac4c7;margin:0}
+#menu .modes [aria-pressed=true]{background:#185456;color:#c5fff3;box-shadow:inset 0 0 0 1px #59aea680}
+#menu input:not([type=checkbox],[type=range]){width:100%;height:46px;padding:0 14px;margin:6px 0 8px;border-radius:11px;background:#160f20;color:#fff4df;box-shadow:inset 0 0 0 1px #b9926677;text-align:right;font-size:16px}
+#menu input::placeholder{color:#bbabb1;direction:rtl;text-align:right}
+#menu :focus-visible{outline:2px solid #7ddec9;outline-offset:2px}
+#account label{font-size:14px;text-align:right;margin:14px 0 0;color:#ffdd9b}
+#menu article:has(>details[open])>:not(details[open]){display:none}
+#menu article>details{border-color:#ffcf9226}
+#menu article>details[open]{border:0}
+#menu summary{min-height:46px;display:flex;align-items:center;justify-content:space-between;font-size:15px;padding:8px 4px;color:#ffe8bc}
+#menu summary:after{content:'‹';font:24px sans-serif;color:#85dace}
+#menu details[open] summary{font:22px title;color:#ffce85;border-bottom:1px solid #ffffff20;margin-bottom:10px}
+#menu details[open] summary:after{content:'برگشت';font:14px body;border:1px solid #6ecabc6b;padding:5px 12px;border-radius:10px}
+#menu details p{text-align:right;font-size:15px;line-height:1.85}
+#settings label{display:grid;grid-template-columns:1fr auto;gap:4px;padding:10px 0;margin:0;min-height:48px;border-bottom:1px solid #ffffff16;font-size:15px}
+#menu output{color:#89e3cc;font-size:14px}
+#settings input[type=range]{grid-column:1/-1;width:100%;margin:0;height:28px;direction:ltr}
+#settings input[type=checkbox]{appearance:none;width:46px;height:26px;margin:0;background:#594454;border-radius:22px;cursor:pointer}
+#settings input[type=checkbox]:checked{background:#218576}
+#settings input[type=checkbox]:before{display:block;content:'';width:20px;height:20px;border-radius:50%;background:#fff0d4;margin:3px;transition:transform .15s}
+#settings input[type=checkbox]:checked:before{transform:translateX(-20px)}
+#identity button,#goRoute,#fullscreen{width:100%;margin:6px 0}
+#logout{color:#ffacaa}
+#routes button:not(#goRoute){width:48%}
+@media(max-height:550px) and (min-width:620px){
+ #menu{justify-items:center}
+ #menu article{width:min(660px,88vw);padding:16px 22px}
+ #menu article:not(:has(>details[open])){display:grid;grid-template-columns:1fr 1.22fr;column-gap:22px;align-items:center}
+ #menu .brand,#menu #welcome,#menu #start,#menu #copyPlate{grid-column:1}
+ #menu .weave{display:none}
+ #menu #account{grid-column:2;grid-row:1/3}
+ #menu article:not(:has(>details[open])) details{grid-column:2}
+ #menu #routes{grid-row:1}
+ #menu #settings{grid-row:2}
+ #menu #identity{grid-row:3}
+ #menu #helpMenu{grid-row:4}
+ #menu article:has(#account:not([hidden])) #settings{grid-column:1;grid-row:3}
+ #menu article:has(#account:not([hidden])) #helpMenu{grid-column:2;grid-row:3}
+ #menu .brand img{width:50px;height:50px}
+ #menu h1{font-size:36px}
+ #menu #welcome{margin:3px 0}
+ #menu #start{margin:4px 0}
+ #menu #settings label{padding:5px 0}
+}

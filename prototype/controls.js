@@ -78,7 +78,17 @@ export function controls(canvas,camera,delivery,hit,free){
     document.querySelector('#headline').textContent='مکث'
     lock()
   }
+  for(const section of panel.querySelectorAll('details')){
+    section.name='alley-menu'
+    section.addEventListener('toggle',()=>{
+      if(section.open){
+        for(const other of panel.querySelectorAll('details[open]'))if(other!==section)other.open=false
+      }
+      panel.scrollTop=panel.querySelector('article').scrollTop=0
+    })
+  }
   function describeQuality(){
+    document.querySelector('#sensitivity').textContent=Math.round(prefs.speed*100).toLocaleString('fa')+'٪'
     document.querySelector('#qualityName').textContent=prefs.quality<.7?'سبک':prefs.quality<.85?'متعادل':'بالا'
   }
   describeQuality()

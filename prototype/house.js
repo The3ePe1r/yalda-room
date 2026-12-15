@@ -86,9 +86,6 @@ export function furnish(scene,solid){
         if(edge||d<4)b(k*.144,.029,j*.149,.137,.01,.144,edge?(j+k)%2?blue:gold:[cream,red,blue,gold][d])
       }
     }
-    for(let i=0;i<5;i++){
-      b(0,.036+i*.002,0,2.87-i*.11,.003,1.99-i*.072,['#7d1c32','#6c1931','#5d1425','#43102a',dark][i])
-    }
     korsi(b)
   })
   solid(0,0,2.38,1.67)

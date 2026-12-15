@@ -396,7 +396,6 @@ export function landscape(scene,offset,solid,vents){
       for(const s of [-1,1]){
         if(s===1 && x>10 && x<30)continue
         const z=s===1?11.8:4.26
-        for(let j=0;j<4;j++)b(x+j*.15,.005+j*.002,z,1.69-j*.3,.01,1.5-j*.25,['#97a7c7','#8395ba','#7482a6','#6a739c'][j],0,.43)
         pine(b,x,z,3+rnd()*3.4);solid(x-offset,z,1,1)
         if(i%2===0){
           b(x-1,1.65,z,.16,3.3,.16,wood)

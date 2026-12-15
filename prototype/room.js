@@ -212,6 +212,7 @@ export const delivery=mail(scene,camera,canvas)
 const sky=heavens(scene)
 let doorOpen=false,windowOpen=true
 export function update(data){
+  painted=false
   released=data.ready
   neighborhood(data)
   delivery.update(data)
@@ -301,7 +302,7 @@ renderer.setAnimationLoop(now=>{
   const dt=Math.max(0,Math.min(.12,(now-last)/1000)),still=!prefs.motion
   last=now
   if(paused()&&painted)return
-  painted=paused()&&!!weather
+  painted=paused()
   if(!paused())elapsed+=dt*1000
   const ms=elapsed
   advance(dt)

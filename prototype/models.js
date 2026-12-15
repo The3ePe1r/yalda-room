@@ -50,6 +50,7 @@ export function build(p,draw){
     if(!batch.length)return
     const mesh=new T.InstancedMesh(cube,materials[j],batch.length)
     batch.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
+    if(j===0)mesh.layers.enable(2)
     p.add(mesh)
   })
   return p

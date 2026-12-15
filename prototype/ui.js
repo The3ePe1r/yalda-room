@@ -136,6 +136,17 @@ function shop(){
 let creating=false
 if(hosted){
   window.addEventListener('storage',e=>{if(e.key==='alley-key'&&e.newValue!==token)location.reload()})
+  function mode(recover){
+    $('#restore').hidden=!recover
+    $('#createPane').hidden=recover
+    $('#oldHome').setAttribute('aria-pressed',String(recover))
+    $('#newHome').setAttribute('aria-pressed',String(!recover))
+    $('#accountError').textContent=''
+    $('#welcome').textContent=recover?'کلید خصوصی رو از تنظیمات دستگاه قبلی کپی کن.':$('#welcome').dataset.intro
+    if(!recover)$('#privateKey').value=''
+  }
+  $('#oldHome').onclick=()=>mode(true)
+  $('#newHome').onclick=()=>mode(false)
   $('#register').onclick=async()=>{
     const name=$('#nickname').value.trim()
     if(!name)return $('#accountError').textContent='اول یه اسم انتخاب کن.'
@@ -176,7 +187,8 @@ async function sync(){
       creating=true
       $('#account').hidden=false
       $('#start').hidden=$('#copyPlate').hidden=true
-      $('#welcome').textContent=next.previous?'اسم خودت رو انتخاب کن. پلاک و هدیه‌هات حفظ می‌شن.':'اسمت و پلاکت رو بقیه می‌بینن. برای ورود دوباره کلید خصوصی رو از تنظیمات ذخیره کن.'
+      $('#welcome').textContent=next.previous?'نامت رو انتخاب کن. پلاک و هدیه‌هات حفظ می‌شن.':'نام و پلاکت برای همسایه‌ها دیده می‌شه.'
+      $('#welcome').dataset.intro=$('#welcome').textContent
       if(next.previous){
         $('#nickname').value=next.previous
         $('#register').textContent='تأیید نام و ادامه'

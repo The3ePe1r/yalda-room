@@ -22,16 +22,29 @@ export function surfaces(shader){
     uniform mat4 castProjection;
     uniform highp sampler2D castDepth;
     float shadowAt(vec3 p){
-      vec3 q=(castProjection*vec4(p+face*.009,1.)).xyz*.5+.5;
-      if(q.z<=0.||q.z>=1.||any(greaterThan(abs(q.xy-.5),vec2(.5))))return 0.;
-      vec2 uv=q.xy*vec2(textureSize(castDepth,0))-.5;
-      vec2 f=fract(uv);
-      vec2 t=1./vec2(textureSize(castDepth,0));
-      vec2 a=(floor(uv)+.5)*t;
-      vec4 d=vec4(texture2D(castDepth,a).r,texture2D(castDepth,a+vec2(t.x,0.)).r,
-                  texture2D(castDepth,a+vec2(0.,t.y)).r,texture2D(castDepth,a+t).r);
-      vec4 blocked=step(d,vec4(q.z-.002));
-      return mix(mix(blocked.x,blocked.y,f.x),mix(blocked.z,blocked.w,f.x),f.y);
+      bool outdoor=shadeStrength<.9;
+      vec3 q=(castProjection*vec4(p+face*(outdoor?.024:.005),1.)).xyz*.5+.5;
+      float edge=max(abs(q.x-.5),abs(q.y-.5));
+      if(q.z<=0.||q.z>=1.||edge>=.5)return 0.;
+      vec2 texel=1./vec2(textureSize(castDepth,0));
+      float receiver=q.z-(outdoor?.00085:.0013);
+      float gap=max(0.,receiver-texture2D(castDepth,q.xy).r);
+      float radius=mix(.72,2.85,smoothstep(.0,.13,gap));
+      // Compare on a stable texel grid. A wider filter softens detached shadows.
+      vec2 uv=q.xy/texel-.5;
+      vec2 f=fract(uv+.5)-.5;
+      vec2 base=(floor(uv+.5)+.5)*texel;
+      float sum=0.,weight=0.;
+      for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+        vec2 delta=vec2(float(x),float(y));
+        vec2 d=delta-f;
+        vec2 tent=max(vec2(0.),1.5-abs(d));
+        float w=tent.x*tent.y;
+        float depth=texture2D(castDepth,base+delta*texel*max(1.,radius*.65)).r;
+        sum+=w*step(depth,receiver);
+        weight+=w;
+      }
+      return sum/weight*(1.-smoothstep(.405,.495,edge));
     }
     float cell(vec2 q){
       vec3 a=fract(vec3(q.xyx)*vec3(.1031,.103,.0973));
@@ -67,7 +80,11 @@ export function surfaces(shader){
         float wave=sin(length(st)*19.-lanternTime*1.8)+.53*cos(22.*st.y+4.*st.x+lanternTime);
         c=mix(c,vec3(.017,.175,.25),.42)+vec3(.25,.32,.28)*smoothstep(1.2,1.52,wave);
       }
-      if(shadeStrength>0.)c*=1.-vec3(.49,.53,.42)*shadeStrength*shadowAt(world);
+      if(shadeStrength>0.){
+        float s=shadowAt(world);
+        vec3 tint=shadeStrength<.9?vec3(.47,.39,.25):vec3(.39,.44,.49);
+        c*=1.-tint*shadeStrength*s;
+      }
       return c;
     }
   `+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -86,6 +103,9 @@ export function finish(renderer,scene,camera){
   lamp.lookAt(0,0,0)
   lamp.updateMatrixWorld()
   projection.value.multiplyMatrices(lamp.projectionMatrix,lamp.matrixWorldInverse)
+  const moon=new T.OrthographicCamera(-16,16,16,-16,1,55)
+  moon.layers.set(2)
+  const indoor=projection.value.clone()
   const caster=new T.MeshDepthMaterial({side:T.FrontSide})
   const map=new T.WebGLRenderTarget(1024,1024,{depthTexture:new T.DepthTexture(1024,1024)})
   shadow.value=map.depthTexture
@@ -126,7 +146,7 @@ export function finish(renderer,scene,camera){
         vec3 s=texture2D(frame,v+stepUV*size.y*.033).rgb;
         glow+=max(s-vec3(.69,.58,.41),0.)*smoothstep(.54,.91,s.r);
       }
-      c*=1.-vec3(.072,.081,.071)*occlusion;
+      c*=1.-vec3(.052,.059,.068)*min(occlusion,5.);
       c+=glow*.038;
       c*=1.-.24*smoothstep(.22,.74,length(v-.5));
       gl_FragColor=vec4(c,1.);
@@ -136,13 +156,21 @@ export function finish(renderer,scene,camera){
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material))
   return quality=>{
     if(quality<.7){renderer.render(scene,camera);return}
-    if(camera.position.z<3.6 && quality>=.7){
+    {
+      const outside=camera.position.z>=3.35
+      if(outside){
+        const x=Math.round(camera.position.x),z=Math.round(camera.position.z)
+        moon.position.set(x-12,18,z+8.4)
+        moon.lookAt(x,0,z)
+        moon.updateMatrixWorld()
+        projection.value.multiplyMatrices(moon.projectionMatrix,moon.matrixWorldInverse)
+      }else projection.value.copy(indoor)
       map.setSize(quality<.85?512:1024,quality<.85?512:1024)
       scene.overrideMaterial=caster
       renderer.setRenderTarget(map)
-      renderer.render(scene,lamp)
+      renderer.render(scene,outside?moon:lamp)
       scene.overrideMaterial=null
-      shadeStrength.value=1
+      shadeStrength.value=outside?.78:1
     }
     renderer.getDrawingBufferSize(size)
     target.setSize(size.x,size.y)
