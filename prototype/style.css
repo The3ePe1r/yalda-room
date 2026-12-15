@@ -381,3 +381,6 @@ html.pwa-required body>:not(#installGate):not(script):not(style):not(link){displ
   .phone-map{display:none}.phone-destinations{max-height:35dvh}
   #taxiStatus{top:60px;padding:5px 8px}
 }
+
+#releaseLabel{font:11px system-ui;letter-spacing:1px;color:#a7e8d8;margin:6px 0;text-align:center}
+#taxiPhoneButton{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}#taxiPhoneButton .taxi-label{font:11px body;background:none;border:0;box-shadow:none;padding:0}

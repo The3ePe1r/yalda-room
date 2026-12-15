@@ -17,4 +17,22 @@ writeFileSync('dist/index.html',page.replace('<script src="/pwa.js"></script>','
 const hash=createHash('sha256')
 for(const name of readdirSync('dist').sort())if(name!=='sw.js')hash.update(name).update(readFileSync('dist/'+name))
 hash.update(readFileSync('dist/sw.js'))
-writeFileSync('dist/sw.js',readFileSync('dist/sw.js','utf8').replace('__YALDANE_BUILD__',hash.digest('hex').slice(0,20)))
+const revision=hash.digest('hex').slice(0,20)
+// Give every module in the graph the same version, not only the entrypoint.
+// Old tabs can finish a session; a new navigation cannot mix cached revisions.
+const assets=new Set(readdirSync('dist').filter(name=>/\.(js|css)$/.test(name)&&name!=='sw.js'))
+const stamp=(source,pattern)=>source.replace(pattern,(match,prefix,name,suffix)=>assets.has(name)?prefix+name+'?v='+revision+suffix:match)
+for(const name of assets){
+  if(!name.endsWith('.js'))continue
+  const path='dist/'+name
+  const source=readFileSync(path,'utf8')
+  writeFileSync(path,stamp(source,/(["']\.\/)([\w.-]+\.js)(["'])/g))
+}
+for(const name of ['index.html','install.html']){
+  const path='dist/'+name
+  const source=readFileSync(path,'utf8')
+  writeFileSync(path,stamp(source,/(src="\/|href="\/)([\w.-]+\.(?:js|css))(")/g).replaceAll('__YALDANE_RELEASE__',revision.slice(0,8)))
+}
+writeFileSync('dist/sw.js',readFileSync('dist/sw.js','utf8').replace('__YALDANE_BUILD__',revision))
+writeFileSync('dist/release.json',JSON.stringify({revision,edition:'city-taxi-camps',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
+if(!readFileSync('dist/index.html','utf8').includes('/ui.js?v='+revision)||!readFileSync('dist/ui.js','utf8').includes('./room.js?v='+revision))throw Error('Versioned module graph was not built')
