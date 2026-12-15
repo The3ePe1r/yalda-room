@@ -44,6 +44,7 @@ export function instance(file, now) {
     CREATE TABLE IF NOT EXISTS visit_grants(
       host INTEGER NOT NULL, visitor INTEGER NOT NULL, expires_at INTEGER NOT NULL,
       PRIMARY KEY(host,visitor));
+    CREATE TABLE IF NOT EXISTS door_state(owner INTEGER PRIMARY KEY, is_open INTEGER NOT NULL DEFAULT 0);
     COMMIT`)
   const homes={17:'ترمه',42:'آرش'}
   for(const row of db.prepare('SELECT * FROM residents ORDER BY number').all())homes[row.number]=row.name
@@ -60,14 +61,20 @@ export function instance(file, now) {
       const home=input.home==null?actor:input.home
       if(!Number.isSafeInteger(home)||!homes[home])return
       const grant=db.prepare('SELECT expires_at FROM visit_grants WHERE host=? AND visitor=? AND expires_at>?').get(home,actor,now())
-      if(home!==actor&&!grant)return
+      const doorOpen=!!db.prepare('SELECT is_open FROM door_state WHERE owner=?').get(home)?.is_open
+      if(home!==actor&&!grant){if(input.enter===true)return {error:'صاحب خانه هنوز اجازهٔ ورود نداده.'};return}
+      if(home!==actor&&input.enter===true&&!doorOpen)return {error:'در خانه بسته است. از صاحب خانه بخواه در را باز کند.'}
       const themes=Object.fromEntries(db.prepare('SELECT * FROM themes').all().map(row=>[row.owner,row.theme]))
       const sent=db.prepare('SELECT DISTINCT recipient FROM deliveries WHERE sender=? AND posted=1 ORDER BY recipient').all(actor).map(row=>row.recipient)
       const visitRequests=db.prepare('SELECT id,visitor AS actor,visitor_name AS name,expires_at AS expiresAt FROM visit_requests WHERE host=? AND expires_at>? ORDER BY expires_at').all(actor,now())
       const visitors=db.prepare('SELECT visitor AS actor,expires_at AS expiresAt FROM visit_grants WHERE host=? AND expires_at>? ORDER BY expires_at').all(actor,now()).map(v=>({...v,name:homes[v.actor]||'مهمان'}))
-      const visitAccess=db.prepare('SELECT host AS actor,expires_at AS expiresAt FROM visit_grants WHERE visitor=? AND expires_at>? ORDER BY expires_at').all(actor,now()).map(v=>({...v,name:homes[v.actor]||'خانهٔ دوست'}))
+      const visitAccess=db.prepare('SELECT host AS actor,expires_at AS expiresAt FROM visit_grants WHERE visitor=? AND expires_at>? ORDER BY expires_at').all(actor,now()).map(v=>({...v,name:homes[v.actor]||'خانهٔ دوست',doorOpen:!!db.prepare('SELECT is_open FROM door_state WHERE owner=?').get(v.actor)?.is_open}))
       const visitPending=db.prepare('SELECT host,expires_at AS expiresAt FROM visit_requests WHERE visitor=? AND expires_at>? ORDER BY expires_at').all(actor,now()).map(v=>({...v,name:homes[v.host]||'خانهٔ دوست'}))
-      return {actor,home,homeName:homes[home],homes,themes,ready,sent,mine,inbox,received:inbox[0],visitRequests,visitors,visitAccess,visitPending}
+      return {actor,home,homeName:homes[home],homes,themes,ready,sent,mine,inbox,received:inbox[0],visitRequests,visitors,visitAccess,visitPending,doorOpen}
+    }
+    if(action==='doorState'&&typeof input.open==='boolean'){
+      db.prepare('INSERT INTO door_state(owner,is_open) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET is_open=excluded.is_open').run(actor,Number(input.open))
+      return {doorOpen:input.open}
     }
     if(action==='visitRequest'){
       const to=input.to
