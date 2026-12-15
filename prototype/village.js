@@ -24,7 +24,7 @@ function lattice(b,x,y,z,w){
   b(x,y-.59,z+.11,w+.23,.11,.29,wood)
   b(x,y-.52,z+.17,w+.17,.062,.21,snow)
 }
-export function frontage(p,index,own){
+export function frontage(p,index,own,dynamicDoor=false){
   const c=plaster[index%5],accent=[blue,'#24478a',red,'#207967'][index%4]
   const rnd=random(index+19)
   build(p,b=>{
@@ -56,7 +56,7 @@ export function frontage(p,index,own){
       b(s*1.48,3.14,.21,.08,.09,.55,dark)
       for(let j=0;j<10;j++)b(s*1.085,.15+j*.285,.21,.28,.266,.39,j%3?accent:gold)
     }
-    if(!own){
+    if(!own&&!dynamicDoor){
       for(let j=-5;j<=5;j++)b(j*.163,1.24,.12,.156,2.48,.2,j%2?wood:dark)
       for(const s of [-1,1])b(s*.17,1.2,.25,.11,.14,.08,gold,.78)
     }
@@ -453,7 +453,7 @@ export function landscape(scene,offset,solid,vents){
   flakes.frustumCulled=false;flakes.raycast=()=>{}
   scene.add(flakes)
   const m=new T.Matrix4()
-  return (pos,t,time,heating)=>{
+  const animate=(pos,t,time,heating)=>{
     // The clock is viewed from negative Z.
     minute.rotation.z=time.minute
     hour.rotation.z=time.hour
@@ -483,6 +483,8 @@ export function landscape(scene,offset,solid,vents){
     }
     flakes.instanceMatrix.needsUpdate=true
   }
+  animate.rebase=delta=>{land.position.x+=delta}
+  return animate
 }
 
 // Additional street tiles use the same local ten-metre grid as the first block.
