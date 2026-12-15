@@ -52,7 +52,11 @@ async function api(action,data={},override){
     return r.json()
   }
   const r=await fetch('/'+action,{method:'POST',headers:{Authorization:location.hash.slice(1)},body:JSON.stringify(data)})
-  if(!r.ok)throw Error('درخواست پذیرفته نشد. لینک و زمان آزمایشی را بررسی کن.')
+  if(!r.ok){
+    const error=new Error('درخواست پذیرفته نشد. لینک، زمان آزمایشی یا اجازهٔ ورود را بررسی کن.')
+    error.status=r.status
+    throw error
+  }
   return r.json()
 }
 function show(title,html,button,save){
@@ -329,9 +333,10 @@ async function sync(){
     $('#name').textContent=state.homes[state.actor]
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
     update(state);inventory();renderVisitControls()
+    if($('#visitList'))renderVisitPanel()
   }catch(err){
     console.error(err.message)
-    if(state&&activeHome!==state.actor&&err.status===409){
+    if(state&&activeHome!==state.actor&&(err.status===409||err.status===403)){
       const former=activeHome
       activeHome=state.actor
       try{
