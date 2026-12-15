@@ -19,7 +19,7 @@ export function updatePresence(rows,player,input,now){
     if(room!==actor&&old?.room!==room){
       // A new guest needs an active open owner door and an outdoor position at its entrance.
       const host=others.find(p=>p.actor===room&&p.doorOpen===true)
-      if(!host||input.enter!==true||!old||old.room!=null||Math.abs(old.x-homeX(room))>2.5||old.z<3.32||old.z>7.5)return
+      if(!host||input.enter!==true||!old||old.room!=null||Math.abs(old.x-homeX(room))>2.5||old.z<3.28||old.z>7.5)return
     }
   }
   let doorOpen=old?.doorOpen===true
