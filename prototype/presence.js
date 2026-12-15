@@ -19,6 +19,12 @@ export function updatePresence(rows,player,input,now){
   if(text&&now-(self.messages.at(-1)?.at??-Infinity)>=1000)
     self.messages=[...self.messages.slice(-5),{text,at:now}]
   self.jump=input.jump&&!seated&&now-(old?.jump??-Infinity)>650?now:old?.jump
+  // Emotes are short, server-timed events scoped to the current location.
+  const emotes=['wave','dance','laugh','bow','sit']
+  const previous=old?.home===self.home?old?.emote:null
+  if(previous&&now-previous.at<6500)self.emote=previous
+  if(emotes.includes(input.emote)&&now-(previous?.at??-Infinity)>=1000)
+    self.emote={kind:input.emote,at:now}
   self.voice=/^[a-f0-9-]{36}$/.test(String(input.voice))&&typeof input.voice==='string'?input.voice:null
   const distance=p=>Math.hypot(p.x-x,p.z-z)
   self.signals=[]
@@ -30,12 +36,13 @@ export function updatePresence(rows,player,input,now){
     }
   }
   const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||old.home!==self.home||
+    JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
   const save=changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
   const players=others.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<42)
     .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,...p})=>{
       const audible=self.voice&&distance(p)<18&&voice
-      return {...p,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
+      return {...p,emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
     })
   return {rows:[...others,self],save,players}
