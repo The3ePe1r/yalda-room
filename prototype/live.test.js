@@ -1,6 +1,50 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {change,createHandler,strongETag} from './api/game.js'
+test('door lease closes after fifteen seconds, renews while active and never reopens automatically',()=>{
+  let now=50000
+  const world=[]
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,now)?.data
+  const owner=run('owner','join',{name:'آوا'}),guest=run('guest','join',{name:'کیان'})
+  run('owner','doorState',{open:true})
+  now+=14000
+  assert.equal(run('guest','state').doors[owner.actor],true)
+  run('owner','state',{visible:true})
+  now+=14000
+  assert.equal(run('guest','state',{home:owner.actor,enter:true}).home,owner.actor)
+  now+=1000
+  assert.equal(run('guest','state',{home:owner.actor}).doorOpen,false)
+  assert.equal(run('owner','state',{visible:true}).doorOpen,false)
+  assert.equal(run('guest','visitLeave').left,true)
+  assert.equal(run('guest','state',{home:owner.actor,enter:true}).error,'در خانه بسته است.')
+  run('owner','doorState',{open:true})
+  now+=1000
+  run('owner','doorHeartbeat',{visible:true})
+  now+=14999
+  assert.equal(run('guest','state').doors[owner.actor],true)
+  now++
+  assert.equal(run('guest','state').doors[owner.actor],false)
+})
+test('name moderation catches obfuscation and preserves legacy account data',async()=>{
+  const {prohibitedName}=await import('./api/game.js')
+  for(const bad of ['idiot','i.d.i.o.t','i d i o t','1d10t','iiidiooot','іdіоt','احمـق','ا.ح.م.ق','a h m a g h','کiر','ک‌س‌ک‌ش','k0sk3sh','f_u_c_k','fukcing','fυck','مادرجنده'])assert.ok(prohibitedName(bad),bad)
+  for(const good of ['سپهر','Sepehr','آوا','سارا','بهرام','کیان','کسری','گوهر','assistant','Kiran','Shakira','Nikan','محمدرضا','علی_۱۲۳'])assert.equal(prohibitedName(good),false,good)
+  const world=[]
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,50000)?.data
+  const owner=run('owner','join',{name:'آوا'})
+  run('guest','join',{name:'کیان'})
+  world[0].name='i.d.i.o.t';world[0].theme=3
+  world[0].inbox.push({id:'preserved',gift:2,body:'private'})
+  assert.equal(run('guest','state').homes[owner.actor],'همسایه '+owner.actor)
+  assert.equal(run('owner','state').renameRequired,true)
+  assert.equal(run('owner','doorState',{open:true}),undefined)
+  assert.equal(run('owner','join',{name:'f_u_c_k'}).code,'BAD_NAME')
+  const fixed=run('owner','join',{name:'سپهر'})
+  assert.equal(fixed.actor,owner.actor)
+  assert.equal(fixed.themes[owner.actor],3)
+  assert.equal(fixed.inbox[0].id,'preserved')
+  assert.equal(run('guest','state').homes[owner.actor],'سپهر')
+})
 test('private homes, locked letter, immediate gift and unique delivery',()=>{
   const world=[]
   const run=(actor,action,input={},ready=false)=>change(world,actor,action,input,ready)?.data
