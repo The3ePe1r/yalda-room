@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby} from './street.js'
+import {street,nearby,rebaseX,nearDoor} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot} from './village.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -61,10 +61,36 @@ const obstacles=[]
 function solid(x,z,w,d){obstacles.push([x,z,w/2+.19,d/2+.19])}
 const interior=group(0,0,0)
 furnish(interior,solid)
-export const life=details(scene)
+const roomDecor=group(0,0,0)
+export const life=details(roomDecor)
 solid(-1.8,-.71,1,.62)
-export const table=feast(scene,camera,solid)
-const tea=teaTime(scene,camera)
+export const table=feast(roomDecor,camera,solid)
+const tea=teaTime(roomDecor,camera)
+// Capture the same initial render geometry used by the playable room.
+// Copy render objects only; gameplay references in userData are never cloned.
+function renderCopy(source){
+  const data=source.userData
+  let copy
+  try{source.userData={};copy=source.clone(false)}finally{source.userData=data}
+  copy.userData={}
+  copy.raycast=()=>{}
+  for(const child of source.children)if(child.visible)copy.add(renderCopy(child))
+  return copy
+}
+const roomTemplate=renderCopy(interior),decorTemplate=renderCopy(roomDecor)
+let guestEntered=false,publicDecor={}
+const guestDecor=group(0,0,0)
+function showShelfDecor(root,items){
+  const key=JSON.stringify(items||[])
+  if(root.userData.key===key)return
+  root.userData.key=key
+  for(const child of [...root.children])discard(child)
+  for(const {slot,gift} of items||[]){
+    const display=group((slot>=12?-3.66:2.34)+slot%4*.44,2.144-Math.floor(slot%12/4)*.672,-2.78,root)
+    build(display,b=>present(b,gift,0,-.18,0))
+    display.traverse(o=>o.raycast=()=>{})
+  }
+}
 // Only indoor solids participate in the overhead shadow pass.
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
 let layout,center
@@ -83,7 +109,11 @@ let weather,offset=0,market=20,exteriorObstacleStart=0
 const exteriorMarkers=[]
 const built=new Map(),vents=[]
 function neighborhood(data){
+  const previousHome=layout?.homeAt
+  publicDecor=data.decor||{}
   layout=street(data)
+  if(previousHome!==layout.homeAt)guestEntered=false
+  showShelfDecor(guestDecor,layout.home!==data.actor?publicDecor[layout.home]:[])
   if(!weather){
     offset=10*layout.homeAt
     market=20-offset
@@ -129,7 +159,7 @@ function neighborhood(data){
     tiles.clear()
     for(const old of built.values()){discard(old.house);if(old.inside)discard(old.inside)}
     built.clear()
-    camera.position.x+=delta
+    camera.position.x=rebaseX(camera.position.x,offset+delta,offset)
     showNeighbors([])
     center=undefined
   }
@@ -247,21 +277,18 @@ function stream(force=false){
     const show=entry.remoteDoor&&layout.homes.get(at)?.open&&Math.abs(at-center)<=2
     if(show&&!entry.preview){
       const preview=group(0,0,-3,entry.house)
-      furnish(preview,()=>{})
-      paint(preview,entry.theme)
-      preview.traverse(o=>{
-        delete o.userData.action
-        o.raycast=()=>{}
-      })
-      build(preview,b=>{
-        b(0,2.65,-1.5,.16,.35,.16,'!#ffcb81')
-        b(0,2.83,-1.5,.25,.06,.25,wood)
-      })
+      const furniture=renderCopy(roomTemplate)
+      preview.add(furniture,renderCopy(decorTemplate))
+      paint(furniture,entry.theme)
+      for(const pane of panes)preview.add(renderCopy(pane))
+      entry.shelfDecor=group(0,0,0,preview)
       entry.preview=preview
     }else if(!show&&entry.preview){
       discard(entry.preview)
       entry.preview=null
+      entry.shelfDecor=null
     }
+    if(entry.shelfDecor)showShelfDecor(entry.shelfDecor,publicDecor[layout.homes.get(at).id])
   }
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
@@ -286,14 +313,17 @@ export function outsideDoor(host){
   stream(true)
   return true
 }
-export function enterHouse(actor){
+export function canWalkEntry(host){
+  const slot=layout?.plates.get(String(host))
+  return slot!=null&&nearDoor(camera.position.x,camera.position.z,offset,slot)&&!table.busy&&!tea.busy&&!delivery.placing
+}
+export function enterHouse(){
   if(!layout)return false
   delete camera.userData.seat
   windowOpen=true
-  const spots=[[-2.2,1.5],[2.2,1.5],[-2.2,-1.5],[2.2,-1.5],[-1.5,2.4],[1.5,2.4],[-1.5,-2.1],[1.5,-2.1]]
-  const [x,z]=spots[Math.abs(Number(actor)||0)%spots.length]
-  camera.position.set(x,1.59,z)
-  camera.rotation.set(-.164,0,0,'YXZ')
+  // neighborhood() has already rebased the camera. Preserve its exact
+  // position, height, view direction and joystick velocity at the threshold.
+  door.rotation.y=doorOpen?-Math.PI/2:0
   stream(true)
   return true
 }
@@ -323,7 +353,7 @@ export function update(data){
   painted=false
   doorOpen=!!data.doorOpen
   neighborhood(data)
-  delivery.update(data.home===data.actor?data:{...data,inbox:[],mine:null})
+  delivery.update(data.home===data.actor?data:{...data,inbox:[],mine:null,hidePrivate:true})
 }
 export function setDoorOpen(open){doorOpen=!!open;return doorOpen}
 export function toggle(which){
@@ -390,10 +420,10 @@ function doorwayAction(action){
   queueMicrotask(()=>canvas.dispatchEvent(new CustomEvent('use',{detail:action})))
 }
 function free(x,z){
-  if(layout&&camera.position.z>=3.32&&z<3.32){
+  if(layout&&camera.position.z>=3.35&&z<3.35){
     const at=Math.round((x+offset)/10),home=layout.homes.get(at)
-    if(home&&!home.inside&&Math.abs(x+offset-at*10)<.68){
-      if(home.open)doorwayAction('entry:'+home.id)
+    if(home&&!home.inside){
+      if(home.open&&Math.abs(x+offset-at*10)<.68&&canWalkEntry(home.id))doorwayAction('walkEntry:'+home.id)
       return false
     }
   }
@@ -433,7 +463,10 @@ renderer.setAnimationLoop(now=>{
   const ms=elapsed
   moveWoods(dt,still)
   advance(dt)
-  if(layout&&layout.homeAt!==layout.origin&&camera.position.z>=3.35)doorwayAction('leaveHome')
+  if(layout&&layout.homeAt!==layout.origin){
+    if(camera.position.z<3.35)guestEntered=true
+    else if(guestEntered||camera.position.z>4.3||Math.abs(camera.position.x)>1.5)doorwayAction('walkLeave')
+  }
   stream()
   people.tick(dt,still)
   life.tick(ms*.001,still)
