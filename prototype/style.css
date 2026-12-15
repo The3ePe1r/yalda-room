@@ -237,3 +237,9 @@ dialog{background:linear-gradient(150deg,#37192e,#17192e 68%)}
 #jump{bottom:26px;border-radius:50%;width:58px;height:58px;font-size:26px;background:#281a32bc}
 @media(pointer:fine){#jump{display:none}}
 body.placing #jump,body:has(#menu:not([hidden])) :is(#jump,#social,#feed){display:none}
+
+#visitLinks{display:grid;gap:7px;margin:8px 0}
+#visitLinks button,#leaveVisit{width:100%;margin:4px 0}
+.visit-row{padding:10px;margin:7px 0;border:1px solid #e6ad6c66;border-radius:10px;background:#21152c}
+.visit-row p{margin:3px 0 9px;line-height:1.7}
+.visit-row button{margin:3px}

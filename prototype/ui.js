@@ -2,13 +2,13 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {syncTime,outsidePosition,showNeighbors,travel,table,seated,update,toggle,near,life,delivery} from './room.js'
+import {syncTime,outsidePosition,presencePosition,enterHouse,showNeighbors,travel,table,seated,update,toggle,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 const $=s=>document.querySelector(s)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('dialog'),form=$('form')
-let state, timer, busy=false, loading=false, held=false
+let state, timer, busy=false, loading=false, held=false, activeHome=null
 function note(msg){
   clearTimeout(timer)
   $('#note').textContent=msg
@@ -44,13 +44,19 @@ async function api(action,data={},override){
     const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
     if(!r.ok){
       const detail=await r.json().catch(()=>({}))
-      if(r.status===409)throw Error('نام یا کلید واردشده رو بررسی کن.')
-      throw Error('ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
+      const error=new Error(r.status===409?'درخواست پذیرفته نشد. نام، کلید یا اجازهٔ ورود رو بررسی کن.':'ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
+      error.status=r.status
+      error.detail=detail
+      throw error
     }
     return r.json()
   }
   const r=await fetch('/'+action,{method:'POST',headers:{Authorization:location.hash.slice(1)},body:JSON.stringify(data)})
-  if(!r.ok)throw Error('درخواست پذیرفته نشد. لینک و زمان آزمایشی را بررسی کن.')
+  if(!r.ok){
+    const error=new Error('درخواست پذیرفته نشد. لینک، زمان آزمایشی یا اجازهٔ ورود را بررسی کن.')
+    error.status=r.status
+    throw error
+  }
   return r.json()
 }
 function show(title,html,button,save){
@@ -76,6 +82,111 @@ let active
 function inventory(){
   $('#bag').textContent=held?'در دست':state.inbox.some(r=>!r.collected)?'صندوق ●':'کیف'
 }
+function renderVisitControls(){
+  if(!state)return
+  const requests=state.visitRequests||[]
+  $('#visits').textContent=requests.length?'مهمان‌ها • '+requests.length:'مهمان‌ها'
+  $('#leaveVisit').hidden=state.home===state.actor
+  const links=$('#visitLinks')
+  links.replaceChildren()
+  for(const access of state.visitAccess||[]){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent='ورود به خانهٔ '+access.name+' • پلاک '+Number(access.actor).toLocaleString('fa')
+    button.onclick=()=>enterVisit(access.actor)
+    links.append(button)
+  }
+  if(!links.children.length){
+    const hint=document.createElement('p')
+    hint.textContent=(state.visitPending||[]).length?'درخواست ورودت هنوز منتظر تأیید صاحب خانه است.':'هنوز اجازهٔ ورود به خانهٔ دیگری نداری.'
+    links.append(hint)
+  }
+}
+function renderVisitPanel(){
+  const list=$('#visitList')
+  if(!list||!state)return
+  list.replaceChildren()
+  const addRow=(label,actions)=>{
+    const row=document.createElement('div')
+    row.className='visit-row'
+    const text=document.createElement('p')
+    text.textContent=label
+    row.append(text)
+    for(const [caption,action] of actions){
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent=caption
+      button.onclick=action
+      row.append(button)
+    }
+    list.append(row)
+  }
+  for(const request of state.visitRequests||[]){
+    const label=request.name+' می‌خواهد وارد خانه‌ات شود • پلاک '+Number(request.actor).toLocaleString('fa')
+    addRow(label,[
+      ['اجازه ورود',()=>handleVisitAction('visitRespond',{id:request.id,accept:true})],
+      ['رد درخواست',()=>handleVisitAction('visitRespond',{id:request.id,accept:false})]
+    ])
+  }
+  for(const visitor of state.visitors||[]){
+    addRow(visitor.name+' • مهمان خانه‌ات',[
+      ['لغو اجازه',()=>handleVisitAction('visitRevoke',{visitor:visitor.actor})]
+    ])
+  }
+  if(!list.children.length)list.textContent='فعلاً درخواست یا مهمان فعالی نداری.'
+}
+async function handleVisitAction(action,data){
+  if(busy)return
+  busy=true
+  try{
+    const result=await api(action,data)
+    if(result.error)throw Error(result.error)
+    await sync()
+    renderVisitPanel()
+  }catch(err){$('[role=alert]').textContent=err.message}
+  finally{busy=false}
+}
+function visitPanel(){
+  if(!state)return
+  show('مهمان‌های خانه','<div id="visitList"></div>')
+  renderVisitPanel()
+}
+$('#visits').onclick=visitPanel
+async function enterVisit(host){
+  if(busy||!state||(state.visitAccess||[]).every(v=>v.actor!==host))return
+  busy=true
+  try{
+    const next=await api('state',{home:host})
+    activeHome=host
+    state=next
+    update(state)
+    if(!enterHouse(state.actor))throw Error('ورود به خانه انجام نشد.')
+    renderVisitControls()
+    $('#routes').open=false
+    $('#start').click()
+    note('وارد خانهٔ '+state.homeName+' شدی.')
+  }catch(err){note(err.message)}
+  finally{busy=false}
+}
+async function leaveVisit(){
+  if(busy||!state||state.home===state.actor)return
+  busy=true
+  const host=state.home
+  try{
+    await api('visitLeave',{host})
+    activeHome=state.actor
+    const next=await api('state',{home:state.actor})
+    state=next
+    update(state)
+    travel('home')
+    renderVisitControls()
+    $('#routes').open=false
+    $('#start').click()
+    note('از خانهٔ '+(state.homes[host]||'دوستت')+' خارج شدی.')
+  }catch(err){note(err.message)}
+  finally{busy=false}
+}
+$('#leaveVisit').onclick=leaveVisit
 function bag(){
   show('یادگاری‌ها','<div id="inventory"></div>')
   const list=$('#inventory')
@@ -183,7 +294,7 @@ async function sync(){
   if(loading)return
   loading=true
   try{
-    const next=await api(hosted&&!state?'join':'state')
+    const next=await api(hosted&&!state?'join':'state',state?{home:activeHome??state.actor}:{})
     if(next.serverTime){syncTime(next.serverTime);delete next.serverTime}
     if(next.setup){
       creating=true
@@ -197,7 +308,8 @@ async function sync(){
       }
       return
     }
-    if(JSON.stringify(next)===JSON.stringify(state))return
+    if(!activeHome)activeHome=next.home??next.actor
+    if(JSON.stringify(next)===JSON.stringify(state)){renderVisitControls();return}
     if(!state){
       $('#account').hidden=true
       $('#start').hidden=$('#copyPlate').hidden=false
@@ -220,8 +332,24 @@ async function sync(){
     state=next
     $('#name').textContent=state.homes[state.actor]
     $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
-    update(state);inventory()
-  }catch(err){console.error(err.message);if(!state)$('#welcome').textContent=hosted?err.message:'با لینک کامل ترمینال وارد شو'}
+    update(state);inventory();renderVisitControls()
+    if($('#visitList'))renderVisitPanel()
+  }catch(err){
+    console.error(err.message)
+    if(state&&activeHome!==state.actor&&(err.status===409||err.status===403)){
+      const former=activeHome
+      activeHome=state.actor
+      try{
+        const home=await api('state',{home:activeHome})
+        state=home
+        update(state)
+        travel('home')
+        renderVisitControls()
+        note('اجازهٔ ورود به خانهٔ '+(state.homes[former]||'دوستت')+' پایان یافت.')
+      }catch{}
+    }
+    if(!state)$('#welcome').textContent=hosted?err.message:'با لینک کامل ترمینال وارد شو'
+  }
   finally{loading=false}
 }
 async function use(kind){
@@ -353,7 +481,7 @@ $('canvas').addEventListener('use',e=>use(e.detail))
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()
-setInterval(()=>{if(!document.hidden&&!creating)sync()},hosted?15000:1100)
+setInterval(()=>{if(!document.hidden&&!creating)sync()},hosted?6000:1100)
 
 const verses=[
   ['یوسف گمگشته بازآید به کنعان غم مخور','کلبهٔ احزان شود روزی گلستان غم مخور','اگر از کسی دور افتادی، امشب برایش چند خط بنویس.'],
@@ -385,20 +513,45 @@ document.addEventListener('bite',e=>play(e.detail))
 document.addEventListener('teaDrop',()=>play('drop'))
 
 function visit(destination){
-  if(!travel(destination)){
-    $('#routeNote').textContent='پلاک پیدا نشد یا هنوز مشغول کاری هستی.'
+  if(destination==='home'&&state?.home!==state?.actor)return leaveVisit()
+  if(destination==='square'||destination==='home'){
+    if(!travel(destination)){
+      $('#routeNote').textContent='مقصد پیدا نشد یا هنوز مشغول کاری هستی.'
+      return
+    }
+    $('#routes').open=false
+    $('#routeNote').textContent=''
+    $('#start').click()
+    return
+  }
+  const target=Number(destination)
+  if(!Number.isSafeInteger(target)||!state.homes[target]||target===state.actor){
+    $('#routeNote').textContent='پلاک پیدا نشد.'
+    return
+  }
+  if((state.visitAccess||[]).some(v=>v.actor===target))return enterVisit(target)
+  if((state.visitPending||[]).some(v=>v.host===target)){
+    $('#routeNote').textContent='درخواستت هنوز منتظر تأیید صاحب خانه است.'
+    return
+  }
+  if(!travel(String(target))){
+    $('#routeNote').textContent='نمی‌تونی فعلاً به این پلاک برسی.'
     return
   }
   $('#routes').open=false
-  $('#routeNote').textContent=''
   $('#start').click()
+  api('visitRequest',{to:target}).then(async result=>{
+    if(result.error)throw Error(result.error)
+    await sync()
+    note('درخواست ورود به خانهٔ '+state.homes[target]+' برای صاحب خانه فرستاده شد.')
+  }).catch(err=>note(err.message))
 }
 $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
 
 if(hosted){
-  let active=false,busy=false,last=0,chat='',jump=false,lastChat=-Infinity
+  let active=false,busy=false,last=0,chat='',jump=false,lastChat=-Infinity,wasOutside=false
   const seen=new Set()
   const voice=voiceRoom($('#voice'),note,presence,outsidePosition,show)
   function line(name,text){
@@ -420,51 +573,59 @@ if(hosted){
     })
   }
   document.addEventListener('leap',()=>{if(outsidePosition()){jump=true;presence()}})
-  function clearStreet(){
+  function clearOutdoor(){
     voice.stop()
     $('#feed').replaceChildren()
-    showNeighbors([])
     chat=''
     jump=false
+    wasOutside=false
+  }
+  function clearStreet(){
+    clearOutdoor()
+    showNeighbors([])
   }
   async function presence(){
     if(!state||busy)return
-    const location=outsidePosition()
+    const location=presencePosition(state.home)
+    const outdoors=!!outsidePosition()
     if(!location){
       clearStreet()
       if(!active)return
     }
+    if(!outdoors&&wasOutside)clearOutdoor()
+    wasOutside=outdoors
     busy=true
     active=!!location
-    const sent=chat
-    const packet=location?{...location,...voice.data(),chat,jump}:{leave:true}
+    const sent=outdoors?chat:''
+    const packet=location?{...location,...(outdoors?voice.data():{}),chat:outdoors?chat:'',jump:outdoors&&jump}:{leave:true}
     jump=false
     try{
       const data=await api('presence',packet)
       last=Date.now()
-      if(!outsidePosition()){clearStreet();return}
+      if(!presencePosition(state.home)){clearStreet();return}
       if(sent){
         chat=''
         lastChat=performance.now()
         line('من',sent)
       }
       showNeighbors(data.players)
-      voice.update(state.actor,data.players)
+      if(outdoors)voice.update(state.actor,data.players)
       for(const player of data.players)for(const m of player.messages||[]){
         const key=player.actor+'-'+m.at
         if(seen.has(key))continue
         seen.add(key)
         setTimeout(()=>seen.delete(key),30000)
-        line(player.name,m.text)
+        if(outdoors)line(player.name,m.text)
       }
-    }catch{
+    }catch(err){
       if(sent){chat='';note('ارسال پیام تأیید نشد.')}
+      if(err.status===403&&state.home!==state.actor)note('اجازهٔ ورود به این خانه لغو شده.')
       if(Date.now()-last>12000)clearStreet()
     }finally{busy=false}
   }
   setInterval(()=>{
     const outside=!!outsidePosition()
-    if(!outside&&!$('#social').hidden)clearStreet()
+    if(!outside&&!$('#social').hidden)clearOutdoor()
     $('#social').hidden=!outside
   },150)
   setInterval(presence,1600)

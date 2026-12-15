@@ -1,14 +1,17 @@
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
   const {actor,name}=player
-  const {x,z,yaw,seated,leave}=input
-  if(!leave&&(![x,z,yaw].every(Number.isFinite)||Math.abs(x)>1e7||z<3.35||
-    z>(Math.abs(x-20)<9.36?19.39:12.24)))return
+  const {x,z,yaw,seated,leave,home}=input
+  const indoors=home!=null
+  const validInside=Number.isSafeInteger(home)&&home>0&&Math.abs(x)<=4.5&&z>=-2.3&&z<3.35
+  const validOutside=z>=3.35&&z<=(Math.abs(x-20)<9.36?19.39:12.24)&&Math.abs(x)<=1e7
+  if(!leave&&(![x,z,yaw].every(Number.isFinite)||(indoors?!validInside:!validOutside)))return
   const active=rows.filter(p=>now-p.at<12000)
   const others=active.filter(p=>p.actor!==actor)
   if(leave)return {rows:others,save:others.length!==rows.length,players:[]}
   const round=v=>Math.round(v*20)/20
   const self={actor,name,x:round(x),z:round(z),yaw:round(yaw%(2*Math.PI)),seated:!!seated,at:now}
+  if(indoors)self.home=home
   const old=active.find(p=>p.actor===actor)
   // Events survive a missed poll. Sender identity and timestamps are server-owned.
   self.messages=(old?.messages||[]).filter(m=>now-m.at<15000)
@@ -26,13 +29,14 @@ export function updatePresence(rows,player,input,now){
         self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp})
     }
   }
-  const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||
+  const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||old.home!==self.home||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
   const save=changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
-  const players=others.filter(p=>distance(p)<42).sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,...p})=>{
-    const audible=self.voice&&distance(p)<18&&voice
-    return {...p,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
-      signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
-  })
+  const players=others.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<42)
+    .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,...p})=>{
+      const audible=self.voice&&distance(p)<18&&voice
+      return {...p,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
+        signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
+    })
   return {rows:[...others,self],save,players}
 }

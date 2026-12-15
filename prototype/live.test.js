@@ -157,3 +157,66 @@ test('street messages expire, jumps persist across polls and voice offers are sc
   for(let i=0;i<3;i++){now+=6000;enter(1)}
   assert.deepEqual(enter(2).messages,[])
 })
+
+test('house visits require owner approval and can be revoked or expire',()=>{
+  const world=[]
+  let now=100000
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,now)?.data
+  const owner=run('owner','join',{name:'آوا'})
+  const guest=run('guest','join',{name:'کیان'})
+  assert.equal(run('guest','state',{home:owner.actor}),undefined)
+  const request=run('guest','visitRequest',{to:owner.actor})
+  assert.equal(request.pending,true)
+  const pending=run('owner','state')
+  assert.equal(pending.visitRequests.length,1)
+  assert.equal(pending.visitRequests[0].actor,guest.actor)
+  assert.equal(run('guest','state',{home:owner.actor}),undefined)
+  assert.equal(run('guest','visitRespond',{id:pending.visitRequests[0].id,accept:true}),undefined)
+  assert.equal(run('owner','visitRespond',{id:pending.visitRequests[0].id,accept:true}).accepted,true)
+  const access=run('guest','state')
+  assert.equal(access.visitAccess[0].actor,owner.actor)
+  assert.equal(run('guest','state',{home:owner.actor}).home,owner.actor)
+  assert.equal(run('owner','state').visitors[0].actor,guest.actor)
+  assert.equal(run('owner','visitRevoke',{visitor:guest.actor}).revoked,true)
+  assert.equal(run('guest','state',{home:owner.actor}),undefined)
+  const again=run('guest','visitRequest',{to:owner.actor})
+  assert.equal(again.pending,true)
+  const againId=run('owner','state').visitRequests[0].id
+  now+=2*60*1000+1
+  assert.equal(run('owner','state').visitRequests.length,0)
+  assert.equal(run('owner','visitRespond',{id:againId,accept:true}),undefined)
+})
+
+test('presence API enforces visit grants and shares positions only inside the same home',async()=>{
+  const {createHash}=await import('node:crypto')
+  const ownerToken=crypto.randomUUID(),guestToken=crypto.randomUUID()
+  const ownerHash=createHash('sha256').update('Bearer '+ownerToken).digest('hex')
+  const guestHash=createHash('sha256').update('Bearer '+guestToken).digest('hex')
+  const world=[]
+  const owner=change(world,ownerHash,'join',{name:'آوا'},false).data
+  const guest=change(world,guestHash,'join',{name:'کیان'},false).data
+  const files=new Map([['village-v1.json',JSON.stringify(world)]])
+  const read=async key=>files.has(key)?{stream:files.get(key),blob:{etag:'v1'}}:null
+  const write=async(key,body)=>files.set(key,body)
+  const handle=createHandler({read,write,wait:async()=>{}})
+  async function call(token,body){
+    const res={setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+    await handle({headers:{authorization:'Bearer '+token},method:'POST',body},res)
+    return res.code||res.body
+  }
+  const position={action:'presence',home:owner.actor,x:0,z:2,yaw:0}
+  assert.equal(await call(guestToken,position),403)
+  const request=change(world,guestHash,'visitRequest',{to:owner.actor},false).data
+  const pending=change(world,ownerHash,'state',{},false).data.visitRequests[0]
+  change(world,ownerHash,'visitRespond',{id:pending.id,accept:true},false)
+  files.set('village-v1.json',JSON.stringify(world))
+  assert.deepEqual((await call(ownerToken,position)).players,[])
+  const guestView=await call(guestToken,{...position,x:1})
+  assert.equal(guestView.players[0].actor,owner.actor)
+  const ownerView=await call(ownerToken,position)
+  assert.equal(ownerView.players[0].actor,guest.actor)
+  change(world,ownerHash,'visitRevoke',{visitor:guest.actor},false)
+  files.set('village-v1.json',JSON.stringify(world))
+  assert.equal(await call(guestToken,{...position,x:1}),403)
+  assert.deepEqual((await call(ownerToken,position)).players,[])
+})
