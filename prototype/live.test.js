@@ -186,6 +186,31 @@ test('emotes are validated, scoped, rate limited and expire',async()=>{
   assert.equal(send(2)[0].emote,null)
 })
 
+test('home chat and voice stay within the same home or street',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  let rows=[],now=50000
+  const voice='a'.repeat(36),session='b'.repeat(36)
+  function send(actor,input={}){
+    const result=updatePresence(rows,{actor,name:String(actor)},{x:0,z:6,yaw:0,...input},now)
+    if(result.save)rows=result.rows
+    return result.players
+  }
+  send(2,{home:1,z:2,voice:session})
+  send(3,{home:3,z:2,voice:session})
+  send(1,{home:1,z:2,chat:'داخل خانه',voice,signals:[{to:2,session,type:'offer',sdp:'v=0'},{to:3,session,type:'offer',sdp:'v=0'}]})
+  const peer=send(2,{home:1,z:2,voice:session})[0]
+  assert.equal(peer.messages[0].text,'داخل خانه')
+  assert.equal(peer.signal.type,'offer')
+  assert.equal(rows.find(p=>p.actor===1).signals.length,1)
+  assert.deepEqual(send(3,{home:3,z:2,voice:session}),[])
+  send(1)
+  assert.deepEqual(send(4)[0].messages,[])
+  now+=1500
+  send(1,{chat:'کوچه'})
+  send(1,{home:1,z:2})
+  assert.deepEqual(send(2,{home:1,z:2})[0].messages,[])
+})
+
 test('open doors admit guests without requests; closed doors reject new entry',()=>{
   const world=[]
   const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
