@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#16182c">
 <link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="/logo.svg"><title>یلدانه • کوچهٔ انار</title>
 <style>
 @font-face{font-family:body;src:url(/font.woff2)}
@@ -84,6 +85,10 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     <details id="settings"><summary>تنظیمات بازی</summary>
       <button type="button" id="fullscreen" hidden>تمام‌صفحه</button>
       <p id="screenHelp" role="status" hidden></p>
+      <button type="button" id="installPwa" hidden>نصب یلدانه روی دستگاه</button>
+      <p id="installHelp" hidden>از منوی مرورگر «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را انتخاب کن. در آیفون از Safari و منوی اشتراک‌گذاری استفاده کن.</p>
+      <button type="button" id="updatePwa" hidden>به‌روزرسانی نسخهٔ جدید</button>
+      <p id="pwaStatus" role="status"></p>
       <label>حساسیت نگاه <output id="sensitivity"></output><input type="range" min=".35" max="2" step=".05" name="speed"></label>
       <label>کیفیت تصویر <output id="qualityName"></output><input type="range" min=".45" max="1" step=".05" name="quality"></label>
       <label>صدا<input type="checkbox" name="sound"></label>
@@ -104,5 +109,6 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
   </article>
 </main>
 <dialog><form><img width="40" height="40" src="/logo.svg" alt="یلدانه"><h2></h2><section></section><p role="alert"></p><button class="primary" id="submit">ثبت</button> <button type="button" id="close">برگشت</button></form></dialog>
+<script src="/pwa.js"></script>
 <script type="module" src="/ui.js"></script>
 </html>
