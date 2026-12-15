@@ -1,0 +1,14 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>به‌روزرسانی یلدانه</title><style>body{background:#16182c;color:#ffe4aa;font:18px system-ui;max-width:480px;margin:12vh auto;padding:24px;line-height:1.9}button,a{color:#ffe4aa}button{font:inherit;background:#176061;padding:12px 20px;border:1px solid #ffc06d;border-radius:12px}</style><h1>به‌روزرسانی یلدانه</h1><p id="status">داریم فایل‌های قدیمی بازی رو به‌روزرسانی می‌کنیم. حساب و کلید ورودت پاک نمی‌شن.</p><button id="retry" hidden>تلاش دوباره</button><script>
+async function refresh(){
+  try{
+    if('serviceWorker' in navigator){
+      const regs=await navigator.serviceWorker.getRegistrations()
+      await Promise.all(regs.filter(r=>[r.active,r.waiting,r.installing].some(w=>w&&new URL(w.scriptURL).pathname==='/sw.js')).map(r=>r.unregister()))
+    }
+    if('caches' in window)await Promise.all((await caches.keys()).filter(k=>k.startsWith('yalda-alley-')).map(k=>caches.delete(k)))
+    location.replace('/?updated='+Date.now())
+  }catch(e){document.querySelector('#status').textContent='به‌روزرسانی کامل نشد. اتصال اینترنت رو بررسی کن و دوباره بزن.';document.querySelector('#retry').hidden=false}
+}
+document.querySelector('#retry').onclick=refresh
+refresh()
+</script></html>
