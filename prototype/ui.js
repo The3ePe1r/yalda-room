@@ -568,7 +568,7 @@ if(hosted){
       }
     }catch(err){
       if(sent){chat='';note('ارسال پیام تأیید نشد.')}
-      if(err.status===403&&state.home!==state.actor)note('اجازهٔ ورود به این خانه لغو شده.')
+      if(err.status===403&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
       if(Date.now()-last>12000)clearStreet()
     }finally{busy=false}
   }
