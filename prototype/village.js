@@ -28,7 +28,13 @@ export function frontage(p,index,own,dynamicDoor=false){
   const c=plaster[index%5],accent=[blue,'#24478a',red,'#207967'][index%4]
   const rnd=random(index+19)
   build(p,b=>{
-    if(!own)b(0,1.77,-3.12,9,3.54,5.96,c)
+    if(!own){
+      if(dynamicDoor){
+        for(const side of [-1,1])b(side*2.7,1.77,-3.12,3.6,3.54,5.96,c)
+        b(0,1.77,-3.65,1.8,3.54,4.9,dark)
+        b(0,3.01,-.65,1.8,1.06,1,c)
+      }else b(0,1.77,-3.12,9,3.54,5.96,c)
+    }
     for(const s of [-1,1]){
       b(s*2.72,1.79,0,3.56,3.58,.22,c)
       b(s*2.72,.24,.14,3.56,.48,.13,wood)
