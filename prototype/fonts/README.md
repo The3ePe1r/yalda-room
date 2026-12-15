@@ -1,1 +1,0 @@
-Vazirmatn Regular and Bold (unmodified WOFF2) from https://github.com/rastikerdar/vazirmatn at commit 6e553e33489a8f9dfaccc76860a2e3f3c1e66de7. Licensed under SIL OFL 1.1; see OFL.txt and AUTHORS.txt. Bundled locally for consistent Persian text rendering.

@@ -1049,7 +1049,7 @@ test('both taxi doors swing outward in local and remote cars',async()=>{
   assert.match(s,/taxiDoorAngle\(s,trip.phase,side\)/)
   assert.match(s,/taxiDoorAngle\(side,p.phase,p.side\)/)
 })
-test('bundled OFL Persian fonts, versioned font URLs and refreshed HUD preserve all controls',async()=>{
+test('restored original Persian fonts, versioned font URLs and refreshed HUD preserve all controls',async()=>{
   const {readFileSync}=await import('node:fs')
   const {createHash}=await import('node:crypto')
   const read=p=>readFileSync(new URL(p,import.meta.url))
@@ -1058,13 +1058,27 @@ test('bundled OFL Persian fonts, versioned font URLs and refreshed HUD preserve 
     const bytes=read('./fonts/'+name+'.woff2')
     assert.equal(bytes.subarray(0,4).toString(),'wOF2')
     const hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
-    assert.equal(hash,name==='body'?'c9824c872b3b4f2eb13a102748f8ef1a6ef97da0':'65b427f86eba2cfa45900de247bc7cf3294cd1e5')
+    assert.equal(hash,name==='body'?'2acc6c5d32d363d275ecfd1c3377d514196dcf41':'050cc91e6fe32455db45f627917cfc5f0fef5161')
   }
-  assert.match(read('./fonts/OFL.txt').toString(),/SIL OPEN FONT LICENSE/i)
   assert.match(html,/class="game-hud"/)
   for(const id of ['name','plate','time','bag','taxiPhoneButton','pause','chat','voice','jump','emote','snowball','gameDialog','gameDialogContent','gameDialogTitle','taxiPhone','taxiBoard','taxiExit','taxiCancel'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1)
   assert.match(build,/woff2/)
   assert.match(css,/text-shadow:none!important/)
   assert.match(room,/c\.fillText\(String\(label\),120,number\?23:33,210\)/)
   assert.match(room,/c\.fillText\('پلاک '\+Number\(number\)\.toLocaleString\('fa'\),120,47,210\)/)
+})
+
+test('finishing shader never copies bright scene text from neighboring pixels',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const s=readFileSync(new URL('./lighting.js',import.meta.url),'utf8')
+  const finish=s.slice(s.indexOf('export function finish('))
+  const samples=[...finish.matchAll(/texture2D\s*\(\s*frame\s*,\s*([^)]*)\)/g)].map(m=>m[1].trim())
+  assert.deepEqual(samples,['v'])
+  assert.match(finish,/distanceAt\(v-offset\)/)
+  assert.match(finish,/distanceAt\(v\+offset\)/)
+  assert.doesNotMatch(finish,/glow\s*\+=|c\s*\+=\s*glow/)
+  assert.match(finish,/shadeStrength\.value=outside\?\.78:1/)
+  const room=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+  assert.match(room,/new T.MeshBasicMaterial\(\{map,transparent:false,depthTest:true,depthWrite:true\}\)/)
+  assert.match(room,/map\.generateMipmaps=false/)
 })

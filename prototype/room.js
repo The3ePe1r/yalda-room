@@ -29,6 +29,7 @@ function texture(w,h,paint){
   const map=new T.CanvasTexture(el)
   map.colorSpace=T.SRGBColorSpace
   map.magFilter=map.minFilter=T.NearestFilter
+  map.generateMipmaps=false
   return map
 }
 
@@ -46,15 +47,15 @@ function sign(x,y,z,label,p,number){
     c.fillStyle='#30182a';c.fillRect(0,0,240,64)
     c.strokeStyle='#edb366';c.lineWidth=2;c.strokeRect(4,4,232,56)
     c.direction='rtl';c.textAlign='center';c.textBaseline='middle'
-    c.fillStyle='#ffe2a1';c.font=number?'24px title':'29px title'
+    c.fillStyle='#ffe2a1';c.font=number?'29px title':'34px title'
     c.fillText(String(label),120,number?23:33,210)
     if(number){
-      c.font='15px body';c.fillStyle='#a5e5d7'
+      c.font='17px title';c.fillStyle='#a5e5d7'
       c.fillText('پلاک '+Number(number).toLocaleString('fa'),120,47,210)
     }
   })
   const edge=new T.MeshLambertMaterial({color:dark})
-  const front=new T.MeshBasicMaterial({map})
+  const front=new T.MeshBasicMaterial({map,transparent:false,depthTest:true,depthWrite:true})
   return put(new T.Mesh(new T.BoxGeometry(1.66,.44,.085),[edge,edge,edge,edge,front,edge]),x,y,z,p)
 }
 scene.add(new T.HemisphereLight(0xffe6f4,0xba8ba8,1.28))

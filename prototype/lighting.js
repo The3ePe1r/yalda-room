@@ -96,6 +96,8 @@ export function surfaces(shader){
 }
 
 // One finishing pass, reusing the opaque scene depth for contact shadows.
+// Never sample scene color at shifted UVs: bright lettering and digits would
+// otherwise appear again as displaced ghosts. Only depth is sampled nearby.
 // The low quality setting skips the extra target and full-screen pass.
 export function finish(renderer,scene,camera){
   // The near plane sits below the ceiling, keeping the roof out of the light.
@@ -135,7 +137,6 @@ export function finish(renderer,scene,camera){
     void main(){
       vec3 c=texture2D(frame,v).rgb;
       float z=distanceAt(v),occlusion=0.;
-      vec3 glow=vec3(0.);
       float radius=clamp(size.y*.041/z,2.,23.);
       for(int i=0;i<8;i++){
         float a=float(i)*2.39996;
@@ -145,11 +146,8 @@ export function finish(renderer,scene,camera){
         float l=z-distanceAt(v-offset),r=z-distanceAt(v+offset);
         // Opposing samples cancel the slope of flat surfaces.
         occlusion+=max(shade(l,z),shade(r,z))*smoothstep(.001,.022,l+r);
-        vec3 s=texture2D(frame,v+stepUV*size.y*.033).rgb;
-        glow+=max(s-vec3(.69,.58,.41),0.)*smoothstep(.54,.91,s.r);
       }
       c*=1.-vec3(.052,.059,.068)*min(occlusion,5.);
-      c+=glow*.038;
       c*=1.-.24*smoothstep(.22,.74,length(v-.5));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>

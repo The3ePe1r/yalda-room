@@ -6,7 +6,7 @@ import {build,group,cream,gold,dark} from './models.js'
 function nameTag(person){
   const canvas=document.createElement('canvas')
   const ctx=canvas.getContext('2d')
-  const font='30px title, Tahoma, sans-serif'
+  const font='30px body, Tahoma, sans-serif'
   ctx.font=font
   const name=String(person.name||'همسایه')
   const width=Math.min(440,Math.max(72,Math.ceil(ctx.measureText(name).width)+32))

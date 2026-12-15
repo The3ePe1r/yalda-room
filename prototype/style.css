@@ -491,3 +491,8 @@ button.primary:hover,#start:hover{background:#c64664}
  #stick{background:#ded3bbba;border-color:#f4c985}
 }
 body:has(#menu:not([hidden])) :is(.game-hud,#social,#feed,#note,#taxiStatus),body.photo :is(.game-hud,#social,#feed,#note,#taxiStatus),body.placing :is(.game-hud,#social,#feed){display:none}
+
+/* Original Persian lettering; keep the refreshed layout and controls. */
+#menu h1,#headline,.install-card h1{font-family:title,Tahoma,sans-serif;font-weight:400}
+#menu #start,#menu details[open] summary,#gameDialog h2,#taxiPhoneTitle{font-family:title,Tahoma,sans-serif;font-weight:400}
+#menu .brand .crest{font-family:body,Tahoma,sans-serif}
