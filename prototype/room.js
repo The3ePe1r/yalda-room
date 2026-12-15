@@ -9,7 +9,7 @@ import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
 import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,roadCenter} from './street.js'
-import {frontage,landscape,extension,grove,vacantPlot,scenery,campScene,districtGround,districtRoadGeometry,districtHouseStyle} from './village.js'
+import {frontage,landscape,extension,grove,vacantPlot,scenery,campScene,districtGround,districtRoadGeometry} from './village.js'
 import {campSeat,allCamps} from './city.js'
 import {DISTRICTS,cityBlock,cityBlocks,districtRoads,cityCamp,cityZone,districtAt,districtLotAt,districtLandmarkSolid,lotKey,toRoom,fromRoom,districtDoorNear,GATE_X} from './alley-district-map.js'
 import {taxiController} from './taxi.js'
@@ -238,14 +238,16 @@ function districtMode(on){
 function syncCity(force=false){
   if(!cityEnabled||!layout)return
   const view=worldView(),tier=Math.max(0,Math.floor((view.z-74)/136))
-  const key=tier+':'+layout.districtMax
+  const key=tier+':'+layout.districtMax+':'+Math.floor(view.x/30)+':'+Math.floor(view.z/30)
   if(!force&&cityStreamKey===key)return
   const changed=cityStreamKey!==key
   cityStreamKey=key
-  const blocks=cityBlocks(layout.districtMax,view.z),wanted=new Set(blocks.map(b=>b.key))
-  if(changed||!cityRoadRoot){
+  const blocks=cityBlocks(layout.districtMax,view.z).filter(b=>Math.abs(view.x-b.x)<=125&&Math.abs(view.z-b.z)<=105),wanted=new Set(blocks.map(b=>b.key))
+  const roadKey=tier+':'+layout.districtMax
+  if(!cityRoadRoot||cityRoadRoot.userData.key!==roadKey){
     if(cityRoadRoot)discard(cityRoadRoot)
     cityRoadRoot=group(0,0,0,cityRoot)
+    cityRoadRoot.userData.key=roadKey
     districtRoadGeometry(cityRoadRoot,districtRoads(layout.districtMax,roadCenter(GATE_X),view.z))
   }
   for(const [id,t] of cityTiles)if(!wanted.has(id)){
@@ -283,7 +285,7 @@ function syncCity(force=false){
       const house=group(a.x,0,a.z,cityRoot)
       house.rotation.y=a.yaw
       frontage(house,h.index,inside,!inside)
-      paint(house,h.theme);districtHouseStyle(house,DISTRICTS[a.index].style)
+      paint(house,h.theme)
       sign(0,2.78,.53,h.name,house,h.id)
       let remoteDoor
       if(!inside){

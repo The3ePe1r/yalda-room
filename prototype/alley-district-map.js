@@ -3,10 +3,10 @@
 export const LEGACY_THROUGH=122
 export const BLOCK_CAPACITY=32
 export const DISTRICTS=Object.freeze([
-  {id:'anarestan',name:'انارستان',style:'courtyard',x:-16,row:0,color:'#bc7052'},
-  {id:'sarvestan',name:'سروستان',style:'woodland',x:-16,row:1,color:'#426d60'},
-  {id:'fanoos',name:'فانوس',style:'bazaar',x:96,row:0,color:'#c49650'},
-  {id:'mahtab',name:'مهتاب',style:'moon',x:96,row:1,color:'#657ba6'}
+  {id:'anarestan',name:'انارستان',style:'original-alley',x:-16,row:0},
+  {id:'sarvestan',name:'سروستان',style:'original-alley',x:-16,row:1},
+  {id:'fanoos',name:'فانوس',style:'original-alley',x:96,row:0},
+  {id:'mahtab',name:'مهتاب',style:'original-alley',x:96,row:1}
 ].map(Object.freeze))
 export const GATE_X=40
 export const SPINE_Z=42
@@ -131,7 +131,19 @@ export function districtLandmarkSolid(x,z,maxPlate=LEGACY_THROUGH){
   const camp=cityCamp(b.index,b.tier)
   if(Math.abs(x-camp.x)<.61&&Math.abs(z-camp.z)<.61)return true
   if(camp.seats.some(s=>Math.abs(x-s.x)<.6&&Math.abs(z-s.z)<.48))return true
-  // Each neighborhood has one distinctive public landmark and two planters.
-  return Math.abs(x-(b.x-9))<2.1&&Math.abs(z-b.z)<2.1||
-    [b.x-16,b.x+16].some(cx=>Math.abs(x-cx)<.8&&Math.abs(z-b.z)<.8)
+  // Match the exact divider/pine/lamp locations in the original alley kit.
+  for(let i=0;i<BLOCK_CAPACITY;i++){
+    const a=districtLot(b.index,b.tier,i),p=toRoom(a,x,z)
+    if(Math.abs(p.x-4.92)<.48&&p.z>=-3.1&&p.z<=3.5)return true
+    if(Math.abs(p.x-4.92)<.65&&Math.abs(p.z-4.1)<.65)return true
+    if(Math.abs(p.x-3.92)<.24&&Math.abs(p.z-4.1)<.24)return true
+  }
+  for(const side of [-1,1])for(let j=0;j<4;j++){
+    const xx=b.x+side*(12+j*10),zz=b.z+(j%2?.9:-.9)
+    if(Math.abs(xx-(b.x+9))<4)continue
+    if(Math.hypot(x-xx,z-zz)<.65||j>0&&Math.hypot(x-xx-side*1.1,z-zz-1.6)<.4)return true
+  }
+  const edge=b.x+(b.index<2?-1:1)*50
+  for(let i=0;i<5;i++)if(Math.hypot(x-edge,z-(b.z-24+i*12))<.65)return true
+  return false
 }

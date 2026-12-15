@@ -946,8 +946,8 @@ test('city browser modules parse and district ground generates finite determinis
   const build=(root,draw)=>draw((...args)=>draws.push(args))
   const noop=()=>{}
   const colors=Object.fromEntries(['wood','dark','blue','gold','cream','red','snow'].map(k=>[k,k]))
-  const context={...colors,group,build,jewel:noop,lamp:noop,arch:noop,vase:noop,present:noop,parcel:noop,envelope:noop,districtLot,lotKey,BLOCK_CAPACITY}
-  runInNewContext(source.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.generate={districtGround,districtRoadGeometry,districtHouseStyle}',context)
+  const context={...colors,group,build,jewel:noop,lamp:noop,arch:noop,vase:noop,present:noop,parcel:noop,envelope:noop,districtLot,lotKey,BLOCK_CAPACITY,ROAD_STEP:.625}
+  runInNewContext(source.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.generate={districtGround,districtRoadGeometry,frontage}',context)
   function checkDraws(){
     for(const args of draws){
       assert.ok(args.slice(0,6).every(Number.isFinite),JSON.stringify(args))
@@ -975,4 +975,20 @@ test('city gateway stays accessible even with only one old account',()=>{
   assert.equal(street(data).right,3)
   assert.equal(street({...data,districtHomes:{}}).right,5)
   assert.equal(street({...data,districtHomes:{}}).origin,0)
+})
+
+test('all branch streets reuse the original frontage, pine, garden fence, lamps and road pixel renderer',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const s=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+  const room=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+  const newStreets=s.slice(s.indexOf('export function districtGround('))
+  assert.match(newStreets,/frontage\(house,seed\+i,false\)/)
+  assert.match(newStreets,/gardenFence\(/)
+  assert.match(newStreets,/pine\(/)
+  assert.match(newStreets,/lamp\(/)
+  assert.match(newStreets,/roadPixel\(/)
+  assert.match(s,/roadPixel\(b,x-origin,curve,n,ROAD_STEP/)
+  assert.ok(!s.includes('districtHouseStyle'))
+  assert.ok(!room.includes('districtHouseStyle'))
+  assert.ok(!newStreets.includes('style==='))
 })
