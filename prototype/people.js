@@ -109,6 +109,8 @@ export function crowd(scene,camera,discard){
       p.jump=info.jump
       p.angle=info.yaw+Math.PI
       p.seated=info.seated
+      const shot=info.snowballs?.at(-1)
+      if(shot&&p.snowId!==shot.id){p.snowId=shot.id;if(!fresh)p.throwTime=.65}
       if(info.emote&&info.emote.at!==p.emoteAt){
         p.emoteAt=info.emote.at
         p.emote=info.emote.kind
@@ -133,6 +135,7 @@ export function crowd(scene,camera,discard){
       body.rotation.y=p.angle
       p.emoteTime=Math.max(0,(p.emoteTime||0)-dt)
       const emote=p.emoteTime>0?p.emote:null
+      p.throwTime=Math.max(0,(p.throwTime||0)-dt)
       const t=6.5-p.emoteTime
       const sit=p.seated||(emote==='sit'&&gap<.18&&!p.air)
       body.position.y=sit?-.15:0
@@ -149,6 +152,7 @@ export function crowd(scene,camera,discard){
       for(const {limb,arm,s} of limbs){
         limb.rotation.x=sit?(arm?-.31:-1.35):s*(arm?1:-1)*.52*walk*Math.sin(p.phase)
         limb.rotation.z=0
+        if(p.throwTime>0&&arm&&s===1){limb.rotation.x=-1.9*Math.sin(Math.PI*p.throwTime/.65);limb.rotation.z=.25;continue}
         if(emote==='wave'&&arm&&s===1){
           limb.rotation.x=-.35
           limb.rotation.z=s*(2.35+.28*Math.sin(t*10))
