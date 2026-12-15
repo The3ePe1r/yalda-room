@@ -474,9 +474,9 @@ test('PWA install prompt never blocks recovery or normal game bootstrap',async()
   const {runInNewContext}=await import('node:vm')
   const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
   const source=read('./pwa.js')
-  function setup(initial=false){
+  function setup(initial=false,installPage=false){
     const events={},elements={},modes=[],classes=new Set()
-    const doc={currentScript:{dataset:{hosted:'true'}},documentElement:{classList:{add(c){classes.add(c)},remove(c){classes.delete(c)}}},querySelector(id){return elements[id]??={hidden:false,textContent:'',addEventListener(type,fn){this[type]=fn}}},addEventListener(type,fn){events[type]=fn}}
+    const doc={currentScript:{dataset:{hosted:'true',installPage:String(installPage)}},documentElement:{classList:{add(c){classes.add(c)},remove(c){classes.delete(c)}}},querySelector(id){return elements[id]??={hidden:false,textContent:'',addEventListener(type,fn){this[type]=fn}}},addEventListener(type,fn){events[type]=fn}}
     const context={document:doc,navigator:{},window:{addEventListener(type,fn){events[type]=fn}},localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null,setItem(){}},matchMedia(query){const m={matches:initial&&query.includes('standalone'),addEventListener(type,fn){this.change=fn}};modes.push(m);return m}}
     runInNewContext(source,context)
     return {events,elements,modes,classes}
@@ -487,6 +487,19 @@ test('PWA install prompt never blocks recovery or normal game bootstrap',async()
   assert.equal(browser.elements['#installGate'].hidden,true)
   assert.equal(browser.classes.has('pwa-required'),false)
   assert.equal(setup(true).elements['#installGate'].hidden,true)
+  let prevented=0
+  const event={preventDefault(){prevented++},prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})}
+  browser.events.beforeinstallprompt(event)
+  assert.equal(prevented,0)
+  const installer=setup(false,true)
+  installer.events.beforeinstallprompt(event)
+  assert.equal(prevented,1)
+  assert.equal(installer.elements['#gateInstall'].textContent,'نصب یلدانه')
+  await installer.elements['#gateInstall'].click()
+  assert.match(installer.elements['#gateStatus'].textContent,/نصب لغو شد/)
+  assert.equal(installer.elements['#gateInstall'].disabled,false)
+  installer.events.appinstalled()
+  assert.equal(installer.elements['#gateInstall'].hidden,true)
   assert.match(read('./index.html'),/type="module" src="\/ui.js"/)
   assert.ok(!read('./build-live.js').includes(".replace('<script type=\"module\" src=\"/ui.js\"></script>','')"))
 })
@@ -502,5 +515,5 @@ test('native install entrypoint is lightweight and preserves existing app identi
   assert.equal(manifest.id,'/')
   assert.equal(manifest.start_url,'/')
   assert.equal(manifest.prefer_related_applications,false)
-  assert.ok(!read('./pwa.js').includes('event.preventDefault()'))
+  assert.ok(read('./pwa.js').includes('if(installPage)event.preventDefault()'))
 })
