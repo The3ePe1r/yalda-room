@@ -1156,3 +1156,43 @@ test('taxi phone has a separate selection and confirmation step, live route and 
   assert.match(c,/\.taxi-body\{display:grid/)
   assert.match(c,/\.taxi-shell\{display:flex;flex-direction:column;max-height:var\(--panel-height\)/)
 })
+
+test('authenticated player directory returns global current presence only, and never writes',async()=>{
+  const {createHash}=await import('node:crypto')
+  const token=crypto.randomUUID(),hash=createHash('sha256').update('Bearer '+token).digest('hex')
+  const world=[],self=change(world,hash,'join',{name:'آوا'},false).data
+  const other=change(world,'other-hash','join',{name:'کیان'},false).data
+  const offline=change(world,'third-hash','join',{name:'باران'},false).data
+  const now=Date.now(),rows=[{actor:other.actor,at:now-1000,x:9000,z:2,home:other.actor,voice:'private',messages:[{text:'secret'}]},{actor:offline.actor,at:now-13000}]
+  const files=new Map([['village-v1.json',JSON.stringify(world)],['street-presence-v1.json',JSON.stringify(rows)]])
+  let writes=0
+  const handle=createHandler({read:async key=>files.has(key)?{stream:files.get(key),blob:{etag:'v1'}}:null,write:async()=>{writes++},wait:async()=>{}})
+  async function call(key){
+    const res={setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+    await handle({method:'POST',headers:{authorization:'Bearer '+key},body:{action:'playerDirectory'}},res)
+    return res.code||res.body
+  }
+  assert.equal(await call(crypto.randomUUID()),403)
+  const result=await call(token)
+  assert.equal(result.total,3);assert.equal(result.onlineCount,1)
+  assert.deepEqual(result.players[0],{actor:other.actor,name:'کیان',online:true})
+  assert.equal(result.players.find(p=>p.actor===self.actor).online,false)
+  assert.equal(result.players.find(p=>p.actor===offline.actor).online,false)
+  for(const p of result.players)assert.deepEqual(Object.keys(p).sort(),['actor','name','online'])
+  assert.equal(writes,0)
+})
+test('player menu refreshes only while visible, and taxi icons are local Lucide SVGs',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const u=read('./ui.js'),h=read('./index.html'),c=read('./style.css')
+  assert.match(u,/api\('playerDirectory'\)/)
+  assert.match(u,/!directoryVisible\(\)\|\|directoryLoading/)
+  assert.match(u,/setInterval\(refreshDirectory,5000\)/)
+  assert.match(u,/icon\.innerHTML=lucideIcons\[c\.icon\]/)
+  assert.match(u,/ISC License/)
+  assert.doesNotMatch(u,/icon:'[⌂◆✦]'/)
+  assert.match(h,/id="playersMenu"/)
+  assert.match(h,/id="playersOnlyOnline"/)
+  assert.match(h,/id="playersRefresh"/)
+  assert.match(c,/#menu\{padding-inline:max\(6\.5vw,var\(--ui-right\)\)/)
+})

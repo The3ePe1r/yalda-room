@@ -201,6 +201,19 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     const hash=createHash('sha256').update(token).digest('hex')
     const input=req.body
     if(!input||typeof input!=='object')return res.status(400).end()
+    if(input.action==='playerDirectory'){
+      // Read-only, authenticated directory. No keys, positions or private messages.
+      const accounts=await read(key,{access:'private',useCache:false})
+      const world=accounts?await new Response(accounts.stream).json():[]
+      const player=world.find(p=>p.hash===hash&&p.personal)
+      if(!player||prohibitedName(player.name))return res.status(403).end()
+      const file=await read('street-presence-v1.json',{access:'private',useCache:false})
+      const rows=file?await new Response(file.stream).json():[]
+      const now=Date.now(),online=new Set(rows.filter(p=>Number.isFinite(p.at)&&p.at<=now&&now-p.at<12000).map(p=>p.actor))
+      const players=world.filter(p=>p.personal&&!prohibitedName(p.name)).map(p=>({actor:p.actor,name:p.name,online:online.has(p.actor)}))
+        .sort((a,b)=>Number(b.online)-Number(a.online)||a.actor-b.actor)
+      return res.json({players,onlineCount:players.filter(p=>p.online).length,total:players.length})
+    }
     if(input.action==='voiceConfig'){
       const accounts=await read(key,{access:'private',useCache:false})
       const world=accounts?await new Response(accounts.stream).json():[]

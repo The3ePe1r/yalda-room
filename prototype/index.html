@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Lucide v0.468.0 (ISC), see source notice in ui.js. -->
 <html lang="fa" dir="rtl">
 <meta charset="utf-8">
 <meta name="yaldane-revision" content="__YALDANE_REVISION__">
@@ -43,7 +44,24 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 @media(max-width:650px){body{font-size:12px}button,span{padding:7px}b{font-size:18px}aside{top:60px}}
 </style><link rel="stylesheet" href="/style.css">
 <canvas></canvas><i></i>
-<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag" aria-label="کیف و صندوق" title="کیف · I">کیف</button><button id="taxiPhoneButton" aria-label="گوشی تاکسی" title="گوشی تاکسی · M"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10 5h4M10 18.5h4"/></svg><span class="taxi-label">تاکسی</span></button><button id="pause" aria-label="مکث" title="مکث · Esc">مکث</button></header>
+<header><span><img src="/logo.svg" alt="یلدانه" width="36" height="36"><strong id="name"></strong><small id="plate"></small></span><span id="time"></span><button id="bag" aria-label="کیف و صندوق" title="کیف · I">کیف</button><button id="taxiPhoneButton" aria-label="گوشی تاکسی" title="گوشی تاکسی · M"><svg aria-hidden="true" focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8" />
+  <path d="M7 14h.01" />
+  <path d="M17 14h.01" />
+  <rect width="18" height="8" x="3" y="10" rx="2" />
+  <path d="M5 18v2" />
+  <path d="M19 18v2" />
+</svg><span class="taxi-label">تاکسی</span></button><button id="pause" aria-label="مکث" title="مکث · Esc">مکث</button></header>
 <aside></aside>
 <div id="social" hidden><button id="chat">گفت‌وگو · T</button><button id="voice" aria-pressed="false">میکروفن · V</button><progress id="micLevel" max="1" value="0" hidden aria-label="شدت صدای ورودی میکروفون"></progress></div><button id="emote" hidden aria-label="حرکات نمایشی" title="حرکات نمایشی · B"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8 3.9a8.5 8.5 0 1 0 4.3 7.5"/><path d="M7.6 13.2c1 1.8 2.5 2.7 4.3 2.7 1.7 0 3.2-.9 4.2-2.7"/><path d="M8.5 9.5h.01m6.7 0h.01" stroke-width="2.4"/><path d="M19 2.5v6m-3-3h6"/></svg></button><button id="snowball" hidden aria-pressed="false" aria-label="برداشتن برف" title="برف‌بازی · F"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4.5l3 3 3-3M9 19.5l3-3 3 3M4.4 10.5l4.1-1.1-1.1-4.1M19.6 13.5l-4.1 1.1 1.1 4.1M4.4 13.5l4.1 1.1-1.1 4.1M19.6 10.5l-4.1-1.1 1.1-4.1"/></svg></button><div id="feed" aria-live="polite"></div><button id="jump" aria-label="پرش" title="Space">↥</button>
 <span id="note" role="status"></span>
@@ -98,6 +116,56 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
       <div id="visitLinks"></div>
       <button type="button" id="leaveVisit" hidden>خروج از خانهٔ مهمان</button>
       <p id="routeNote" role="status"></p>
+    </details>
+    <details id="playersMenu" hidden><summary><span class="players-menu-title"><svg aria-hidden="true" focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 21a8 8 0 0 0-16 0" />
+  <circle cx="10" cy="8" r="5" />
+  <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
+</svg> بازیکنان کوچه</span></summary>
+      <div class="players-overview"><div><strong id="playersOnline">—</strong><small>در حال بازی</small></div><div><strong id="playersTotal">—</strong><small>کل بازیکنان</small></div></div>
+      <div class="players-tools"><button type="button" id="playersAll" aria-pressed="true">همه</button><button type="button" id="playersOnlyOnline" aria-pressed="false">آنلاین</button><button type="button" id="playersRefresh" aria-label="به‌روزرسانی فهرست" title="به‌روزرسانی فهرست"><svg aria-hidden="true" focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+  <path d="M21 3v5h-5" />
+  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+  <path d="M8 16H3v5" />
+</svg></button></div>
+      <label class="players-search-wrap" for="playersSearch"><svg aria-hidden="true" focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="11" cy="11" r="8" />
+  <path d="m21 21-4.3-4.3" />
+</svg><input id="playersSearch" type="search" autocomplete="off" placeholder="نام یا پلاک"></label>
+      <div id="playersList" class="players-list"></div>
+      <p id="playersStatus" role="status">در حال دریافت فهرست…</p>
+      <small class="players-hint">آنلاین یعنی در حال بازی؛ بازیکنانی که در منوی مکث هستند بعد از خروج از صحنه آنلاین محسوب نمی‌شوند.</small>
     </details>
     <details id="settings"><summary>تنظیمات بازی</summary>
       <button type="button" id="fullscreen" hidden>تمام‌صفحه</button>
@@ -155,8 +223,38 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
 <dialog id="taxiPhone" aria-labelledby="taxiPhoneTitle">
   <div class="taxi-shell">
     <div class="phone-heading">
-      <div class="taxi-brand"><div class="taxi-emblem" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l3-7h16l3 7v7h-3v-3H8v3H5zM5 18h22M12 11V8h8v3"/><path d="M9 20h3m8 0h3"/></svg></div><div><small>خدمات کوچهٔ انار</small><h2 id="taxiPhoneTitle">تاکسی یلدانه</h2></div></div>
-      <button id="taxiPhoneClose" type="button" autofocus aria-label="بستن گوشی">×</button>
+      <div class="taxi-brand"><div class="taxi-emblem" aria-hidden="true"><svg aria-hidden="true" focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8" />
+  <path d="M7 14h.01" />
+  <path d="M17 14h.01" />
+  <rect width="18" height="8" x="3" y="10" rx="2" />
+  <path d="M5 18v2" />
+  <path d="M19 18v2" />
+</svg></div><div><small>خدمات کوچهٔ انار</small><h2 id="taxiPhoneTitle">تاکسی یلدانه</h2></div></div>
+      <button id="taxiPhoneClose" type="button" autofocus aria-label="بستن گوشی"><svg aria-hidden="true" focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</svg></button>
     </div>
     <div class="taxi-body">
       <div class="taxi-route-panel">
@@ -173,7 +271,20 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
       </div>
       <div class="taxi-picker">
         <label for="taxiSearch">کجا می‌خوای بری؟</label>
-        <div class="taxi-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="taxiSearch" type="search" autocomplete="off" placeholder="نام یا شمارهٔ پلاک"></div>
+        <div class="taxi-search-wrap"><svg aria-hidden="true" focusable="false"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="11" cy="11" r="8" />
+  <path d="m21 21-4.3-4.3" />
+</svg><input id="taxiSearch" type="search" autocomplete="off" placeholder="نام یا شمارهٔ پلاک"></div>
         <div class="taxi-list-label">مقصدهای پرکاربرد</div><div id="taxiQuick" class="taxi-quick"></div>
         <div class="taxi-list-label">خانه‌های کوچه <small id="taxiResultCount"></small></div>
         <div id="taxiDestinations" class="phone-destinations"></div>

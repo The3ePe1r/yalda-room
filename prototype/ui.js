@@ -317,6 +317,7 @@ async function sync(){
       $('#start').hidden=$('#copyPlate').hidden=false
       $('#identity').hidden=!hosted
       $('#routes').hidden=false
+      $('#playersMenu').hidden=!hosted
       $('#start').disabled=false
       const copy=$('#copyPlate')
       const plate='پلاک '+next.actor.toLocaleString('fa')
@@ -607,6 +608,24 @@ $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
 
+/* SVG icons from https://github.com/lucide-icons/lucide/tree/0.468.0/icons
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/
+const lucideIcons=Object.freeze({"car-front":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8\" />\n  <path d=\"M7 14h.01\" />\n  <path d=\"M17 14h.01\" />\n  <rect width=\"18\" height=\"8\" x=\"3\" y=\"10\" rx=\"2\" />\n  <path d=\"M5 18v2\" />\n  <path d=\"M19 18v2\" />\n</svg>","house":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" />\n  <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />\n</svg>","map-pin":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" />\n  <circle cx=\"12\" cy=\"10\" r=\"3\" />\n</svg>","tent-tree":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"4\" cy=\"4\" r=\"2\" />\n  <path d=\"m14 5 3-3 3 3\" />\n  <path d=\"m14 10 3-3 3 3\" />\n  <path d=\"M17 14V2\" />\n  <path d=\"M17 14H7l-5 8h20Z\" />\n  <path d=\"M8 14v8\" />\n  <path d=\"m9 14 5 8\" />\n</svg>","search":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"11\" cy=\"11\" r=\"8\" />\n  <path d=\"m21 21-4.3-4.3\" />\n</svg>","x":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>","users-round":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 21a8 8 0 0 0-16 0\" />\n  <circle cx=\"10\" cy=\"8\" r=\"5\" />\n  <path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\" />\n</svg>","map-pin-house":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 22a1 1 0 0 1-1-1v-4a1 1 0 0 1 .445-.832l3-2a1 1 0 0 1 1.11 0l3 2A1 1 0 0 1 22 17v4a1 1 0 0 1-1 1z\" />\n  <path d=\"M18 10a8 8 0 0 0-16 0c0 4.993 5.539 10.193 7.399 11.799a1 1 0 0 0 .601.2\" />\n  <path d=\"M18 22v-3\" />\n  <circle cx=\"10\" cy=\"10\" r=\"3\" />\n</svg>","refresh-cw":"<svg aria-hidden=\"true\" focusable=\"false\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" />\n  <path d=\"M21 3v5h-5\" />\n  <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" />\n  <path d=\"M8 16H3v5\" />\n</svg>"})
 // An explicit selection/confirmation flow; names always enter the DOM as text.
 const phone=$('#taxiPhone'),phoneSearch=$('#taxiSearch'),phoneList=$('#taxiDestinations')
 let taxiSelection=null
@@ -614,10 +633,10 @@ const normalizeTaxi=s=>String(s).trim().toLowerCase().replace(/[۰-۹٠-٩]/g,c=
 const taxiNumber=n=>Math.round(n).toLocaleString('fa')
 function taxiChoices(){
   if(!state)return []
-  return [{id:'home',name:'خانهٔ من',detail:'پلاک '+state.actor,icon:'⌂',quick:true},
-    {id:'square',name:'میدان انار',detail:'مرکز کوچه',icon:'◆',quick:true},
-    ...CAMPS.map(c=>({id:'camp:'+c.id,name:c.name,detail:'دورهمی یلدایی',icon:'✦',quick:true})),
-    ...Object.entries(state.homes).filter(([id])=>Number(id)!==Number(state.actor)).map(([id,name])=>({id,name,detail:'پلاک '+id,icon:'⌂'}))]
+  return [{id:'home',name:'خانهٔ من',detail:'پلاک '+state.actor,icon:'house',quick:true},
+    {id:'square',name:'میدان انار',detail:'مرکز کوچه',icon:'map-pin',quick:true},
+    ...CAMPS.map(c=>({id:'camp:'+c.id,name:c.name,detail:'دورهمی یلدایی',icon:'tent-tree',quick:true})),
+    ...Object.entries(state.homes).filter(([id])=>Number(id)!==Number(state.actor)).map(([id,name])=>({id,name,detail:'پلاک '+id,icon:'map-pin-house'}))]
 }
 function drawTaxiPreview(preview){
   const road=$('#taxiMapRoad'),line=$('#taxiMapLine'),from=$('#taxiMapFrom'),to=$('#taxiMapTo')
@@ -654,7 +673,7 @@ function renderTaxiDestinations(){
   function card(c){
     const button=document.createElement('button'),icon=document.createElement('div'),text=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small')
     button.type='button';button.dataset.destination=c.id;button.className='taxi-destination'
-    icon.className='taxi-dest-icon';icon.textContent=c.icon;icon.setAttribute('aria-hidden','true')
+    icon.className='taxi-dest-icon';icon.innerHTML=lucideIcons[c.icon]||lucideIcons.house;icon.setAttribute('aria-hidden','true')
     text.className='taxi-dest-copy';name.textContent=c.name;meta.textContent=c.detail;text.append(name,meta)
     button.append(icon,text);button.onclick=()=>{taxiSelection=c;refreshTaxiSelection()}
     return button
@@ -682,6 +701,62 @@ $('#taxiConfirm').onclick=()=>{
 }
 $('#taxiPhoneClose').onclick=()=>phone.close()
 phone.addEventListener('close',()=>{taxiSelection=null;lock()})
+// Refresh only while the player directory is visible.
+const playersMenu=$('#playersMenu'),playersList=$('#playersList'),playersSearch=$('#playersSearch')
+let directory=null,directoryLoading=false,directoryOnlineOnly=false,directoryGeneration=0
+function directoryVisible(){return playersMenu.open&&!$('#menu').hidden&&!document.hidden}
+function renderDirectory(){
+  $('#playersAll').setAttribute('aria-pressed',String(!directoryOnlineOnly))
+  $('#playersOnlyOnline').setAttribute('aria-pressed',String(directoryOnlineOnly))
+  playersList.replaceChildren()
+  if(!directory)return
+  $('#playersOnline').textContent=taxiNumber(directory.onlineCount)
+  $('#playersTotal').textContent=taxiNumber(directory.total)
+  const q=normalizeTaxi(playersSearch.value)
+  const filtered=directory.players.filter(p=>(!directoryOnlineOnly||p.online)&&q.split(' ').every(word=>normalizeTaxi(p.name+' '+p.actor).includes(word)))
+  for(const p of filtered){
+    const row=document.createElement('div'),avatar=document.createElement('div'),copy=document.createElement('div'),name=document.createElement('strong'),plate=document.createElement('small'),status=document.createElement('span')
+    row.className='player-row';avatar.className='player-avatar';avatar.textContent=Array.from(p.name)[0]||'؟';avatar.setAttribute('aria-hidden','true')
+    copy.className='player-copy';name.textContent=p.name+(p.actor===state?.actor?' (من)':'');plate.textContent='پلاک '+taxiNumber(p.actor);copy.append(name,plate)
+    status.className='player-status';status.dataset.online=String(p.online);status.textContent=p.online?'آنلاین':'آفلاین'
+    row.append(avatar,copy,status);playersList.append(row)
+  }
+  if(!filtered.length){const p=document.createElement('p');p.className='players-empty';p.textContent='بازیکنی با این فیلتر پیدا نشد.';playersList.append(p)}
+}
+async function refreshDirectory(){
+  if(!hosted||!state||!directoryVisible()||directoryLoading)return
+  const generation=directoryGeneration
+  directoryLoading=true;$('#playersRefresh').disabled=true
+  try{
+    const next=await api('playerDirectory')
+    if(generation!==directoryGeneration||!directoryVisible())return
+    if(!Array.isArray(next.players)||!Number.isInteger(next.total)||!Number.isInteger(next.onlineCount))throw Error('directory')
+    directory=next;renderDirectory()
+    $('#playersStatus').textContent='به‌روز شد.'
+  }catch{
+    if(generation===directoryGeneration&&directoryVisible()){
+      directory=null;playersList.replaceChildren();$('#playersOnline').textContent=$('#playersTotal').textContent='—'
+      $('#playersStatus').textContent='فهرست دریافت نشد؛ دوباره تلاش کن.'
+    }
+  }finally{
+    directoryLoading=false;$('#playersRefresh').disabled=false
+    if(generation!==directoryGeneration&&directoryVisible())refreshDirectory()
+  }
+}
+playersMenu.addEventListener('toggle',()=>{
+  directoryGeneration++
+  if(playersMenu.open){
+    directory=null;playersSearch.value='';directoryOnlineOnly=false
+    $('#playersOnline').textContent=$('#playersTotal').textContent='—'
+    $('#playersStatus').textContent='در حال دریافت فهرست…'
+    renderDirectory();refreshDirectory()
+  }
+})
+playersSearch.oninput=renderDirectory
+$('#playersAll').onclick=()=>{directoryOnlineOnly=false;renderDirectory()}
+$('#playersOnlyOnline').onclick=()=>{directoryOnlineOnly=true;renderDirectory()}
+$('#playersRefresh').onclick=refreshDirectory
+setInterval(refreshDirectory,5000)
 document.addEventListener('taxiNote',e=>note(e.detail))
 $('#taxiBoard').onclick=()=>{if(!taxiAction('board'))note('به در تاکسی نزدیک‌تر شو و دوباره بزن.');lock()}
 $('#taxiExit').onclick=()=>{taxiAction('exit');lock()}
