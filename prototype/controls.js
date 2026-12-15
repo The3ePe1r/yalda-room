@@ -115,7 +115,7 @@ export function controls(canvas,camera,delivery,hit,free){
     if(document.documentElement.dataset.micPermission==='pending')return
     pause()
   })
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();pause()}})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(document.documentElement.dataset.micPermission!=='pending')pause()}})
   let air=0
   function jump(){
     if(air||modal()||paused()||delivery.placing||camera.userData.seat)return
