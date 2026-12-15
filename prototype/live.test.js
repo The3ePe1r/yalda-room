@@ -620,7 +620,7 @@ test('streamed village produces detailed deterministic geometry on both sides',a
   const {roadSamples,ROAD_STEP}=await import('./street.js')
   const source=readFileSync(new URL('./village.js',import.meta.url),'utf8')
   const draws=[]
-  const group=()=>({})
+  const group=(_parent,x=0,y=0,z=0)=>({position:{x,y,z},userData:{}})
   const build=(root,draw)=>draw((...args)=>draws.push(args))
   const noop=()=>{}
   const colors=Object.fromEntries(['wood','dark','blue','gold','cream','red','snow'].map(k=>[k,k]))
