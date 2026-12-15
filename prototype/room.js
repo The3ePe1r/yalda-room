@@ -704,7 +704,7 @@ canvas.onpointerleave=()=>delivery.aim(-500,-500)
 export function seated(){return !!(camera.userData.seat||camera.userData.taxiRide)}
 export function near(){
   const {x,z}=camera.position
-  if(z>15 && Math.abs(x-market)<7.6)return x<market-2.5?'shop':x>market+2.5?'theme':'post'
+  if(z>15 && z<=19.39 && Math.abs(x-market)<7.6)return x<market-2.5?'shop':x>market+2.5?'theme':'post'
   if(z>3.32)return 'street'
   if(Math.abs(x)>1.45 && z<-.22)return x<0?'left':'shelf'
   if(z>1 && Math.cos(camera.rotation.y)<0)return 'door'

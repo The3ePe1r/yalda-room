@@ -7,7 +7,7 @@ export function street(data){
   const homes=new Map(),plates=new Map(),districtHomes=new Map()
   let districtMax=LEGACY_THROUGH
   // Keep the square accessible before the first homes opposite it are built.
-  let left=0,right=data.live?5:3
+  let left=0,right=data.live&&data.districtHomes?5:3
   const home=Number(data.home??data.actor)
   Object.entries(data.homes).forEach(([id,name],index)=>{
     const at=lot(data.live?Number(id)-101:index)

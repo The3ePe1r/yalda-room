@@ -969,3 +969,10 @@ test('city browser modules parse and district ground generates finite determinis
   assert.equal(styles.size,4)
   draws.length=0;context.generate.districtRoadGeometry({},districtRoads());assert.ok(draws.length>100);checkDraws()
 })
+
+test('city gateway stays accessible even with only one old account',()=>{
+  const data={live:true,actor:101,homes:{101:'A'},themes:{}}
+  assert.equal(street(data).right,3)
+  assert.equal(street({...data,districtHomes:{}}).right,5)
+  assert.equal(street({...data,districtHomes:{}}).origin,0)
+})
