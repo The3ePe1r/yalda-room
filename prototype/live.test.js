@@ -181,9 +181,10 @@ test('house visits require owner approval and can be revoked or expire',()=>{
   assert.equal(run('guest','state',{home:owner.actor}),undefined)
   const again=run('guest','visitRequest',{to:owner.actor})
   assert.equal(again.pending,true)
+  const againId=run('owner','state').visitRequests[0].id
   now+=2*60*1000+1
   assert.equal(run('owner','state').visitRequests.length,0)
-  assert.equal(run('owner','visitRespond',{id:again.id,accept:true}),undefined)
+  assert.equal(run('owner','visitRespond',{id:againId,accept:true}),undefined)
 })
 
 test('presence API enforces visit grants and shares positions only inside the same home',async()=>{
