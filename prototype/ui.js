@@ -552,7 +552,7 @@ if(hosted){
     if(!shot)return
     packSnow(false)
     lastSnow=performance.now()
-    pendingSnow={id:crypto.randomUUID(),pitch:shot.pitch}
+    pendingSnow={id:crypto.randomUUID(),pitch:shot.pitch,yaw:shot.yaw}
     play('snow')
     presence()
   }
