@@ -3,7 +3,7 @@ import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
 import {SQUARE_FIRES,COMPLEX} from './city.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
-import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope} from './models.js'
+import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope,campLights} from './models.js'
 export function random(seed){
   return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 }
@@ -393,6 +393,34 @@ function road(b,origin,left,right){
 }
 
 // Small, deliberately asymmetric camps: no geometry in the through-road.
+// Deterministic motion keeps the original pixel silhouette while giving each
+// flame tongue, coal spark and smoke puff an independent lifetime.
+export function campfireFlicker(t,seed=0){
+  return 1+.115*Math.sin(t*7.1+seed)+.057*Math.sin(t*13.7+seed*.8)+.035*Math.cos(t*3.1)
+}
+export function campfireParticle(kind,i,count,t,seed=0){
+  const phase=i*2.399963+seed*.11,mod=x=>x-Math.floor(x)
+  if(kind==='flame'){
+    const layer=Math.min(3,Math.floor(i/count*4)),rank=mod(i*.618034+.37)
+    const radius=[.245,.18,.108,.052][layer]*(.45+.55*rank)
+    const height=[.39,.51,.64,.48][layer],base=[.31,.33,.32,.32][layer]
+    const wave=Math.sin(t*(5.2+rank*3)+phase),sway=Math.sin(t*2.4+phase)
+    const rise=mod(rank+.31),y=base+rise*height*.7
+    const w=[.105,.095,.078,.058][layer]*(.82+.24*Math.cos(t*6.2+phase))
+    return {x:Math.cos(phase)*radius+sway*.06*rise,y:y+wave*.065,z:Math.sin(phase)*radius+Math.cos(t*2.1+phase)*.045*rise,
+      w,h:height*(.35+.24*rank)*(1+.22*wave),d:w*.9,yaw:phase+.13*sway,roll:.19*sway,pitch:.12*wave}
+  }
+  if(kind==='ember'){
+    const f=mod(t*(.4+.12*mod(i*.47))+i/count)
+    const fade=Math.min(1,f*12,(1-f)*4),w=(.026+.017*mod(i*.73))*Math.max(.015,fade)
+    return {x:Math.sin(phase)*(.12+.35*f)+.46*f*f,y:.43+f*(1.55+.65*mod(i*.37)),z:Math.cos(phase)*(.12+.23*f)+.09*f*Math.sin(t+phase),
+      w,h:w*(1.2+f*.9),d:w,yaw:phase+t*.7,roll:f*.4}
+  }
+  const f=mod(t*.205+i/count),grow=.11+.52*f
+  const alpha=Math.min(1,f*15)*Math.pow(1-f,1.35)
+  return {x:.74*f*f+.14*f*Math.sin(t*1.6+phase),y:.79+2.55*f,z:.16*f*Math.cos(t*1.2+phase),
+    w:grow*(.85+.22*Math.sin(phase)),h:grow*(.95+.32*f),d:grow*(.86+.15*Math.cos(phase)),yaw:phase+t*.12,alpha}
+}
 function campScene(land,camp,offset,solid){
   const root=group(land,camp.x,0,camp.z)
   const rug=camp.kind==='rug'
@@ -406,7 +434,32 @@ function campScene(land,camp,offset,solid){
       const a=i*Math.PI/6
       b(Math.sin(a)*.37,.13,Math.cos(a)*.37,.19,.24,.21,i%2?dark:'#55536a',0,a)
     }
-    for(const a of [-.65,.65])b(0,.21,0,.57,.13,.15,wood,0,a)
+    // A blackened bed, glowing coals, bark, split end grain and ash.
+    const rng=random(Math.round(camp.x*100+camp.z*71))
+    for(let i=0;i<36;i++){
+      const a=i*2.39996,r=.27*Math.sqrt((i+.5)/36)
+      b(Math.cos(a)*r,.154+rng()*.025,Math.sin(a)*r,.065+rng()*.06,.035+rng()*.045,.065+rng()*.06,
+        ['#36232c','#593039','!#ad3621','!#f76c28','!#ffad42'][i%5],.1*Math.sin(a),a)
+    }
+    for(const a of [-.75,.65,2.1]){
+      const x=.025*Math.sin(a*3),z=.025*Math.cos(a*3),y=.24+(a===2.1?.055:0)
+      b(x,y,z,.61,.12,.145,'#492d30',0,a)
+      b(x,y+.059,z,.53,.025,.115,'#704136',0,a)
+      for(const side of [-1,1]){
+        const ex=x+side*.295*Math.cos(a),ez=z-side*.295*Math.sin(a)
+        b(ex,y,ez,.024,.10,.118,'#ac6742',0,a)
+        b(ex+side*.014*Math.cos(a),y,ez-side*.014*Math.sin(a),.019,.054,.072,'#623c35',0,a)
+      }
+      for(let j=0;j<4;j++){
+        const d=-.21+j*.14
+        b(x+d*Math.cos(a),y+.073,z-d*Math.sin(a),.038,.017,.103,j%2?'!#d74a26':'#211d26',0,a)
+      }
+    }
+    for(let i=0;i<24;i++){
+      const a=rng()*Math.PI*2,r=.46+rng()*.21
+      b(Math.sin(a)*r,.091,Math.cos(a)*r,.035+rng()*.06,.018,.036+rng()*.04,
+        i%5===0?'!#b44b30':i%3===0?'#aaa0a3':'#60515a',0,a)
+    }
     for(const side of [-1,1]){
       const x=side*.73
       b(x,.13,.22,.32,.23,.35,wood)
@@ -440,47 +493,60 @@ function campScene(land,camp,offset,solid){
     })
     solid(seat.x-offset,seat.z,.8,.55)
   }
-  const fire=group(root,0,.19,0)
-  build(fire,b=>{
-    for(let j=0;j<9;j++){
-      const a=j*2.4,r=.19*(1-j/12)
-      b(Math.sin(a)*r,.14+j*.045,Math.cos(a)*r,.19-j*.009,.3,.17-j*.008,j%3===0?'!#ffe697':'!#ef7533',.14*Math.sin(a),a)
-    }
-  })
-  const sparks=Array.from({length:6},(_,i)=>{
-    const particle=group(root)
-    build(particle,b=>b(0,0,0,.035,.035,.035,i%2?'!#ffd17b':'!#ff9748'))
-    return particle
-  })
-  const smokeGeometry=new T.BoxGeometry(.14,.14,.14)
-  const smokeMaterial=new T.MeshBasicMaterial({color:'#aaaac1',transparent:true,opacity:.18,depthWrite:false})
-  const smoke=Array.from({length:5},()=>{
-    const p=new T.Mesh(smokeGeometry,smokeMaterial)
-    p.raycast=()=>{};root.add(p);return p
-  })
-  const glow=new T.PointLight(0xff9d54,2.2,3.7)
-  glow.position.set(0,.52,0);root.add(glow)
+  // Three batched effects: stepped voxel flames, flying embers and
+  // translucent expanding smoke. No per-particle meshes or frame allocations.
+  const large=!!camp.large,mobile=matchMedia('(pointer:coarse)').matches
+  const flameCount=large?44:32,sparkCount=large?(mobile?20:32):(mobile?12:20)
+  const smokeCount=large?(mobile?22:34):(mobile?14:22)
+  const geometry=new T.BoxGeometry(1,1,1)
+  const material=new T.MeshBasicMaterial({color:0xffffff})
+  const flames=new T.InstancedMesh(geometry,material,flameCount)
+  const sparks=new T.InstancedMesh(geometry,material,sparkCount)
+  for(const mesh of [flames,sparks]){
+    mesh.raycast=()=>{};mesh.frustumCulled=false
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(mesh)
+  }
+  const smoke=mist(root,smokeCount,'#9594ac',large?.37:.32)
+  smoke.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const density=smoke.geometry.attributes.density
+  density.setUsage(T.DynamicDrawUsage)
+  const obj=new T.Object3D(),color=new T.Color()
+  const palette=['#ff7130','#ff9d38','#ffd36d','#fff3b7']
+  const emberPalette=['#ff8b38','#ffc35b','#fff1ac']
+  for(let i=0;i<flameCount;i++)flames.setColorAt(i,color.set(palette[Math.floor(i/flameCount*4)]))
+  for(let i=0;i<sparkCount;i++)sparks.setColorAt(i,color.set(emberPalette[i%3]))
+  flames.instanceColor.needsUpdate=sparks.instanceColor.needsUpdate=true
   let crackleAt=-1
-  return (pos,t)=>{
-    root.visible=Math.abs(pos.x-(camp.x+land.position.x))<55
-    const close=Math.hypot(pos.x-camp.x-land.position.x,pos.z-camp.z)<4.4
-    glow.intensity=root.visible?(2.2+.22*Math.sin(t*7)):0
+  const lightIndex=large?2:SQUARE_FIRES.findIndex(c=>c.x===camp.x&&c.z===camp.z)
+  const light=campLights.value[lightIndex]
+  const update=(pos,t)=>{
+    const x=camp.x+land.position.x
+    root.visible=Math.hypot(pos.x-x,pos.z-camp.z)<55
+    if(light)light.set(x,large?.86:.56,camp.z,root.visible?(large?1.45:1)*campfireFlicker(t,camp.x):0)
+    if(!root.visible)return
+    const close=Math.hypot(pos.x-x,pos.z-camp.z)<4.4
     if(t&&close&&t-crackleAt>3.5&&!document.hidden){
       crackleAt=t;document.dispatchEvent(new CustomEvent('gameSound',{detail:'campFire'}))
     }
-    for(const [i,p] of smoke.entries()){
-      const f=(t*.24+i/5)%1
-      p.position.set(.56*f*f+.11*Math.sin(t+i),.76+f*1.8,.12*Math.cos(t+i))
-      p.scale.setScalar(.6+f*2.7);p.visible=!!t&&f<.94
+    const write=(mesh,i,p)=>{
+      obj.position.set(p.x,p.y,p.z)
+      obj.scale.set(p.w,p.h,p.d)
+      obj.rotation.set(p.pitch||0,p.yaw||0,p.roll||0)
+      obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix)
     }
-    fire.scale.y=t?1+.16*Math.sin(t*7+camp.x):1
-    fire.rotation.y=t*.27
-    for(const [i,p] of sparks.entries()){
-      const f=(t*.68+i/6)%1
-      p.position.set(.18*Math.sin(t+i)+f*.27,.42+f*1.05,.17*Math.cos(t+i))
-      p.scale.setScalar(Math.max(.12,1-f))
+    for(let i=0;i<flameCount;i++)write(flames,i,campfireParticle('flame',i,flameCount,t,camp.x))
+    flames.instanceMatrix.needsUpdate=true
+    for(let i=0;i<sparkCount;i++)write(sparks,i,campfireParticle('ember',i,sparkCount,t,camp.x))
+    sparks.instanceMatrix.needsUpdate=true
+    smoke.count=t?smokeCount:0
+    for(let i=0;i<smoke.count;i++){
+      const p=campfireParticle('smoke',i,smokeCount,t,camp.x)
+      write(smoke,i,p);density.setX(i,p.alpha)
     }
+    density.needsUpdate=true;smoke.instanceMatrix.needsUpdate=true
   }
+  update({x:camp.x+land.position.x,z:camp.z},0)
+  return update
 }
 
 export function landscape(scene,offset,solid,vents){

@@ -13,11 +13,14 @@ const stone=new T.MeshBasicMaterial()
 export const plaza={value:20}
 // Viewer-only accent; this coordinate is never sent to other players.
 export const ownHomeX={value:-1e8}
+// Three fixed-size, viewer-local camp light uniforms (two square fires and one camp).
+export const campLights={value:Array.from({length:3},()=>new T.Vector4(0,0,0,0))}
 stone.onBeforeCompile=shader=>{
   shader.uniforms.plaza=plaza
   shader.uniforms.heat=heat
   shader.uniforms.ownHomeX=ownHomeX
-  shader.vertexShader='uniform float heat;uniform float plaza;uniform float ownHomeX;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+  shader.uniforms.campLights=campLights
+  shader.vertexShader='uniform float heat;uniform float plaza;uniform float ownHomeX;uniform vec4 campLights[3];\n'+shader.vertexShader.replace('#include <color_vertex>',`
     #include <color_vertex>
     vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
     vec3 p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
@@ -40,6 +43,12 @@ stone.onBeforeCompile=shader=>{
     float personal=(1.-smoothstep(3.2,4.7,abs(p.x-ownHomeX)))
       *smoothstep(2.65,3.2,p.z)*(1.-smoothstep(5.3,7.2,p.z));
     light+=vec3(.46,.25,.075)*personal*(.5+.5*max(n.z,0.));
+    for(int i=0;i<3;i++){
+      vec3 fireDelta=campLights[i].xyz-p;
+      float r2=dot(fireDelta,fireDelta);
+      float falloff=(1.-smoothstep(4.,25.,r2))/(.52+r2);
+      light+=vec3(1.,.34,.075)*campLights[i].w*falloff*(.45+.55*max(0.,dot(n,normalize(fireDelta+vec3(.0001)))));
+    }
     vColor.rgb*=light;
   `)
   surfaces(shader)

@@ -34,5 +34,5 @@ for(const name of ['index.html','install.html']){
   writeFileSync(path,stamp(stamp(source,/(src="\/|href="\/)([\w.-]+\.(?:js|css))(")/g),/(url\(\/)([\w.-]+\.woff2)(\))/g).replaceAll('__YALDANE_REVISION__',revision).replaceAll('__YALDANE_RELEASE__',revision.slice(0,8)))
 }
 writeFileSync('dist/sw.js',readFileSync('dist/sw.js','utf8').replace('__YALDANE_BUILD__',revision))
-writeFileSync('dist/release.json',JSON.stringify({revision,edition:'player-directory-taxi-icons',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
+writeFileSync('dist/release.json',JSON.stringify({revision,edition:'campfire-detail',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
 if(!readFileSync('dist/index.html','utf8').includes('/ui.js?v='+revision)||!readFileSync('dist/ui.js','utf8').includes('./room.js?v='+revision))throw Error('Versioned module graph was not built')

@@ -1196,3 +1196,42 @@ test('player menu refreshes only while visible, and taxi icons are local Lucide 
   assert.match(h,/id="playersRefresh"/)
   assert.match(c,/#menu\{padding-inline:max\(6\.5vw,var\(--ui-right\)\)/)
 })
+
+test('campfire flames, embers and smoke have stable finite bounded motion with growing fading puffs',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const source=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+  const ctx={}
+  runInNewContext(source.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.motion={campfireParticle,campfireFlicker}',ctx)
+  const {campfireParticle:particle,campfireFlicker:flicker}=ctx.motion
+  for(const seed of [-40,16.45,23.55]){
+    for(const t of [0,.001,1,100,10000]){
+      assert.ok(flicker(t,seed)>.75&&flicker(t,seed)<1.25)
+      for(const [kind,count] of [['flame',44],['ember',32],['smoke',34]])for(let i=0;i<count;i++){
+        const p=particle(kind,i,count,t,seed)
+        assert.ok(Object.values(p).every(Number.isFinite))
+        assert.ok(p.w>0&&p.h>0&&p.d>0&&p.y>0&&p.y<3.5)
+        if(kind==='smoke')assert.ok(p.alpha>=0&&p.alpha<=1)
+      }
+    }
+  }
+  const young=particle('smoke',0,34,.5),old=particle('smoke',0,34,4)
+  assert.ok(old.y>young.y&&old.w>young.w&&old.alpha<young.alpha)
+  assert.notDeepEqual(particle('flame',1,32,1),particle('flame',1,32,2))
+  assert.equal(particle('ember',0,32,0).w<.001,true)
+})
+test('both square fires and the camp use the same batched detailed fire and actual custom lighting',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const v=read('./village.js'),m=read('./models.js'),f=v.slice(v.indexOf('function campScene('),v.indexOf('export function landscape'))
+  assert.match(v,/SQUARE_FIRES\.map\(camp=>campScene/)
+  assert.match(v,/const fire=campScene\(land,\{x:c.x,z:c.z-2,kind:'rug',seats:\[\],large:true\}/)
+  assert.match(f,/new T\.InstancedMesh\(geometry,material,flameCount\)/)
+  assert.match(f,/new T\.InstancedMesh\(geometry,material,sparkCount\)/)
+  assert.match(f,/mist\(root,smokeCount/)
+  assert.match(f,/smoke\.count=t\?smokeCount:0/)
+  assert.match(f,/large\?\(mobile\?22:34\):\(mobile\?14:22\)/)
+  assert.match(f,/if\(!root\.visible\)return/)
+  assert.match(m,/shader\.uniforms\.campLights=campLights/)
+  assert.match(m,/campLights\[i\]\.w\*falloff/)
+})
