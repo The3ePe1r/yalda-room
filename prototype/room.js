@@ -9,7 +9,7 @@ import * as T from './three.module.js'
 import {plaza,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
 import {street,nearby} from './street.js'
-import {frontage,landscape,extension} from './village.js'
+import {frontage,landscape,extension,grove,vacantPlot} from './village.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
@@ -68,6 +68,16 @@ const tea=teaTime(scene,camera)
 // Only indoor solids participate in the overhead shadow pass.
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
 let layout,center
+const woods=[-1,1].map(side=>({side,root:group(0,0,0),target:null}))
+function moveWoods(dt,still){
+  for(const end of woods){
+    if(end.target===null)continue
+    const p=end.root.position
+    p.x=still?end.target:T.MathUtils.damp(p.x,end.target,4.2,dt)
+    if(Math.abs(p.x-end.target)<.01)p.x=end.target
+    end.root.visible=Math.abs(camera.position.x-p.x)<82
+  }
+}
 const tiles=new Map()
 let weather,offset=0,market=20
 const built=new Map(),vents=[]
@@ -101,6 +111,15 @@ function neighborhood(data){
       plaque.rotation.y=side<0?Math.PI:0
       plaque.scale.set(1.22,1.22,1)
     }
+  }
+  for(const end of woods){
+    const slot=end.side<0?layout.left:layout.right
+    const x=slot*10+end.side*4.5-offset
+    if(end.target===null){
+      grove(end.root,end.side)
+      end.root.position.x=x
+    }
+    end.target=x
   }
   stream(true)
 }
@@ -159,9 +178,19 @@ function stream(force=false){
       const tile=group(x,0,0)
       if(Math.abs(at)>7)extension(tile,at)
       if((at-2)%3===0&&at!==2)directions(tile,at)
+      if(!layout.homes.has(at)){
+        const trees=group(0,0,0,tile)
+        vacantPlot(trees,at)
+        tile.userData.trees=trees
+      }
       tiles.set(at,tile)
     }
     if(built.has(at)||!layout.homes.has(at))continue
+    const tile=tiles.get(at)
+    if(tile?.userData.trees){
+      discard(tile.userData.trees)
+      delete tile.userData.trees
+    }
     const {id,name,index,theme,own}=layout.homes.get(at)
     const house=group(x,0,3)
     frontage(house,index,own)
@@ -278,7 +307,7 @@ function free(x,z){
   const worldX=x+offset
   const post=Math.round(worldX/10)
   if(post!==2&&(post-2)%3===0&&Math.abs(worldX-post*10-2.2)<.26&&Math.abs(z-4.52)<.26)return false
-  if(layout&&(worldX<layout.left*10-4||worldX>layout.right*10+4))return false
+  if(layout&&(x<woods[0].root.position.x+.5||x>woods[1].root.position.x-.5))return false
   if(Math.abs(worldX)>75&&Math.abs(Math.abs(worldX)%10-5)<.65&&(Math.abs(z-4.24)<.45||z>11.1))return false
   if(z>(Math.abs(x-market)<9.36?19.39:12.24))return false
   if(Math.abs(z-3)<.28 && (!doorOpen||Math.abs(x)>.68))return false
@@ -308,6 +337,7 @@ renderer.setAnimationLoop(now=>{
   painted=paused()
   if(!paused())elapsed+=dt*1000
   const ms=elapsed
+  moveWoods(dt,still)
   advance(dt)
   stream()
   people.tick(dt,still)

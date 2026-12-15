@@ -4,7 +4,8 @@ export function lot(index){
 }
 export function street(data){
   const homes=new Map(),plates=new Map()
-  let left=-7,right=7
+  // Keep the square accessible before the first homes opposite it are built.
+  let left=0,right=3
   Object.entries(data.homes).forEach(([id,name],index)=>{
     const at=lot(data.live?Number(id)-101:index)
     homes.set(at,{id,name,index,theme:data.themes[id]||0,own:Number(id)===data.actor})

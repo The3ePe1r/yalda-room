@@ -512,3 +512,41 @@ export function extension(tile,slot){
   })
   frontage(group(tile,0,0,13,Math.PI),Math.abs(slot)+13,false)
 }
+
+// A staggered woodland edge, in local coordinates facing into the street.
+export function grove(root,side){
+  const rnd=random(761+side)
+  build(root,b=>{
+    b(side*5,-.455,8,11,.8,11,snow)
+    for(let row=0;row<3;row++){
+      for(let i=0;i<6;i++){
+        const z=4.2+i*1.52+(row%2)*.65+rnd()*.31
+        const x=side*(1.55+row*2.35+rnd()*.86)
+        const height=2.65+row*1.62+rnd()*2.32
+        pine(b,x,z,height)
+        if(row===0){
+          for(let j=0;j<4;j++){
+            const w=2.08-j*.39
+            b(x,.08+j*.095,z,w,.135,w,j===0?'#99adcf':snow,0,.29)
+          }
+          if(i%2===0)pine(b,x-side*.77,z+.64,1.15+rnd()*.45)
+        }
+      }
+    }
+    for(let i=0;i<23;i++){
+      const z=3.12+i*.45
+      const x=side*(.83+rnd()*.43)
+      b(x,.063,z,.94,.18+rnd()*.16,.49,snow)
+      b(x+side*.36,.2,z,.79,.18+rnd()*.23,.49,snow)
+    }
+  })
+}
+export function vacantPlot(root,at){
+  const rnd=random(901+at)
+  build(root,b=>{
+    for(let i=-2;i<=2;i++){
+      pine(b,i*1.79,1.7-rnd()*1.7,3.8+rnd()*3)
+      pine(b,i*1.8+.45,2.38,1.18+rnd()*1.1)
+    }
+  })
+}

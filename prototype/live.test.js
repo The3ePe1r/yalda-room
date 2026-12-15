@@ -116,3 +116,19 @@ test('two browsers meet outdoors, leave, reconnect and expire independently of m
   const {updatePresence}=await import('./presence.js')
   assert.deepEqual(updatePresence([other],bob,pos,other.at+13000).players,[])
 })
+
+test('tree lines move independently, preserve the square and never shift a home',()=>{
+  const homes={101:'ترمه'}
+  const read=()=>street({homes,actor:101,live:true,themes:{}})
+  assert.equal(read().left,0)
+  assert.equal(read().right,3)
+  for(let id=102;id<155;id++){
+    const before=read()
+    homes[id]='آوا'
+    const after=read()
+    for(const [plate,at] of before.plates)assert.equal(after.plates.get(plate),at)
+    const at=after.plates.get(String(id))
+    assert.equal(after.left,Math.min(before.left,at))
+    assert.equal(after.right,Math.max(before.right,at))
+  }
+})
