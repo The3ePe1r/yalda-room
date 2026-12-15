@@ -1012,3 +1012,21 @@ test('taxi replication connects server snapshots to remote car and avatar animat
   assert.match(read('./people.js'),/taxiPassengerPose\(p\.taxi,taxiPose/)
   assert.match(read('./api/game.js'),/taxis:nearby\.taxis/)
 })
+
+test('observers still see boarding and exiting when a short taxi phase was missed',async()=>{
+  const {missedTaxiTransition,remoteTaxiPose,taxiPassengerPose}=await import('./city.js')
+  const id='12345678-1234-1234-1234-123456789012'
+  const wait={id,phase:'waiting',x:10,z:8,yaw:-Math.PI/2,side:1,direction:1,endX:10,elapsed:0}
+  const ride={...wait,phase:'riding',x:15,endX:40}
+  const board=missedTaxiTransition(wait,ride)
+  assert.equal(board.phase,'boarding')
+  assert.equal(board.x,10)
+  const pose=remoteTaxiPose(board,.45)
+  assert.equal(taxiPassengerPose(ride,pose).inside,.5)
+  const departing={...ride,phase:'departing',x:42,endX:60}
+  const exit=missedTaxiTransition(ride,departing)
+  assert.equal(exit.phase,'exiting')
+  assert.equal(exit.x,40)
+  assert.equal(taxiPassengerPose(departing,remoteTaxiPose(exit,.45)).inside,.5)
+  assert.equal(missedTaxiTransition(ride,{...ride,x:20}),null)
+})

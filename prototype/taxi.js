@@ -1,6 +1,6 @@
 import * as T from './three.module.js'
 import {build,group,wood,dark,gold} from './models.js'
-import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip,taxiRoute,taxiPosition,remoteTaxiPose} from './city.js'
+import {makeTaxiTrip,taxiTripPose,taxiTripAction,advanceTaxiTrip,taxiRoute,taxiPosition,remoteTaxiPose,missedTaxiTransition} from './city.js'
 import {roadCenter} from './street.js'
 
 // Low-poly pixel sedan, open sightlines from the passenger seat.
@@ -214,7 +214,12 @@ export function remoteTaxis(scene,camera,offset,discard){
         // Remote models never intercept interaction with a local taxi or object.
         c.root.traverse(o=>o.raycast=()=>{})
         cars.set(key,c)
-      }else if(c.data.at!==t.at){c.data=t;c.received=now}
+      }else if(c.data.at!==t.at){
+        const transition=missedTaxiTransition(c.data,t)
+        if(transition)c.transition={data:transition,start:now}
+        else if(['boarding','exiting'].includes(t.phase))c.transition=null
+        c.data=t;c.received=now
+      }
       c.seen=now
     }
     for(const [key,c] of cars)if(!active.has(key)){discard(c.root);cars.delete(key)}
@@ -223,13 +228,14 @@ export function remoteTaxis(scene,camera,offset,discard){
     const now=performance.now()
     for(const [key,c] of cars){
       if(now-c.seen>12000){discard(c.root);cars.delete(key);continue}
-      const p=remoteTaxiPose(c.data,(now-c.received)/1000)
+      if(c.transition&&now-c.transition.start>=900)c.transition=null
+      const p=c.transition?remoteTaxiPose(c.transition.data,(now-c.transition.start)/1000):remoteTaxiPose(c.data,(now-c.received)/1000)
       const prevX=c.x,prevZ=c.z
       const f=still||Math.hypot(p.x-c.x,p.z-c.z)>24?1:1-Math.exp(-dt*5.5)
       c.x+=(p.x-c.x)*f;c.z+=(p.z-c.z)*f
       const delta=Math.atan2(Math.sin(p.yaw-c.yaw),Math.cos(p.yaw-c.yaw))
       c.yaw+=delta*(still?1:1-Math.exp(-dt*8))
-      c.elapsed=p.elapsed
+      c.elapsed=p.elapsed;c.phase=p.phase;c.side=p.side
       c.root.position.set(c.x-offset(),0,c.z);c.root.rotation.y=c.yaw
       c.root.visible=camera.position.z>=3.35&&Math.hypot(c.x-offset()-camera.position.x,c.z-camera.position.z)<65
       for(const wheel of c.wheels)wheel.rotation.x-=Math.hypot(c.x-prevX,c.z-prevZ)/.27
@@ -243,8 +249,7 @@ export function remoteTaxis(scene,camera,offset,discard){
   }
   function pose(actor,id){
     const c=cars.get(actor+':'+id)
-    return c?{x:c.x,z:c.z,yaw:c.yaw,elapsed:c.elapsed}:null
+    return c?{x:c.x,z:c.z,yaw:c.yaw,elapsed:c.elapsed,phase:c.phase??c.data.phase,side:c.side??c.data.side}:null
   }
   return {update,tick,pose}
-}
 }

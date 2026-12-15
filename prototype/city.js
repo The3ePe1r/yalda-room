@@ -174,12 +174,26 @@ export function remoteTaxiPose(t,age=0){
 }
 // Render coordinates for an avatar relative to the very same moving car.
 export function taxiPassengerPose(t,car){
-  if(!t||!car||!['boarding','riding','arrived','exiting'].includes(t.phase))return null
-  const a=car.yaw,side=t.side
+  const phase=car?.phase??t?.phase
+  if(!t||!car||!['boarding','riding','arrived','exiting'].includes(phase))return null
+  const a=car.yaw,side=car.side??t.side
   const u=Math.max(0,Math.min(1,(car.elapsed??t.elapsed)/.9))
   const s=u*u*(3-2*u)
-  const inside=t.phase==='boarding'?s:t.phase==='exiting'?1-s:1
+  const inside=phase==='boarding'?s:phase==='exiting'?1-s:1
   const lx=side*(1.85*(1-inside)+.32*inside),lz=.09*inside
   return {x:car.x+lx*Math.cos(a)+lz*Math.sin(a),z:car.z-lx*Math.sin(a)+lz*Math.cos(a),
     yaw:a+Math.PI,inside,seat:inside>.5}
+}
+
+export function missedTaxiTransition(previous,next){
+  if(!previous||previous.id!==next.id)return null
+  if(['approaching','waiting'].includes(previous.phase)&&['riding','arrived'].includes(next.phase)){
+    const x=previous.endX
+    return {...next,x,z:roadCenter(x),phase:'boarding',elapsed:0}
+  }
+  if(['riding','arrived'].includes(previous.phase)&&next.phase==='departing'){
+    const x=previous.endX
+    return {...previous,x,z:roadCenter(x),phase:'exiting',elapsed:0}
+  }
+  return null
 }
