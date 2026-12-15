@@ -36,24 +36,27 @@ export function updatePresence(rows,player,input,now){
     self.snowballs=[...self.snowballs.slice(-4),{...path,id:shot.id,at:now}]
   }
   self.voice=/^[a-f0-9-]{36}$/.test(String(input.voice))&&typeof input.voice==='string'?input.voice:null
+  // Older clients advertise voice only when their mic is on. New clients advertise a receive session independently.
+  self.voiceMic=!!self.voice&&input.voiceMic!==false
+  const canTalk=p=>!!(self.voice&&p.voice&&(self.voiceMic||p.voiceMic!==false))
   const distance=p=>Math.hypot(p.x-x,p.z-z)
   self.signals=[]
   if(self.voice&&Array.isArray(input.signals)){
     for(const s of input.signals.slice(0,4)){
-      if(!s||!others.some(p=>p.actor===s.to&&sameRoom(p)&&p.voice&&p.voice===s.session&&distance(p)<18))continue
+      if(!s||!others.some(p=>p.actor===s.to&&sameRoom(p)&&canTalk(p)&&p.voice===s.session&&distance(p)<18))continue
       if(['offer','answer'].includes(s.type)&&typeof s.sdp==='string'&&s.sdp.startsWith('v=0')&&s.sdp.length<12000)
         self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp,...(typeof s.exchange==='string'&&/^[a-f0-9-]{36}$/.test(s.exchange)?{exchange:s.exchange}:{})})
     }
   }
-  const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||old.home!==self.home||
+  const changed=old&&(old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||
     JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
     JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
   const save=changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
   const players=others.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<42)
-    .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,...p})=>{
-      const audible=self.voice&&distance(p)<18&&voice
-      return {...p,snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,
+    .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,voiceMic,...p})=>{
+      const audible=canTalk({voice,voiceMic})&&distance(p)<18&&voice
+      return {...p,snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
     })
   return {rows:[...others,self],save,players}
