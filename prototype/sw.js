@@ -1,6 +1,6 @@
 // Yaldane PWA. Build stamp is replaced from the public asset content.
 const BUILD='__YALDANE_BUILD__'
-self.addEventListener('install',()=>{})
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
 self.addEventListener('message',event=>{
   if(event.data?.type==='SKIP_WAITING')event.waitUntil(self.skipWaiting())
 })
@@ -18,7 +18,7 @@ self.addEventListener('fetch',event=>{
   // Network only, including the module graph: never serve stale game code.
   if(request.mode==='navigate'){
     event.respondWith(fetch(request,{cache:'no-store'}).catch(()=>new Response(offline,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})))
-  }else if(/\.(?:js|css|woff2|svg|png|webmanifest)$/i.test(url.pathname)){
+  }else if(url.pathname==='/release.json'||/\.(?:js|css|woff2|svg|png|webmanifest)$/i.test(url.pathname)){
     event.respondWith(fetch(request,{cache:'no-store'}))
   }
 })

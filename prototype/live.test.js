@@ -459,6 +459,8 @@ test('PWA installs with standard icons and uses network-only game assets',async(
     return pending
   }
   assert.equal(await (await fetchEvent('/ui.js')).text(),'fresh')
+  assert.equal(await (await fetchEvent('/release.json?check=1')).text(),'fresh')
+  handlers.install({waitUntil:p=>pending=p});await pending
   assert.equal(requestOptions.cache,'no-store')
   assert.equal(fetchEvent('/api/game','POST'),undefined)
   assert.equal(fetchEvent('/api/game'),undefined)
@@ -762,4 +764,36 @@ test('unclaimed taxis time out and arrived passengers automatically exit',async(
   trip=taxiTripAction(advanceTaxiTrip(makeTaxiTrip(0,0,0),.1),'board')
   for(let i=0;i<50;i++)trip=advanceTaxiTrip(trip,.25)
   assert.equal(trip.phase,'complete')
+})
+
+test('release monitor checks on entry and every 30 seconds; preserves login URL and avoids reload loops',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const source=readFileSync(new URL('./release-update.js',import.meta.url),'utf8')
+  const previous='11111111111111111111',next='22222222222222222222'
+  function setup(remote=next,href='https://game.invalid/?keep=1#existing',hidden=false){
+    const events={},scheduled=[],intervals=[],navigations=[],requests=[],banners=[]
+    const document={hidden,querySelector:()=>({content:previous}),createElement:()=>({setAttribute(){}}),body:{append:node=>banners.push(node)},addEventListener:(n,f)=>events[n]=f}
+    const context={document,navigator:{onLine:true,serviceWorker:{addEventListener:(n,f)=>events[n]=f}},window:{addEventListener:(n,f)=>events[n]=f},location:{href,replace:url=>navigations.push(url)},URL,Date,fetch:async(url,options)=>{requests.push([url,options]);return {ok:true,json:async()=>({revision:remote})}},setTimeout:(fn,delay)=>scheduled.push([fn,delay]),setInterval:(fn,delay)=>intervals.push([fn,delay])}
+    runInNewContext(source,context)
+    return {events,scheduled,intervals,navigations,requests,banners,document,context}
+  }
+  const settle=()=>new Promise(resolve=>setImmediate(resolve))
+  const fresh=setup();await settle()
+  assert.equal(fresh.intervals[0][1],30000)
+  assert.equal(fresh.requests[0][1].cache,'no-store')
+  assert.equal(fresh.banners.length,1)
+  assert.equal(fresh.scheduled[0][1],5000)
+  await fresh.events.focus()
+  assert.equal(fresh.scheduled.length,1)
+  fresh.scheduled[0][0]()
+  const target=new URL(fresh.navigations[0])
+  assert.equal(target.searchParams.get('v'),next)
+  assert.equal(target.searchParams.get('keep'),'1')
+  assert.equal(target.hash,'#existing')
+  const current=setup(previous);await settle();assert.equal(current.scheduled.length,0)
+  const repeated=setup(next,target.href);await settle();assert.equal(repeated.scheduled.length,0)
+  const background=setup(next,undefined,true);await settle();assert.equal(background.requests.length,0)
+  background.document.hidden=false;await background.events.visibilitychange();assert.equal(background.scheduled.length,1)
+  assert.ok(!source.includes('localStorage')&&!source.includes('sessionStorage'))
 })
