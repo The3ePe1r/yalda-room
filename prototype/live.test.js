@@ -1403,3 +1403,58 @@ test('camp furniture is zone-specific and cables are sagging, continuous and anc
   assert.match(r,/campEntranceSign\(campSign\)/)
   assert.match(r,/solid\(CAMP_AREA\.x\+x-offset,13\.1/)
 })
+
+test('mayor privilege is authenticated and never determined by request actor or name',async()=>{
+  const {isMayor,mayorCommand,publicTown,mayorPublicMap,playerBlock}=await import('./mayor.js')
+  const world=[{actor:101,hash:'owner',name:'سپهر',personal:true,inbox:[],sent:[]},{actor:102,hash:'other',name:'سپهر',personal:true,inbox:[],sent:[]},{actor:103,hash:'third',name:'آوا',personal:true,inbox:[],sent:[]}]
+  const [a,b,c]=world,now=50000
+  assert.ok(isMayor(a));assert.equal(isMayor(b),false);assert.equal(isMayor({...a,personal:false}),false)
+  const run=(p,command,input={})=>mayorCommand(world,p,{command,requestId:crypto.randomUUID(),...input},now,()=>crypto.randomUUID())
+  assert.equal(run(b,'weather',{value:'heavy',actor:101}),null)
+  assert.equal(change(world,'other','mayorCommand',{command:'ban',target:101,actor:101},false,now),undefined)
+  assert.ok(run(a,'powers',{powers:{speed:99,jump:-3,fly:true,altitude:100,invisible:true}}).save)
+  assert.equal(a.townSettings.powers.speed,3);assert.equal(a.townSettings.powers.jump,1);assert.equal(a.townSettings.powers.altitude,7)
+  assert.ok(run(a,'weather',{value:'heavy'}).save)
+  assert.equal(publicTown(world,now).weather,'heavy')
+  assert.equal(publicTown(world,now).powers,undefined)
+  assert.ok(run(a,'clock',{value:120}).save)
+  assert.equal(change(world,'other','state',{},false,now).data.ready,false)
+  assert.ok(run(a,'gift',{target:102,gift:1}).save);assert.equal(b.inbox.length,1)
+  assert.ok(run(a,'ban',{target:102,hours:2,reason:'تخلف'}).save)
+  assert.equal(playerBlock(b,now).kind,'ban')
+  assert.equal(change(world,'other','state',{},false,now).data.code,'TOWN_BLOCKED')
+  assert.equal(run(a,'kick',{target:101,reason:'خود'}),null)
+  assert.ok(run(a,'unban',{target:102}).save);assert.equal(playerBlock(b,now),null)
+  const rows=[{actor:102,at:now,x:1,z:8,messages:['private'],voice:'private'},{actor:103,home:103,at:now,x:0,z:1},{actor:101,at:now,x:2,z:8,invisible:true}]
+  assert.deepEqual(mayorPublicMap(world,rows,now),[{actor:102,name:'سپهر',x:1,z:8}])
+  const id=crypto.randomUUID(),cmd={command:'gift',requestId:id,target:103,gift:0}
+  assert.ok(mayorCommand(world,a,cmd,now,()=>crypto.randomUUID()).save)
+  assert.equal(mayorCommand(world,a,cmd,now,()=>crypto.randomUUID()).save,false);assert.equal(c.inbox.length,1)
+})
+test('mayor map and moderation endpoints use authenticated stored accounts',async()=>{
+  const {createHash}=await import('node:crypto')
+  const a=crypto.randomUUID(),b=crypto.randomUUID(),hash=k=>createHash('sha256').update('Bearer '+k).digest('hex')
+  const world=[{actor:101,name:'سپهر',personal:true,hash:hash(a),inbox:[],sent:[]},{actor:102,name:'آوا',personal:true,hash:hash(b),inbox:[],sent:[]}]
+  const files=new Map([['village-v1.json',JSON.stringify(world)],['street-presence-v1.json','[]']])
+  const handler=createHandler({read:async k=>files.has(k)?{stream:files.get(k),blob:{etag:'v1'}}:null,write:async(k,v)=>files.set(k,v)})
+  async function call(token,body){
+    const res={setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+    await handler({method:'POST',headers:{authorization:'Bearer '+token},body},res);return res
+  }
+  assert.equal((await call(b,{action:'mayorStatus',actor:101})).code,403)
+  const status=await call(a,{action:'mayorStatus'})
+  assert.equal(status.body.players.length,2);assert.ok(!JSON.stringify(status.body).includes(hash(a)))
+  assert.equal((await call(a,{action:'mayorCommand',command:'kick',target:102,reason:'تست',requestId:crypto.randomUUID()})).body.ok,true)
+  assert.equal((await call(b,{action:'presence',x:0,z:8,yaw:0})).code,403)
+  assert.equal((await call(b,{action:'state'})).body.code,'TOWN_BLOCKED')
+})
+test('invisible mayor is omitted from peers and cannot transmit chat, voice or snowballs',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  const pos={x:0,z:8,yaw:0},a={actor:101,name:'A',mayor:true,powers:{invisible:true,fly:true,altitude:4}},b={actor:102,name:'B'}
+  const x=updatePresence([],a,{...pos,chat:'hidden',chatId:crypto.randomUUID(),voice:crypto.randomUUID()},1000)
+  assert.equal(x.rows[0].invisible,true);assert.equal(x.rows[0].voice,null);assert.deepEqual(x.rows[0].messages,[])
+  assert.equal(x.chatAck.accepted,false)
+  assert.deepEqual(updatePresence(x.rows,b,pos,1100).players,[])
+  const fake=updatePresence([],b,{...pos,invisible:true,mayor:true},1200)
+  assert.equal(fake.rows[0].invisible,undefined)
+})

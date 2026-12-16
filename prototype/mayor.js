@@ -1,0 +1,109 @@
+// Mayor is resolved from the authenticated, existing account, never a request's actor/name.
+export const MAYOR_ACTOR=101
+export function isMayor(player){
+  return !!player?.personal&&player.actor===MAYOR_ACTOR&&typeof player.hash==='string'&&player.name?.normalize('NFC')==='سپهر'
+}
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
+const tracks=['anar','snow','dawn']
+const snowLevels=['off','light','normal','heavy']
+const modes=['fireworks','festival']
+const shortText=(s,max)=>typeof s==='string'?s.trim().slice(0,max):''
+export function normalizePowers(value={}){
+  return {fly:value.fly===true,noclip:value.noclip===true,invisible:value.invisible===true,
+    speed:typeof value.speed==='number'&&Number.isFinite(value.speed)?clamp(value.speed,1,3):1,
+    jump:typeof value.jump==='number'&&Number.isFinite(value.jump)?clamp(value.jump,1,3):1,
+    altitude:typeof value.altitude==='number'&&Number.isFinite(value.altitude)?clamp(value.altitude,2,7):4,
+    taxi:value.taxi!==false}
+}
+function mayorAccount(world){return world.find(isMayor)}
+function config(world){return mayorAccount(world)?.townSettings||{}}
+export function playerBlock(player,now){
+  const block=player?.townBlock
+  if(!block||!Number.isFinite(block.until)||block.until<=now)return null
+  return {code:'TOWN_BLOCKED',until:block.until,kind:block.kind==='ban'?'ban':'kick',reason:shortText(block.reason,160)}
+}
+export function publicTown(world,now){
+  const mayor=mayorAccount(world),c=config(world)
+  if(!mayor)return null
+  const notice=c.notice&&c.notice.until>now?{id:c.notice.id,text:c.notice.text,until:c.notice.until}:null
+  const event=c.event&&c.event.until>now?{id:c.event.id,kind:c.event.kind,started:c.event.started,until:c.event.until}:null
+  return {mayorActor:MAYOR_ACTOR,weather:snowLevels.includes(c.weather)?c.weather:'normal',
+    clockOffset:integer(c.clockOffset,-720,720)?c.clockOffset:0,music:tracks.includes(c.music)?c.music:null,
+    musicVolume:integer(c.musicVolume,0,100)?c.musicVolume:45,
+    welcome:shortText(c.welcome,140),notice,event}
+}
+export function mayorPrivate(world,player,now){
+  if(!isMayor(player))return null
+  const c=config(world)
+  return {powers:normalizePowers(c.powers),town:publicTown(world,now),audit:Array.isArray(c.audit)?c.audit.slice(-80).reverse():[],
+    players:world.filter(p=>p.personal).map(p=>({actor:p.actor,name:p.name,block:playerBlock(p,now)})).sort((a,b)=>a.actor-b.actor)}
+}
+export function mayorCommand(world,player,input,now,uuid){
+  if(!isMayor(player))return null
+  const command=input.command,requestId=input.requestId
+  if(typeof requestId!=='string'||!/^[a-f0-9-]{36}$/.test(requestId))return null
+  const c=player.townSettings||{}
+  const audit=Array.isArray(c.audit)?c.audit:[]
+  if(audit.some(a=>a.id===requestId))return {data:{ok:true,duplicate:true},save:false}
+  let detail='',target=null
+  const actor=input.target
+  if(['kick','ban','unban','gift'].includes(command)){
+    if(!Number.isSafeInteger(actor))return null
+    target=world.find(p=>p.personal&&p.actor===actor)
+    if(!target||target===player)return null
+  }
+  switch(command){
+    case 'powers':
+      c.powers=normalizePowers(input.powers);detail='personal powers';break
+    case 'announce':{
+      const text=shortText(input.text,180)
+      if(!text)return null
+      c.notice={id:requestId,text,until:now+24*60*60*1000};detail='announcement';break
+    }
+    case 'clearNotice':delete c.notice;break
+    case 'weather':
+      if(!snowLevels.includes(input.value))return null
+      c.weather=input.value;detail=input.value;break
+    case 'clock':
+      if(!integer(input.value,-720,720))return null
+      c.clockOffset=input.value;detail=String(input.value);break
+    case 'music':
+      if(input.value!==null&&!tracks.includes(input.value))return null
+      c.music=input.value;detail=input.value||'off';break
+    case 'event':
+      if(input.value===null){delete c.event;break}
+      if(!modes.includes(input.value))return null
+      c.event={id:requestId,kind:input.value,started:now,until:now+(input.value==='fireworks'?60000:300000)};detail=input.value;break
+    case 'settings':
+      if(!integer(input.musicVolume,0,100)||typeof input.welcome!=='string')return null
+      c.musicVolume=input.musicVolume;c.welcome=shortText(input.welcome,140);detail='town settings';break
+    case 'kick':
+    case 'ban':{
+      const reason=shortText(input.reason,160)
+      if(!reason||command==='ban'&&!integer(input.hours,1,168))return null
+      // Do not replace a longer active ban with a shorter kick.
+      const until=now+(command==='kick'?60000:input.hours*3600000)
+      if(command==='kick'&&playerBlock(target,now)?.kind==='ban')return null
+      target.townBlock={kind:command,until,reason};detail=reason;break
+    }
+    case 'unban':
+      delete target.townBlock;detail='lift restriction';break
+    case 'gift':{
+      if(!integer(input.gift,0,19)||!Array.isArray(target.inbox)||target.inbox.length>=24)return null
+      target.inbox.push({id:uuid(),gift:input.gift,design:0,body:'هدیه‌ای از طرف شهردار کوچهٔ انار؛ یلدات مبارک!',sender:player.actor,slot:null,seen:0,collected:0,opened:0})
+      detail='gift '+input.gift;break
+    }
+    default:return null
+  }
+  c.audit=[...audit.slice(-199),{id:requestId,at:now,command,...(target?{target:target.actor}:{}),detail}]
+  player.townSettings=c
+  return {data:{ok:true},save:true}
+}
+// Only fresh outdoor public locations; never return indoor coordinates, messages,
+// voice identifiers, keys or other presence payloads.
+export function mayorPublicMap(world,rows,now){
+  const accounts=new Map(world.filter(p=>p.personal&&!playerBlock(p,now)).map(p=>[p.actor,p.name]))
+  return rows.filter(p=>p.home==null&&!p.invisible&&accounts.has(p.actor)&&Number.isFinite(p.at)&&p.at<=now&&now-p.at<12000&&Number.isFinite(p.x)&&Number.isFinite(p.z))
+    .slice(0,200).map(p=>({actor:p.actor,name:accounts.get(p.actor),x:p.x,z:p.z}))
+}

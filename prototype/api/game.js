@@ -1,6 +1,7 @@
 import {updatePresence} from '../presence.js'
 import {get,put} from '@vercel/blob'
 import {createHash,randomUUID} from 'node:crypto'
+import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
 
 const key='village-v1.json'
 const release=Date.parse('2026-12-21T18:00:00+03:30')
@@ -83,6 +84,10 @@ function expireDoors(world,now){
 
 export function change(world,hash,action,input,ready,now=Date.now()){
   let player=world.find(p=>p.hash===hash),fresh=false
+  const blocked=playerBlock(player,now)
+  if(blocked)return {save:false,data:blocked}
+  if(action==='mayorStatus')return isMayor(player)?{save:false,data:mayorPrivate(world,player,now)}:undefined
+  if(action==='mayorCommand')return mayorCommand(world,player,input,now,randomUUID)??undefined
   const expired=expireDoors(world,now)
   const rename=!!player&&prohibitedName(player.name)
   const setup=()=>({save:expired,data:{setup:true,previous:rename?'':player?.name||'',renameRequired:rename}})
@@ -141,6 +146,8 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     const visible=inbox.map(({body,...item})=>item)
     return result({
       live:true,actor,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,
+      ...(publicTown(world,now)?{town:publicTown(world,now)}:{}),
+      ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers)}:{}),
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
       inbox:visible,doors,decor,doorOpen:!!host.doorOpen
     },fresh||entered||!!renewed)
@@ -207,9 +214,11 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const world=accounts?await new Response(accounts.stream).json():[]
       const player=world.find(p=>p.hash===hash&&p.personal)
       if(!player||prohibitedName(player.name))return res.status(403).end()
+      const blocked=playerBlock(player,Date.now())
+      if(blocked)return res.status(403).json(blocked)
       const file=await read('street-presence-v1.json',{access:'private',useCache:false})
       const rows=file?await new Response(file.stream).json():[]
-      const now=Date.now(),online=new Set(rows.filter(p=>Number.isFinite(p.at)&&p.at<=now&&now-p.at<12000).map(p=>p.actor))
+      const now=Date.now(),online=new Set(rows.filter(p=>!p.invisible&&Number.isFinite(p.at)&&p.at<=now&&now-p.at<12000).map(p=>p.actor))
       const players=world.filter(p=>p.personal&&!prohibitedName(p.name)).map(p=>({actor:p.actor,name:p.name,online:online.has(p.actor)}))
         .sort((a,b)=>Number(b.online)-Number(a.online)||a.actor-b.actor)
       return res.json({players,onlineCount:players.filter(p=>p.online).length,total:players.length})
@@ -219,6 +228,8 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const world=accounts?await new Response(accounts.stream).json():[]
       const player=world.find(p=>p.hash===hash&&p.personal)
       if(!player||prohibitedName(player.name))return res.status(403).end()
+      const blocked=playerBlock(player,Date.now())
+      if(blocked)return res.status(403).json(blocked)
       const keyId=process.env.ALLEY_TURN_KEY_ID,secret=process.env.ALLEY_TURN_API_TOKEN
       if(!keyId||!secret)return res.json({iceServers:[],relay:false})
       try{
@@ -236,9 +247,14 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       accountsWorld=accounts?await new Response(accounts.stream).json():[]
       player=accountsWorld.find(p=>p.hash===hash)
       if(!player||prohibitedName(player.name))return res.status(403).end()
+      const blocked=playerBlock(player,Date.now())
+      if(blocked)return res.status(403).json(blocked)
+      // Derived exclusively from authenticated account and persisted settings.
+      player={actor:player.actor,name:player.name, ...(isMayor(player)?{mayor:true,powers:normalizePowers(player.townSettings?.powers)}:{})}
+      const account=accountsWorld.find(p=>p.hash===hash)
       if(input.home!=null){
         const host=Number.isSafeInteger(input.home)&&accountsWorld.find(p=>p.actor===input.home)
-        const allowed=host&&(input.home===player.actor||player.visitingHome===input.home)
+        const allowed=host&&(input.home===player.actor||account.visitingHome===input.home)
         if(!allowed)return res.status(403).end()
       }
     }
@@ -250,16 +266,22 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const nearby=player&&updatePresence(world,player,input,now)
       const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,taxis:nearby.taxis,...(nearby.chatAck?{chatAck:nearby.chatAck}:{}),...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
         change(world,hash,input.action,input,now>=release,now)
-      if(!result)return res.status(409).json({})
+      if(!result)return res.status(input.action==='mayorStatus'||input.action==='mayorCommand'?403:409).json({})
+      if(result.data.code==='TOWN_BLOCKED')return res.status(403).json(result.data)
+      if(input.action==='mayorStatus'){
+        const file=await read('street-presence-v1.json',{access:'private',useCache:false})
+        const rows=file?await new Response(file.stream).json():[]
+        result.data.map=mayorPublicMap(world,rows,now)
+      }
       if(player&&input.home!=null){
         const host=accountsWorld.find(p=>p.actor===input.home)
         const allowed=new Set([host.actor,...accountsWorld.filter(p=>p.visitingHome===host.actor).map(p=>p.actor)])
         result.data.players=result.data.players.filter(p=>allowed.has(p.actor))
       }
       if(player){
-        const allowedNames=new Map(accountsWorld.filter(p=>!prohibitedName(p.name)).map(p=>[p.actor,p.name]))
-        result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)).map(p=>({...p,name:allowedNames.get(p.actor)}))
-        result.data.taxis=result.data.taxis.filter(t=>allowedNames.has(t.actor))
+        const allowedNames=new Map(accountsWorld.filter(p=>!prohibitedName(p.name)&&!playerBlock(p,now)).map(p=>[p.actor,p]))
+        result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)&&!p.invisible).map(p=>({...p,name:allowedNames.get(p.actor).name,mayor:isMayor(allowedNames.get(p.actor))}))
+        result.data.taxis=result.data.taxis.filter(t=>allowedNames.has(t.actor)).map(t=>({...t,mayor:isMayor(allowedNames.get(t.actor))&&t.mayor===true}))
       }
       if(result.save){
         try{
