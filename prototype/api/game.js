@@ -118,6 +118,14 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
   if(!player)return
   const {actor,inbox,sent,mine}=player
   const result=(data={ok:true},save=true)=>({data,save:save||expired})
+  // Keep the shared build with the oldest resident in the same conditional write.
+  const owner=world[0],stored=owner.campBuild
+  const snowman=stored?.until>now?stored:{stage:0,until:0}
+  if(action==='snowman'&&player.personal){
+    if(input.stage!==snowman.stage||snowman.stage===3)return result({snowman},false)
+    owner.campBuild={stage:snowman.stage+1,until:now+1800000}
+    return result({snowman:owner.campBuild})
+  }
   if(action==='saveHomeLayout'){
     const saved=saveLayout(player,input,context.insideOwn)
     if(!saved)return undefined
@@ -159,7 +167,7 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
     }
     const visible=inbox.map(({body,...item})=>item)
     return result({
-      live:true,actor,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,look:validLook(player.look)?player.look:actor%5,
+      live:true,actor,snowman,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,look:validLook(player.look)?player.look:actor%5,
       ...(publicTown(world,now)?{town:publicTown(world,now)}:{}),
       ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers),mayorRevision:mayorPrivate(world,player,now).revision}:{}),
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},

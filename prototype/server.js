@@ -54,11 +54,17 @@ export function instance(file, now) {
     homes[100+Object.keys(homes).length]=name
   }
   const keys = new Map(Object.keys(homes).map(n=>[randomUUID(), Number(n)]))
+  let snowman={stage:0,until:0}
   const visiting=new Map()
   function request(actor, action, input) {
     const ready = now() >= release
     const mine = db.prepare('SELECT id,recipient,design,gift,posted FROM deliveries WHERE sender=? ORDER BY rowid DESC LIMIT 1').get(actor)
     const inbox = db.prepare('SELECT id,sender,design,gift,opened,slot,seen,collected FROM deliveries WHERE recipient=? AND posted=1 ORDER BY rowid').all(actor)
+    if(snowman.until<=now())snowman={stage:0,until:0}
+    if(action==='snowman'){
+      if(input.stage===snowman.stage&&snowman.stage<3)snowman={stage:snowman.stage+1,until:now()+1800000}
+      return {snowman}
+    }
     if(action==='state'){
       const home=input.home==null?actor:input.home
       if(!Number.isSafeInteger(home)||!homes[home])return
@@ -70,7 +76,7 @@ export function instance(file, now) {
       const themes=Object.fromEntries(db.prepare('SELECT * FROM themes').all().map(row=>[row.owner,row.theme]))
       const sent=db.prepare('SELECT DISTINCT recipient FROM deliveries WHERE sender=? AND posted=1 ORDER BY recipient').all(actor).map(row=>row.recipient)
       const doors=Object.fromEntries(Object.keys(homes).map(id=>[id,!!db.prepare('SELECT is_open FROM door_state WHERE owner=?').get(Number(id))?.is_open]))
-      return {actor,home,homeName:homes[home],homes,themes,ready,sent,mine,inbox,received:inbox[0],doors,doorOpen}
+      return {snowman,actor,home,homeName:homes[home],homes,themes,ready,sent,mine,inbox,received:inbox[0],doors,doorOpen}
     }
     if(action==='doorState'&&typeof input.open==='boolean'){
       db.prepare('INSERT INTO door_state(owner,is_open) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET is_open=excluded.is_open').run(actor,Number(input.open))

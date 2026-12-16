@@ -10,7 +10,7 @@ export function pomegranateFacade(b){
   const front=face(0,-1,15.84),rear=face(0,1,29.10),sides=[face(1,-1,-17.04),face(1,1,17.04)]
   const masonry=(draw,u,y,w,h)=>{
     draw(u,y+h/2,.035,w,h,.08,mortar)
-    const rows=Math.floor(h/.32),cols=Math.ceil(w/1.26)
+    const rows=Math.floor(h/.32),cols=Math.ceil(w/(draw===front?1.26:1.75))
     for(let j=0;j<rows;j++)for(let k=0;k<cols+1;k++){
       const left=Math.max(-w/2,-w/2+(k-(j%2)*.5)*w/cols),right=Math.min(w/2,-w/2+(k+1-(j%2)*.5)*w/cols)
       if(right-left>.04)draw(u+(left+right)/2,y+.16+j*.32,.085,right-left-.025,.295,.035,[brick,'#a9563c','#974839','#80392e'][(j*7+k*3)%4])
@@ -153,8 +153,9 @@ export function communityBuilding(land){
         b(xx+q,.78,s.z+.87,.24,1.56,.24,wood)
         for(let j=0;j<8;j++){
           const width=1.04-j*.093,yy=.74+j*.39
-          b(xx+q,yy,s.z+.87,width,.40,width,j%2?'#315f58':'#3e7365',0,.785)
-          b(xx+q,yy+.19,s.z+.87,width+.04,.09,width+.04,snow,0,.785)
+          b(xx+q,yy,s.z+.87,width,.40,width,j%2?'#315f58':'#3e7365',0,.785+j*.35)
+          b(xx+q,yy+.19,s.z+.87,width+.04,.09,width+.04,snow,0,.785+j*.35)
+          b(xx+q+Math.sin(j*2)*width*.48,yy-.05,s.z+.87+Math.cos(j*2)*width*.48,.105,.15,.105,j%2?gold:"!#ffb460")
         }
       }
     }
@@ -377,34 +378,73 @@ export function communityBuilding(land){
     for(const dx of [-1,0,1]){b(x(65.5+dx*1.22),5.36,16.28,1.03,.91,.12,wood);b(x(65.5+dx*1.22),5.36,16.37,.85,.73,.045,'#c7b293');jewel(b,x(65.5+dx*1.22),5.37,16.41,.42,'#814e70')}
     b(x(70.8),5.5,27.65,.12,1.48,1.36,wood);b(x(70.7),5.5,27.65,.06,1.27,1.16,'#38665d')
     for(let j=0;j<7;j++)b(x(70.65),5.04+j*.14,27.65,.035,.04,.84,j%2?gold:cream)
-    // Four winter pavilions separated by open circulation and stargazing space.
-    for(let i=0;i<22;i++)for(let j=0;j<12;j++)b(-3.2+i*.305,6.94,16.75+j*.96,.30,.045,.94,(i+j)%2?'#9d8276':'#b09a88')
+    // A cedar promenade around a turquoise eight-pointed compass.
+    b(0,6.925,22.5,33,.03,12.55,'#482b32')
+    for(let i=-14;i<=14;i++){
+      b(i*1.13,6.942,22.5,1.11,.02,12.38,i%2?'#845340':'#714238')
+    }
+    for(const sign of [-1,1]){
+      b(sign*16.72,6.98,22.5,1.08,.14,13.2,snow)
+      b(0,6.98,22.5+sign*6.38,32.4,.14,.64,snow)
+      b(0,6.958,22.5+sign*1.65,32,.01,.09,gold)
+      b(sign*2.35,6.958,22.5,.1,.01,12,gold)
+      for(let j=-10;j<=10;j++)b(j*1.45,6.966,22.5+sign*1.4,.2,.018,.2,j%2?gold:jade,0,.785)
+      // Festoon cables strung between the inner columns.
+      for(const row of [18.08,27.77])for(let i=0;i<13;i++){
+        const dx=(i+.5)*7.6/13,h=8.88+.015*dx*dx
+        b(sign*dx,h,row,.61,.038,.038,dark,sign*.03*dx)
+        b(sign*dx,h-.105,row,.105,.18,.105,i%3?'!#ffcd81':'!#ff9070')
+      }
+    }
+    const colors=['#153d51',gold,'#166a78','#162d48',gold,'#319389']
+    colors.forEach((c,i)=>{
+      const w=[3.95,3.8,3.59,2.52,1.69,1.5][i]
+      for(const angle of [0,.7854])b(0,6.97+i*.009,22.5,w,.012,w,c,0,angle)
+    })
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8
+      b(Math.sin(a)*1.48,7.004,22.5+Math.cos(a)*1.48,.19,.012,.39,i%2?cream:gold,0,a+.785)
+    }
     for(const t of COMMUNITY_ROOF_TABLES){
       const xx=x(t.x),zz=t.z
+      const trim={ruby:'#882439',jade:'#145758',violet:'#483565',amber:'#9b4624'}[t.id]
       b(xx,6.945,zz,5.75,.055,4.55,'#664c46')
       for(let j=0;j<11;j++)b(xx+(j-5)*.51,6.98,zz,.50,.045,4.38,j%2?'#9d7356':'#a88162')
       b(xx,7.015,zz,4.15,.023,3.8,t.color)
       for(const s of [-1,1]){
         b(xx+s*2.0,7.035,zz,.07,.017,3.67,gold);b(xx,7.035,zz+s*1.83,4.0,.017,.07,gold)
         b(xx,9.56,zz+s*2.12,5.65,.23,.28,wood);b(xx+s*2.7,9.56,zz,.28,.23,4.5,wood)
-        for(let j=-5;j<=5;j++){b(xx+j*.48,9.72,zz+s*1.1,.20,.14,2.1,wood);b(xx+j*.48,9.83,zz+s*1.99,.23,.09,.38,snow)}
-        for(let j=-4;j<=4;j++){const h=9.39+.015*j*j;b(xx+j*.56,h,zz+s*2.05,.57,.033,.033,dark);b(xx+j*.56,h-.10,zz+s*2.05,.12,.17,.12,j%2?'!#ed939b':'!#ffd28c')}
+        for(let j=-4;j<=4;j++){
+          const drop=.13+.028*j*j
+          b(xx+j*.59,9.48-drop/2,zz+s*2.12,.60,drop,.15,trim)
+          b(xx+j*.59,9.48-drop,zz+s*2.12,.60,.049,.18,gold)
+          if(j%2===0)b(xx+j*.59,9.35-drop,zz+s*2.12,.107,.2,.107,'!#ffc379')
+        }
+        for(let j=-3;j<=3;j++){
+          const drop=.15+.048*j*j
+          b(xx+s*2.7,9.48-drop/2,zz+j*.59,.15,drop,.60,t.color)
+          b(xx+s*2.7,9.48-drop,zz+j*.59,.18,.052,.60,gold)
+        }
+        for(let i=-3;i<=3;i++)b(xx+i*.5,7.039,zz+s*1.58,.15,.02,.15,cream,0,.785)
       }
-      for(let i=0;i<5;i++){
-        const w=5.92-i*.93,d=4.83-i*.76,h=9.83+i*.17
-        b(xx,h,zz,w,.18,d,i%2?blue:'#276069')
-        b(xx,h+.1,zz,w+.07,.065,d+.07,snow)
+      b(xx,9.68,zz,5.97,.16,4.88,trim)
+      for(let i=0;i<6;i++){
+        const w=6.1-i*.95,d=4.97-i*.78,h=9.81+i*(zz<23?.21:.145)
+        b(xx,h,zz,w,.215,d,i===0?gold:trim)
+        b(xx,h+.10,zz,w+.06,.07,d+.06,snow)
       }
+      for(const a of [0,.785])b(xx,9.57,zz,2.34,.09,2.34,gold,0,a)
+      b(xx,9.49,zz,1.88,.08,1.88,trim,0,.785)
       for(const s of [-1,1])for(const a of [-1,1]){
         b(xx+s*2.35,9.12,zz+a*2.12,.15,1.02,.16,wood,-s*.77)
         b(xx+s*2.71,9.12,zz+a*1.79,.16,1.02,.15,wood,0,0,a*.77)
       }
-      b(xx,10.72,zz,.24,.31,.24,gold)
+      const cap=zz<23?11.2:10.88
+      b(xx,cap,zz,.32,.54,.32,gold,0,.785)
+      b(xx,cap+.32,zz,.26,.26,.26,'!#ffd797',.785)
       lamp(b,xx,9.10,zz,.34)
     }
     for(const p of COMMUNITY_ROOF_POSTS){const xx=x(p.x);b(xx,8.24,p.z,.26,2.56,.26,wood);b(xx,7.11,p.z,.42,.25,.42,dark);b(xx,9.48,p.z,.44,.17,.44,gold)}
-    // Patterned observation deck and low decorative border (no obstacles in lift path).
-    for(let i=-5;i<=5;i++)for(let j=0;j<3;j++)jewel(b,i*.48,6.975,20.2+j*.64,.22,(i+j)%2?gold:teal)
   })
   // Three selectable editions per shelf row, three physical copies per edition.
   for(const v of shelfVolumes(COMMUNITY_SOLIDS.filter(s=>s.kind==='bookshelf'))){

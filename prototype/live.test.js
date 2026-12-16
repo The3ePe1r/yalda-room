@@ -2334,3 +2334,18 @@ test('snowball contacts the snow at the exact arc endpoint',async()=>{
     assert.ok(Math.abs(p.y+p.vy*p.duration-7*p.duration**2-p.endY)<1e-6)
   }
 })
+test('shared snowman stages are idempotent and can restart after thaw',()=>{
+  let now=100000
+  const world=[],run=(h,a,d={})=>change(world,h,a,d,false,now)?.data
+  run('a','join',{name:'آوا'})
+  run('b','join',{name:'کیان'})
+  for(let stage=0;stage<3;stage++){
+    assert.equal(run('a','snowman',{stage}).snowman.stage,stage+1)
+    assert.equal(run('b','snowman',{stage}).snowman.stage,stage+1)
+  }
+  now+=1800000
+  assert.equal(run('b','state').snowman.stage,0)
+  assert.equal(run('b','snowman',{stage:0}).snowman.stage,1)
+  assert.equal(run('a','look',{look:2799}).look,2799)
+  assert.equal(run('a','look',{look:2800}),undefined)
+})

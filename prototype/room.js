@@ -2,7 +2,7 @@ import {servingHand} from './models.js'
 import {mist} from './effects.js'
 import {ticker} from './tehran.js'
 import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,COMMUNITY_TEA,communityGround,communityRoomAt,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
-import {crowd,photoAvatar} from './people.js'
+import {crowd,photoAvatar,localPet} from './people.js'
 import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
 import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
@@ -293,6 +293,8 @@ function discard(root){
   })
 }
 const otherTaxis=remoteTaxis(scene,camera,()=>offset,discard)
+const companion=localPet(scene,camera,discard,free)
+export function changeCompanion(person){companion.change(person)}
 const people=crowd(scene,camera,discard,(actor,id)=>otherTaxis.pose(actor,id),()=>offset)
 export function outsidePosition(){
   const {x,z}=camera.position
@@ -609,6 +611,9 @@ function stream(force=false){
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)
 }
+let buildState={stage:0,until:0}
+export function setBuildState(value){if(value)buildState=value}
+export function snowStage(){return buildState.until>Date.now()+serverOffset?buildState.stage:0}
 export function campActivity(action){return weather?.campActivity?.(action,camera.position)??false}
 function destinationX(place){
   if(!layout)return null
@@ -755,6 +760,8 @@ export function update(data){
   setMayorState(data)
   const previousRoom=layout?.homeAt
   neighborhood(data)
+  setBuildState(data.snowman)
+  companion.change(data)
   applyHomeDecor(data)
   if(wasOpen&&!doorOpen&&previousRoom===layout.homeAt&&!seated()){
     const retreat=retreatFromClosedDoor(camera.position.x,camera.position.z)
@@ -1031,6 +1038,7 @@ renderer.setAnimationLoop(now=>{
   stream()
   otherTaxis.tick(dt,still)
   people.tick(dt,still)
+  companion.tick(dt,still,communityLevel===2?7.04:communityLevel*3.4+.12)
   tickFootprints()
   tickSnow(dt)
   life.tick(ms*.001,still)
@@ -1046,6 +1054,7 @@ renderer.setAnimationLoop(now=>{
   const time=readClock(realNow+(townView?.clockOffset||0)*60000)
   if(displayTime.textContent!==time.label)displayTime.textContent=time.label
   if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
+  weather?.snowBuild(snowStage(),buildState.until-realNow)
   weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow)
   clock.value=still?0:ms*.001
   if(photoSession)renderGroupPhoto()

@@ -11,14 +11,21 @@ export function random(seed){
 }
 const plaster=['#bf7660','#ae695c','#d49a71','#905169','#d28a59']
 function pine(b,x,z,h){
-  b(x,h*.22,z,.23,h*.44,.23,dark)
+  const seed=Math.sin(x*13+z*4.17),tilt=seed*.4
+  b(x,h*.22,z,.23,h*.44,.23,'#513139')
+  b(x,h*.14,z+.112,.071,h*.28,.018,'#905949')
   for(let i=0;i<8;i++){
-    const w=h*(.32-.036*i),y=h*(.29+i*.096)
-    for(const a of [0,.785]){
-      b(x,y,z,w,h*.12,w,i%2?'#164755':'#103243',0,a)
-      b(x,y+h*.062,z,w*.99,.11,w*.99,snow,0,a)
+    const a=tilt+i*.69,w=h*(.34-.039*i)*(1+.064*Math.sin(i+seed)),y=h*(.29+i*.096)
+    for(const angle of [a,a+.785]){
+      b(x,y,z,w,h*.118,w,i%2?'#165354':'#103947',0,angle)
+      b(x,y+h*.063,z,w*.98,h*.026,w*.98,i%3?'#dce7ff':'#b8d5ef',0,angle)
+    }
+    if(i<6){
+      const xx=x+w*.62*Math.cos(a+.785),zz=z-w*.62*Math.sin(a+.785)
+      b(xx,y+.026*h,zz,w*.18,h*.071,w*.19,'#bcd5ef',0,a)
     }
   }
+  b(x,h*1.028,z,h*.045,h*.09,h*.045,snow,0,tilt)
 }
 function lattice(b,x,y,z,w){
   b(x,y,z,w,1.14,.11,dark)
@@ -754,6 +761,7 @@ export function landscape(scene,offset,solid,vents){
   }
   animate.rebase=delta=>{land.position.x+=delta}
   animate.campActivity=complex.act
+  animate.snowBuild=complex.snowBuild
   return animate
 }
 
@@ -1191,7 +1199,7 @@ function complexCamp(land,offset,solid){
   })
   for(const x of [-11.6,11.6])for(const z of [-4,2.2,8.5])block(x,z,.55,.53)
   for(const x of [-11.25,11.25])block(x,-6.8,.72,.62)
-  // 4. Snowplay arena: existing multiplayer snowballs plus local snowman.
+  // 4. Snowplay arena: existing multiplayer snowballs plus a shared snowman.
   build(root,b=>{
     for(const x of [5.1,11.1])for(const z of [4.1,8.25]){
       b(x,.18,z,1.58,.35,.73,'#9badd0')
@@ -1202,21 +1210,77 @@ function complexCamp(land,offset,solid){
       b(8+i*.36,.08,9.3,.55,.17,1.15,snow)
       b(8+i*.36,.16+i*.058,9.4,.51,.19,1.04,snow)
     }
-    // Two small lantern posts, visible from the central fire.
-    lamp(b,4.55,.12,3.4,.48);lamp(b,11.55,.12,3.4,.48)
+    // Ice lanterns, woven pennants and blue shadows on the snow banks.
+    for(const x of [5.1,11.1])for(const z of [4.1,8.25]){
+      for(let j=-2;j<=2;j++){
+        b(x+j*.272,.39,z-.325,.245,.21,.062,j%2?'#82b5d3':'#aed6eb')
+        b(x+j*.272,.59,z-.331,.24,.055,.05,'#dbedff')
+      }
+      b(x,1.02,z,.34,.36,.33,'!#ffc677')
+      for(const k of [-1,1])b(x+k*.164,1.04,z-.17,.04,.45,.04,wood)
+      b(x,1.26,z,.47,.09,.46,wood);b(x,1.34,z,.49,.09,.48,snow)
+    }
+    for(const x of [8.14,10.26]){
+      b(x,1.68,9.3,.14,3.36,.14,wood)
+      b(x,3.36,9.3,.28,.16,.28,snow)
+      b(x,2.52,9.3,.23,.09,.23,gold)
+    }
+    for(let i=-5;i<=5;i++){
+      const y=3.03+.009*i*i,x=9.2+i*.202
+      b(x,y,9.3,.215,.035,.04,wood)
+      b(x,y-.14,9.3,.148,.24,.047,i%2?red:blue)
+      b(x,y-.31,9.3,.076,.087,.07,'!#ffd385')
+    }
   })
   for(const x of [5.1,11.1])for(const z of [4.1,8.25])block(x,z,1.58,.73)
   block(9.1,9.4,2.7,1.2)
   const snowman=action(9.4,0,6.1,'snowman',b=>{
-    for(const [y,w] of [[.42,.85],[1.08,.62],[1.59,.48]]){
-      b(0,y,0,w,w,w,snow)
-      b(0,y,0,w*.83,w*1.08,w*.83,'#e9f1ff',0,.785)
-    }
-    b(0,1.4,0,.61,.13,.57,red);b(.21,1.2,.22,.15,.38,.12,red)
-    for(const x of [-.1,.1])b(x,1.65,.245,.07,.07,.06,dark)
-    b(0,1.52,.33,.09,.09,.23,'#d58b46')
-    b(0,1.87,0,.64,.10,.64,dark);b(0,2,0,.41,.23,.41,dark)
-    for(const s of [-1,1])b(s*.46,1.11,0,.42,.075,.07,wood,s*.6)
+    b(0,.082,0,1.04,.18,1.04,'#b2d8ed',0,.22)
+    b(0,.192,0,.92,.105,.94,snow,0,.45)
+  })
+  snowman.rotation.y=-2.18
+  const stages=[0,1,2,3].map(stage=>{
+    const g=group(snowman)
+    build(g,b=>{
+      if(!stage){
+        for(const [x,z,r] of [[-.19,.18,.22],[.17,.04,.27],[-.13,-.19,.18]]){
+          b(x,.27,z,r*1.6,r*1.5,r*1.6,snow,0,.45)
+          b(x,.27+r*.78,z,r,.07,r,'#eff8ff')
+        }
+        b(0,.51,0,.47,.08,.45,blue);b(0,.61,0,.33,.15,.32,red)
+        b(0,.72,0,.106,.106,.106,cream)
+        return
+      }
+      const [,cy,r]=[[0],[1,.59,.49],[2,1.26,.39],[3,1.83,.32]][stage]
+      for(let j=-4;j<=4;j++){
+        const w=1.82*r*Math.sqrt(1-(j/4.7)**2)
+        for(const a of [0,.785])b(0,cy+j*r*.208,0,w,r*.215,w,j<-2?'#bad5ef':j<1?snow:'#edf7ff',0,a)
+      }
+      if(stage===2){
+        for(const s of [-1,1]){
+          b(s*.55,1.35,0,.57,.064,.071,wood,s*.49)
+          b(s*.742,1.54,0,.063,.20,.067,wood)
+          b(s*.79,1.627,0,.165,.19,.156,red,-s*.34)
+          b(s*.772,1.535,0,.184,.065,.17,cream)
+        }
+        for(const y of [1.09,1.31])b(0,y,.354,.085,.085,.056,dark,.785)
+        for(let i=0;i<5;i++)b(.19-i*.018,1.482-i*.095,.391,.148,.097,.083,i%2?gold:red)
+        for(const a of [0,.785])b(0,1.548,0,.595,.149,.595,red,0,a)
+      }
+      if(stage===3){
+        for(const s of [-1,1]){
+          b(s*.116,1.86,.301,.073,.08,.044,dark)
+          b(s*.115,1.882,.328,.019,.018,.014,'!#ffffff')
+          b(s*.20,1.778,.248,.084,.047,.061,'#ef9998')
+        }
+        for(let j=-2;j<=2;j++)b(j*.052,1.683+.011*j*j,.257,.033,.031,.048,dark)
+        for(let j=0;j<5;j++)b(0,1.805-j*.007,.332+j*.056,.113-j*.019,.11-j*.018,.06,j%2?'#ff8e27':'#e76620')
+        for(let i=0;i<5;i++)b(-i*.021,2.054+i*.061,0,.64-i*.087,.092,.64-i*.087,i===0?blue:i===2?gold:red,0,.13)
+        b(-.116,2.39,0,.162,.162,.162,cream,.52)
+        for(let i=-3;i<=3;i++)b(i*.078,2.055,.33-i*.01,.039,.039,.02,cream,.785)
+      }
+    })
+    return g
   })
   block(9.4,6.1,.92,.92)
   // All 26 original interactive targets retain their IDs and coordinates.
@@ -1230,27 +1294,19 @@ function complexCamp(land,offset,solid){
   }
   const warm=new T.PointLight(0xffbe83,2.6,8);warm.position.set(-8,2.3,-2);root.add(warm)
   const roofLight=new T.PointLight(0xffb875,2.8,8);roofLight.position.set(8,2.7,-2);root.add(roofLight)
-  let last=0,mode=0,time=0,playing=false
-  function animate(pos,t){
+  const tick=(pos,t)=>{
     root.visible=Math.abs(pos.x-c.x-land.position.x)<65
     warm.visible=roofLight.visible=root.visible
     fire(pos,t)
-    if(!playing)return
-    if(!t){snowman.scale.y=1;playing=false;return}
-    const u=Math.max(0,Math.min(1,(t-last)/1.45))
-    snowman.scale.y=.74+.26*u
-    if(u>=1){snowman.scale.y=1;playing=false}
   }
-  const tick=(pos,t)=>{time=t;animate(pos,t)}
+  tick.snowBuild=(stage,remaining)=>{
+    stages.forEach((g,i)=>{g.visible=i===0?!stage:i<=stage})
+    snowman.scale.y=stage ? .19+.81*T.MathUtils.smoothstep(remaining,0,90000):1
+  }
+  tick.snowBuild(0,0)
   tick.act=(id,pos)=>{
     const target=id==='music'?radio:id==='snowman'?snowman:null
-    if(!target||Math.hypot(pos.x-(target.position.x+c.x+land.position.x),pos.z-(target.position.z+c.z))>3.7)return false
-    if(id==='music')return true
-    if(playing)return false
-    playing=true;last=time
-    mode=(mode+1)%3
-    snowman.rotation.y=mode*Math.PI/5;snowman.scale.y=.74
-    return true
+    return !!target&&Math.hypot(pos.x-(target.position.x+c.x+land.position.x),pos.z-(target.position.z+c.z))<=3.7
   }
   return tick
 }

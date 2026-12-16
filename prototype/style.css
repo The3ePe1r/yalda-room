@@ -871,3 +871,8 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 .library-reader button{min-height:39px;color:#fff0cb;background:#62463b;box-shadow:none;border:1px solid #a17c50;padding:5px 11px;font-size:12px;touch-action:manipulation}
 .library-reader button:disabled{opacity:.45}.library-credit,.library-source{font-size:11px;color:#765641;display:block;line-height:1.6}.library-source{color:#385e59;text-decoration:underline;margin-top:5px}
 @media(max-height:500px) and (orientation:landscape){#libraryText{min-height:0;padding:6px 0;font-size:15px;line-height:1.9}.library-reader{padding:9px}.library-cover{min-height:100px!important}}
+#gameDialog[data-panel="wardrobe"]{width:min(760px,96vw)}
+#closet>div:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:1;min-width:0}
+#closet fieldset{min-width:0}
+#closet em{min-width:30px;padding:0 4px}
+@media(max-width:700px){#closet>div:last-child{display:block;max-height:49dvh;overflow-y:auto;touch-action:pan-y}#closet label{touch-action:pan-y}}

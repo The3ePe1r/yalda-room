@@ -1,5 +1,6 @@
 import {TRACKS,createCampMusic} from './camp-music.js'
 import {campWalkable,EMOTES} from './street.js'
+import {changeCompanion,snowStage,setBuildState} from './room.js'
 import {outfitPicker} from './people.js'
 import {appearance} from './appearance.js'
 import {voiceRoom} from "./voice.js"
@@ -252,6 +253,7 @@ $('#wardrobe').onclick=()=>{
     const result=await api('look',{look})
     if(result.look!==look)throw Error('ظاهر ذخیره نشد.')
     state.look=look
+    changeCompanion(state)
     dressHands(appearance(state))
     note('ظاهر کاراکتر ذخیره شد.')
   })
@@ -607,7 +609,18 @@ async function use(kind){
   }
   if(type==='campActivity'){
     if(id==='music'){if(campActivity(id))openCampMusic();else note('به رادیو نزدیک‌تر شو.');return}
-    if(id==='snowman'&&campActivity(id))note('آدم‌برفی رو مرتب کردی!')
+    if(id==='snowman'&&campActivity(id)&&!busy){
+      const stage=snowStage()
+      if(stage===3)return note('آدم‌برفی آماده‌ست! نیم ساعت بعد از ساخت آب می‌شه.')
+      busy=true
+      try{
+        const {snowman}=await api('snowman',{stage})
+        setBuildState(snowman)
+        play('snow')
+        note(['برای ساختن دوباره بزن','پایه آماده شد؛ حالا تنه رو بساز','فقط سر و کلاه مونده','آدم‌برفی کمپ کامل شد!'][snowman.stage])
+      }catch{note('ساخت آدم‌برفی ذخیره نشد. دوباره بزن.')}
+      finally{busy=false}
+    }
     else note('به وسیله نزدیک‌تر شو یا صبر کن.')
     return
   }

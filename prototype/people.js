@@ -1,7 +1,7 @@
 import {taxiPassengerPose} from './city.js'
 import {remotePosition,remoteSnapshot,remoteYaw} from './remote-motion.js'
 import {extraEmotePose} from './street.js'
-import {appearance,coats,tones,validLook} from './appearance.js'
+import {appearance,coats,tones,validLook,scarves} from './appearance.js'
 import * as T from './three.module.js'
 import {communityGround} from './community.js'
 import {build,group,cream,gold,dark} from './models.js'
@@ -45,10 +45,85 @@ function disposeTag(label){
   label.material.dispose()
 }
 
+function companion(parent,kind,scarf){
+  if(!kind)return null
+  const pet=group(parent),body=group(pet),tail=group(body,0,.254,-.193)
+  const fur=['','#d98643','#fff1d2','#9caac2'][kind],ink='#382334',white='#ffebcc'
+  build(body,b=>{
+    b(0,.224,0,.272,.236,.425,fur)
+    b(0,.296,.14,.302,.073,.181,scarf)
+    b(0,.27,.239,.04,.05,.028,gold)
+    b(0,.435,.169,.341,.302,.306,fur)
+    b(0,.39,.33,.204,.105,.05,white)
+    b(0,.42,.366,.047,.034,.027,kind===2?'#ee8e94':ink)
+    for(const s of [-1,1]){
+      b(s*.086,.475,.33,.043,.054,.03,ink)
+      b(s*.093,.49,.348,.015,.017,.007,'!#ffffff')
+      const h=kind===2?.29:.114
+      b(s*.112,.564+h/2,.168,.099,h,.112,fur,-s*.13)
+      b(s*.112,.57+h/2,.23,.045,h*.69,.016,'#e58b87',-s*.13)
+      if(kind!==2)b(s*.124,.687,.169,.067,.041,.087,kind===3?ink:fur)
+      if(kind===3)b(s*.126,.539,.308,.085,.097,.04,ink)
+      for(const z of [-.14,.14])b(s*.088,.082,z,.075,.148,.096,white)
+    }
+    if(kind===1)for(let i=-1;i<=1;i++)b(i*.058,.565,.321,.027,.059,.022,'#a74e2b')
+  })
+  build(tail,b=>{
+    if(kind===2)b(0,0,-.055,.128,.139,.123,white)
+    else{
+      b(0,.093,-.064,.093,.26,.092,fur,-.12,0,-.47)
+      b(.018,.235,-.119,.094,.116,.094,white)
+    }
+  })
+  pet.traverse(o=>o.raycast=()=>{})
+  pet.position.set(-.54,.005,.12)
+  let t=0
+  return {pet,tick(dt,walking,still){
+    if(!still)t+=dt
+    body.position.y=still?0:walking?Math.abs(Math.sin(t*9))*(kind===2?.137:.055):.007*Math.sin(t*3)
+    tail.rotation.z=still?0:.46*Math.sin(t*4)
+  }}
+}
+export function localPet(scene,camera,discard,free){
+  let friend,key
+  const target=new T.Vector3()
+  return {
+    change(person){
+      const {pet,scarf}=appearance(person)
+      if(key===pet*5+scarf)return
+      key=pet*5+scarf
+      if(friend)discard(friend.pet)
+      friend=companion(scene,pet,scarves[scarf])
+      if(friend)friend.pet.visible=false
+    },
+    tick(dt,still,ground){
+      if(!friend)return
+      const {pet}=friend,p=camera.position
+      if(camera.userData.taxiRide){pet.visible=false;return}
+      const yaw=camera.rotation.y
+      const open=[.83,-.83,0].some(side=>{
+        target.set(p.x+side*Math.cos(yaw)-1.12*Math.sin(yaw),ground,p.z-side*Math.sin(yaw)-1.12*Math.cos(yaw))
+        return free(target.x,target.z)
+      })
+      if(!open){pet.visible=false;return}
+      const gap=pet.position.distanceTo(target)
+      if(!pet.visible||gap>4||Math.abs(pet.position.y-ground)>.6||still)pet.position.copy(target)
+      pet.visible=true
+      const step=Math.min(1,dt*6/Math.max(.001,gap),1-Math.exp(-dt*5))
+      if(gap>.13)pet.position.lerp(target,step)
+      if(!free(pet.position.x,pet.position.z))pet.position.copy(target)
+      const facing=gap>.3?Math.atan2(target.x-pet.position.x,target.z-pet.position.z):Math.atan2(p.x-pet.position.x,p.z-pet.position.z)
+      pet.rotation.y=remoteYaw(pet.rotation.y,facing,still?1:dt)
+      friend.tick(dt,gap>.2,still)
+    }
+  }
+}
+
 function neighbor(scene,person,preview=false){
   const root=group(scene),body=group(root),head=group(body,0,1.42,0)
   const {coat,skin,hat}=appearance(person)
-  const scarf=person.actor%2?'#f3953a':'#ef4658'
+  const style=appearance(person),scarf=scarves[style.scarf]
+  const friend=companion(root,style.pet,scarf)
   build(body,b=>{
     b(0,.92,0,.49,.65,.34,coat)
     b(0,.615,0,.52,.094,.36,dark)
@@ -65,6 +140,14 @@ function neighbor(scene,person,preview=false){
       b(s*.099,.018,.2,.044,.055,.022,dark)
       b(s*.15,-.025,.2,.059,.028,.018,'#dc795e')
       b(s*.22,.027,.02,.055,.145,.31,dark)
+    }
+    if(style.glasses){
+      const frame=style.glasses===1?dark:gold
+      b(0,.02,.237,.086,.016,.018,frame)
+      for(const s of [-1,1])for(const a of [-1,1]){
+        b(s*.1,.02+.059*a,.236,.149,.015,.024,frame)
+        b(s*.1+.069*a,.02,.236,.014,.12,.021,frame)
+      }
     }
     b(0,-.074,.2,.078,.018,.018,dark)
     b(0,.22,0,.47,.21,.435,coat)
@@ -101,7 +184,7 @@ function neighbor(scene,person,preview=false){
   const label=preview?null:nameTag(person)
   if(label)root.add(label)
   root.traverse(o=>o.raycast=()=>{})
-  return {root,body,head,label,look:validLook(person.look)?person.look:person.actor%5,name:person.name,mayor:!!person.mayor,limbs,phase:0,track:null}
+  return {root,body,head,label,friend,look:validLook(person.look)?person.look:person.actor%5,name:person.name,mayor:!!person.mayor,limbs,phase:0,track:null}
 }
 
 export function photoAvatar(scene,person){return neighbor(scene,person,true)}
@@ -252,6 +335,11 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
           limb.rotation.x=-.3
         }
       }
+      if(p.friend){
+        p.friend.pet.visible=!passenger&&dist<19
+        p.friend.pet.rotation.y=body.rotation.y
+        p.friend.tick(dt,walk>.1,still)
+      }
       label.position.y=passenger?2.19:sit?1.99:2.14
     }
     breath.count=puffCount;breath.instanceMatrix.needsUpdate=true
@@ -273,12 +361,16 @@ export function outfitPicker(person,show,save){
   const options=(name,title,items,selected)=>`<fieldset><legend>${title}</legend>${items.map((item,i)=>
     `<label><input type="radio" name="${name}" value="${i}" ${i===selected?'checked':''} aria-label="${title} ${i+1}"><em ${item.startsWith('#')?'style="background:'+item+'"':''}>${item.startsWith('#')?'':item}</em></label>`
   ).join('')}</fieldset>`
-  const current=validLook(person.look)?person.look:person.actor%5
-  const read=f=>Number(f.get('coat'))+5*Number(f.get('tone'))+15*Number(f.get('hat'))
+  const style=appearance(person)
+  const current=validLook(person.look)?person.look>=100?(person.look-100)%45:person.look:person.actor%5
+  const read=f=>Number(f.get('coat'))+5*Number(f.get('tone'))+15*Number(f.get('hat'))+100+45*Number(f.get('scarf'))+225*Number(f.get('glasses'))+675*Number(f.get('pet'))
   show('کاراکتر من',`<div id="closet"><div id="mirror"></div><div>
     ${options('coat','پالتو',coats,current%5)}
     ${options('tone','رنگ پوست',tones,Math.floor(current/5)%3)}
     ${options('hat','کلاه',['منگوله','گربه‌ای','گوش‌دار'],Math.floor(current/15))}
+    ${options('scarf','شال',scarves,style.scarf)}
+    ${options('glasses','عینک',['بدون','مشکی','طلایی'],style.glasses)}
+    ${options('pet','همراه',['ندارم','گربه','خرگوش','هاسکی'],style.pet)}
     </div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
   const box=document.querySelector('#closet')
   if(!box)return
