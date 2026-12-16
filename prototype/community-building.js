@@ -27,7 +27,7 @@ export function pomegranateFacade(b){
     const spring=h*.54
     // Layered stepped pointed arch: limestone, turquoise mosaic, dark recess, warm glass.
     const archLayer=(width,bottom,height,depth,n,color)=>{
-      const count=15,dx=width/count
+      const count=9,dx=width/count
       for(let j=0;j<count;j++){
         const a=Math.abs((j+.5-count/2)/(count/2)),top=bottom+height*(.57+.43*Math.sqrt(1-a))
         draw(u+(j+.5-count/2)*dx,(bottom+top)/2,n,dx+.005,top-bottom,depth,color)
@@ -66,6 +66,13 @@ export function pomegranateFacade(b){
       for(const u of [3.65,7.85,12.25,16.55])pier(front,side*u,y)
       band(front,side*10.15,y+3.16,13.3)
       band(front,side*10.15,y+.42,13.3)
+      // Small flush lanterns provide warm accents without freestanding obstacles.
+      if(floor===0)for(const u of [7.85,12.25]){
+        const xx=side*u
+        front(xx,2.24,.115,.22,.46,.085,dark)
+        front(xx,2.24,.166,.14,.29,.035,'!#ffc775')
+        for(const yy of [2.05,2.43])front(xx,yy,.18,.27,.055,.095,bronze)
+      }
     }
     for(const draw of sides){
       for(const z of [18.2,22.5,26.8])window(draw,z,y+.80,2.36,2.08,false)

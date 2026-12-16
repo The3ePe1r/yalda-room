@@ -2119,7 +2119,7 @@ test('community architecture shares partition data with geometry and emits finit
   const code=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
   let count=0
   const context={...plan,...await import('./library-books.js'),wood:'#854035',dark:'#3b2030',gold:'#e49548',cream:'#ffda91',red:'#aa2138',blue:'#116477',snow:'#dce7ff',lamp(){},jewel(){},vase(){},arch(){},group:()=>({userData:{}}),build:(p,draw)=>draw((...a)=>{assert.ok(a.slice(0,6).every(Number.isFinite));assert.ok(a.slice(3,6).every(n=>n>0));assert.match(a[6],/^!?#[0-9a-f]{6}$/i);count++})}
-  runInNewContext(code.replace(/^import .*$/gm,'').replace('export function','function')+'\ncommunityBuilding({})',context)
+  runInNewContext(code.replace(/^import .*$/gm,'').replace(/export function/g,'function')+'\ncommunityBuilding({})',context)
   assert.ok(count>1400&&count<6500,'bounded detailed building geometry: '+count)
   assert.match(code,/for\(const w of COMMUNITY_WALLS\)/)
 })
