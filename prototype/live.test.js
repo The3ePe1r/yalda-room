@@ -1481,7 +1481,8 @@ test('mayor motion powers are authoritative only in public space',async()=>{
   assert.deepEqual(mayorMotion({z:8},stored),normalizePowers(stored))
   assert.equal(mayorMotion({z:3.34},stored),null)
   assert.equal(mayorMotion({z:8},null),null)
-  assert.deepEqual(mayorMotion({z:8},{fly:false,speed:1,jump:1}),normalizePowers({fly:false,speed:1,jump:1}))
+  const normal={fly:false,speed:1,jump:1}
+  assert.equal(mayorMotion({z:8},normal),normal)
 })
 
 test('mayor command API persists before acknowledgement and rehydrates from storage',async()=>{
