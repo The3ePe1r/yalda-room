@@ -5,26 +5,33 @@ const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#8243
 // Shallow exterior relief only: no new objects enter the existing door corridor,
 // interior, or roof deck. Local X is relative to COMMUNITY.x.
 export function pomegranateFacade(b){
-  const sandstone='#d7ad79',shadow='#67424a',brick='#ad6854',mortar='#76504b',tile='#147d80',navy='#263b62',gold='#e4b66c'
+  const sandstone='#a9563c',shadow='#3b2030',brick='#975044',mortar='#64323c',tile='#136e75',navy='#253451',gold='#e49548'
   const face=(axis,side,plane)=>(u,y,n,w,h,d,c)=>axis===0?b(u,y,plane+side*n,w,h,d,c):b(plane+side*n,y,u,d,h,w,c)
   const front=face(0,-1,15.84),rear=face(0,1,29.10),sides=[face(1,-1,-17.04),face(1,1,17.04)]
   const masonry=(draw,u,y,w,h)=>{
     draw(u,y+h/2,.035,w,h,.08,mortar)
-    const rows=Math.floor(h/.24),cols=Math.ceil(w/.70)
+    const rows=Math.floor(h/.32),cols=Math.ceil(w/.92)
     for(let j=0;j<rows;j++)for(let k=0;k<cols+1;k++){
       const left=Math.max(-w/2,-w/2+(k-(j%2)*.5)*w/cols),right=Math.min(w/2,-w/2+(k+1-(j%2)*.5)*w/cols)
-      if(right-left>.04)draw(u+(left+right)/2,y+.12+j*.24,.085,right-left-.025,.215,.055,[brick,'#bb795e','#985545','#c38a69'][(j*7+k*3)%4])
+      if(right-left>.04)draw(u+(left+right)/2,y+.16+j*.32,.085,right-left-.025,.295,.035,[brick,'#a45b48','#91483e','#a65e49'][(j*7+k*3)%4])
     }
   }
   const column=(draw,u,y,w=.62)=>{
-    draw(u,y+1.53,.20,w,2.64,.32,shadow)
-    for(let i=0;i<3;i++)draw(u+(i-1)*w*.27,y+1.53,.39,w*.22,2.48,.10,sandstone)
-    for(const [yy,ww,dd] of [[.13,1.48,.48],[.30,1.22,.39],[.45,1.04,.34],[2.65,1.06,.36],[2.79,1.28,.45],[2.94,1.52,.52]])draw(u,y+yy,.20,w*ww,.14,dd,sandstone)
-    draw(u,y+2.79,.46,w*.55,.08,.07,tile)
+    draw(u,y+1.53,.14,w*.78,2.78,.20,wood)
+    for(const k of [-1,1])draw(u+k*w*.25,y+1.53,.26,.055,2.58,.065,shadow)
+    draw(u,y+1.53,.28,.035,2.52,.025,gold)
+    for(const yy of [.17,.34,2.72,2.91]){
+      draw(u,y+yy,.19,w*1.05,.13,.28,shadow)
+      draw(u,y+yy+.035,.35,w*.96,.025,.025,gold)
+    }
+    for(let j=0;j<3;j++){
+      draw(u,y+1.12+j*.35,.30,w*.48,.25,.06,navy)
+      draw(u,y+1.12+j*.35,.35,w*.24,.14,.045,j===1?'#aa2138':tile)
+    }
   }
   const cornice=(draw,u,y,w)=>{
-    for(const [dy,h,n,d,c] of [[0,.14,.12,.23,shadow],[.12,.10,.20,.36,sandstone],[.23,.12,.27,.46,navy],[.34,.10,.30,.52,sandstone]])draw(u,y+dy,n,w,h,d,c)
-    for(let i=0;i<Math.floor(w/.65);i++)draw(u-w/2+.34+i*.65,y+.23,.53,.26,.075,.035,i%2?gold:tile)
+    for(const [dy,h,n,d,c] of [[0,.14,.12,.23,shadow],[.12,.10,.15,.25,wood],[.23,.12,.17,.29,navy],[.34,.10,.19,.33,wood]])draw(u,y+dy,n,w,h,d,c)
+    for(let i=0;i<Math.floor(w/.65);i++)draw(u-w/2+.34+i*.65,y+.23,.34,.19,.075,.035,i%3===0?gold:i%3===1?tile:'#aa2138')
   }
   const window=(draw,u,y,w=2.5,h=2.15)=>{
     draw(u,y+h*.45,.16,w,h*.90,.25,shadow)
@@ -34,13 +41,17 @@ export function pomegranateFacade(b){
     }
     draw(u,y+h*.42,.31,w-.24,h*.80,.12,sandstone)
     draw(u,y+h*.42,.39,w-.48,h*.72,.08,navy)
-    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#e6a759','#bd7747','#e8bd79','#568c98'][(i+j*3)%4])
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#e6a759','#aa2138','#e8bd79','#136e75'][(i+j*3)%4])
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++){
+      draw(u+(i-1.5)*(w-.60)/4,y+.23+j*h*.22,.47,.035,h*.18,.035,shadow)
+    }
     for(const k of [-1,1])draw(u+k*(w-.38)/2,y+h*.43,.47,.09,h*.78,.10,wood)
     draw(u,y+h*.43,.49,.075,h*.78,.10,wood)
     draw(u,y+h*.43,.49,w-.38,.075,.10,wood)
     for(let i=0;i<5;i++)draw(u+(i-2)*w*.13,y+h*.82,.36,w*.105,.12,.08,i%2?tile:gold)
     draw(u,y-.055,.25,w+.30,.12,.48,sandstone)
     draw(u,y-.15,.17,w+.12,.07,.30,shadow)
+    for(let i=0;i<7;i++)draw(u+(i-3)*w*.12,y-.055,.50,.085,.045,.025,i%2?tile:gold)
   }
   for(const f of [0,1]){
     const y=f*3.4
@@ -68,6 +79,16 @@ export function pomegranateFacade(b){
     for(let j=0;j<9;j++)front(side*2.99,.60+j*.24,.51,.22,.15,.07,j%2?gold:tile)
     front(side*3.75,2.2,.55,.30,.55,.24,shadow)
     front(side*3.75,2.2,.70,.19,.33,.06,'!#ffc775')
+  }
+  // Pixel mosaic: pomegranate crown, fruit and individual seeds.
+  for(const side of [-1,1]){
+    const u=side*3.1
+    front(u,5.08,.40,.65,.82,.08,navy)
+    for(let j=0;j<5;j++)for(let i=0;i<5;i++){
+      if((i===0||i===4)&&(j===0||j===4))continue
+      front(u+(i-2)*.095,4.99+j*.095,.46,.087,.087,.035,(i+j)%3===0?'#e49548':'#aa2138')
+    }
+    for(let i=0;i<3;i++)front(u+(i-1)*.12,5.47,.46,.075,.10,.035,tile)
   }
   window(front,0,3.93,4.2,2.45)
   cornice(front,0,6.40,6.5)
