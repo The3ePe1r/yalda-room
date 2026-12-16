@@ -720,5 +720,13 @@ body.photo #ownDoorButton,body.placing #ownDoorButton,body:has(#menu:not([hidden
 #gameDialog[data-panel="emotes"]{width:min(560px,94vw)}
 .emote-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px;padding:7px 4px}
 .emote-grid button span{border:0;background:none;box-shadow:none;padding:0;line-height:1.3}
-.emote-grid .emote-icon{font-size:23px;line-height:1.15}
+.emote-grid .emote-icon{width:30px;height:30px;flex:none;color:#edc58b;pointer-events:none}
+.emote-grid button{background:linear-gradient(155deg,#473044,#281d30);border:1px solid #e8b77a55;border-radius:12px;box-shadow:0 2px 0 #170f22;transition:background .15s,border-color .15s,transform .15s}
+.emote-grid button:hover,.emote-grid button:focus-visible{background:#503b4a;border-color:#efc586}
+.emote-grid button:active{transform:scale(.97)}
+.emote-grid button[data-emote="heart"] .emote-icon{color:#ef9a9e}
+.emote-grid button[data-emote="shiver"] .emote-icon{color:#9ed4e4}
+.emote-grid button[data-emote="cry"] .emote-icon{color:#b4c9ed}
+.emote-grid button[data-emote="angry"] .emote-icon{color:#eaa18c}
+@media(prefers-reduced-motion:reduce){.emote-grid button{transition:none}}
 @media(max-height:420px){.emote-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.emote-grid button{min-height:54px}}

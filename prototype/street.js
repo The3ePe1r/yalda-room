@@ -95,10 +95,10 @@ export function scenerySlots(center){
 
 // Shared catalog: UI, presence validation and avatar animation agree on IDs.
 export const EMOTES=Object.freeze({
-  wave:'👋 دست تکون دادن',dance:'♫ رقصیدن',laugh:'😄 خندیدن',bow:'🙇 سلام کردن',sit:'🪑 نشستن',
-  clap:'👏 دست زدن',cheer:'🙌 تشویق',heart:'🫶 قلب',salute:'🫡 احترام نظامی',
-  shrug:'🤷 نمی‌دونم',facepalm:'🤦 ای بابا!',cry:'😢 گریه',angry:'😠 عصبانیت',
-  shiver:'🥶 لرزیدن',think:'🤔 فکر کردن',dab:'😎 دَب',party:'🎉 شادی و جشن'
+  wave:'دست تکون دادن',dance:'رقصیدن',laugh:'خندیدن',bow:'سلام کردن',sit:'نشستن',
+  clap:'دست زدن',cheer:'تشویق',heart:'قلب ساختن',salute:'احترام نظامی',
+  shrug:'نمی‌دونم',facepalm:'ای بابا!',cry:'گریه',angry:'عصبانیت',
+  shiver:'لرزیدن',think:'فکر کردن',dab:'دَب',party:'شادی و جشن'
 })
 export function extraEmotePose(kind,t,sit=false){
   const sin=Math.sin

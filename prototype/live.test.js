@@ -1538,3 +1538,17 @@ test('expanded emote catalog is validated and replicated with distinct avatar po
   assert.equal(hidden.rows[0].emote,undefined)
   for(const kind of ['__proto__','constructor','invalid'])assert.equal(updatePresence([],{actor:1,name:'A'},{x:0,z:6,yaw:0,emote:kind},10000).rows[0].emote,undefined)
 })
+
+
+test('all emotes use unique vector icons and plain text labels',async()=>{
+  const {EMOTES}=await import('./street.js')
+  const {readFileSync}=await import('node:fs')
+  const source=readFileSync(new URL('./ui.js',import.meta.url),'utf8')
+  const match=source.match(/const emoteIcons=Object\.freeze\(([^\n]+)\)/)
+  assert.ok(match)
+  const icons=JSON.parse(match[1])
+  assert.deepEqual(Object.keys(icons).sort(),Object.keys(EMOTES).sort())
+  assert.equal(new Set(Object.values(icons)).size,17)
+  for(const [id,label] of Object.entries(EMOTES)){assert.match(icons[id],/<(?:path|circle) /);assert.doesNotMatch(label,/\p{Extended_Pictographic}/u)}
+  assert.ok(source.includes('emoteIcon(id)'))
+})
