@@ -19,7 +19,7 @@ export function normalizePowers(value={}){
 }
 export function mayorMotion(position,powers){
   if(!powers||!Number.isFinite(position?.z)||position.z<3.35)return null
-  return normalizePowers(powers)
+  return powers
 }
 function mayorAccount(world){return world.find(isMayor)}
 function config(world){return mayorAccount(world)?.townSettings||{}}
