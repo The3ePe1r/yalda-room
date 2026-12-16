@@ -1,4 +1,5 @@
 import {taxiPassengerPose} from './city.js'
+import {remotePosition,remoteSnapshot,remoteYaw} from './remote-motion.js'
 import {extraEmotePose} from './street.js'
 import {appearance,coats,tones,validLook} from './appearance.js'
 import * as T from './three.module.js'
@@ -99,13 +100,14 @@ function neighbor(scene,person,preview=false){
   const label=preview?null:nameTag(person)
   if(label)root.add(label)
   root.traverse(o=>o.raycast=()=>{})
-  return {root,body,head,label,look:validLook(person.look)?person.look:person.actor%5,name:person.name,mayor:!!person.mayor,limbs,goal:new T.Vector3(),phase:0}
+  return {root,body,head,label,look:validLook(person.look)?person.look:person.actor%5,name:person.name,mayor:!!person.mayor,limbs,phase:0,track:null}
 }
 
 export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0){
   const peers=new Map()
   function update(players,offset){
-    for(const [id,p] of peers)if(!players.some(a=>a.actor===id)){
+    const now=performance.now(),ids=new Set(players.map(a=>a.actor))
+    for(const [id,p] of peers)if(!ids.has(id)){
       disposeTag(p.label)
       discard(p.root)
       peers.delete(id)
@@ -114,12 +116,13 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       const fresh=!peers.has(info.actor)
       if(fresh)peers.set(info.actor,neighbor(scene,info))
       let p=peers.get(info.actor)
+      if(p.track&&p.track.home===(info.home??null)&&info.at<p.track.at)continue
       if(p.look!==(validLook(info.look)?info.look:info.actor%5)){
         const next=neighbor(scene,info)
         next.root.position.copy(p.root.position)
         next.root.rotation.copy(p.root.rotation)
         disposeTag(p.label);discard(p.root)
-        p={...p,...next,phase:p.phase,goal:p.goal}
+        p={...p,...next,phase:p.phase,track:p.track,angle:p.angle}
         peers.set(info.actor,p)
       }
       if(p.name!==info.name||p.mayor!==!!info.mayor){
@@ -129,11 +132,14 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
         p.name=info.name;p.mayor=!!info.mayor
       }
       p.home=info.home??null
-      p.goal.set(p.home==null?info.x-offset:info.x,0,info.z)
-      if(fresh||p.goal.distanceTo(p.root.position)>12)p.root.position.copy(p.goal)
+      const track=remoteSnapshot(p.track,info,now)
+      if(!track)continue
+      p.track=track
+      if(fresh||!track.duration){const pos=remotePosition(track,now);p.root.position.set(pos.x-(p.home==null?offset:0),0,pos.z)}
       if(!fresh&&info.jump&&info.jump!==p.jump)p.air=.66
       p.jump=info.jump
       p.angle=info.yaw+Math.PI
+      if(fresh)p.body.rotation.y=p.angle
       p.seated=info.seated
       p.actor=info.actor;p.taxi=info.taxi??null
       p.elevation=info.mayor&&Number.isFinite(info.elevation)?Math.max(0,Math.min(5.41,info.elevation)):0
@@ -147,22 +153,24 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
     }
   }
   function tick(dt,still){
+    const now=performance.now(),offset=currentOffset()
     for(const p of peers.values()){
-      const {root,goal,body,head,limbs,label}=p
+      const {root,body,head,limbs,label}=p
+      if(!p.track)continue
       const passenger=p.taxi&&taxiPassengerPose(p.taxi,taxiPose(p.actor,p.taxi.id))
-      const gap=root.position.distanceTo(goal)
-      if(passenger)root.position.set(passenger.x-currentOffset(),0,passenger.z)
-      else root.position.lerp(goal,still?1:1-Math.exp(-dt*2.7))
+      const pos=remotePosition(p.track,now),x=pos.x-(p.home==null?offset:0)
+      const gap=Math.hypot(x-root.position.x,pos.z-root.position.z)
+      if(passenger)root.position.set(passenger.x-offset,0,passenger.z)
+      else root.position.set(x,root.position.y,pos.z)
       p.air=Math.max(0,(p.air||0)-dt)
       root.position.y=passenger?0:p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air)
       const dist=root.position.distanceTo(camera.position)
-      root.visible=p.home==null
-        ?camera.position.z>=3.35&&dist>1.65
-        :camera.position.z<3.35&&dist>1.2
+      const close=Math.hypot(root.position.x-camera.position.x,root.position.z-camera.position.z)<.32
+      root.visible=!close&&(p.home==null?camera.position.z>=3.35:camera.position.z<3.35)
       label.visible=dist<15
       label.position.y=p.seated?1.99:2.14
       label.material.opacity=dist>12?Math.max(0,(15-dist)/3):1
-      body.rotation.y=passenger?passenger.yaw:p.angle
+      body.rotation.y=passenger?passenger.yaw:remoteYaw(body.rotation.y,p.angle,dt)
       p.emoteTime=Math.max(0,(p.emoteTime||0)-dt)
       const emote=p.emoteTime>0&&!passenger?p.emote:null
       p.throwTime=Math.max(0,(p.throwTime||0)-dt)
@@ -174,7 +182,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       head.rotation.set(0,0,0)
       const extra=extraEmotePose(emote,still?1:t,sit)
       if(extra){body.rotation.x=extra.bodyX;body.rotation.z=extra.bodyZ;body.position.y+=extra.lift;head.rotation.x=extra.headX;head.rotation.z=extra.headZ}
-      const walk=still||sit?0:passenger?.inside>0?.45:Math.min(1,gap*3)
+      const walk=still||sit?0:passenger?.inside>0?.45:Math.min(1,gap/Math.max(.016,dt)*.24)
       p.phase+=dt*9
       if(emote==='dance'&&!sit){
         body.rotation.z=.12*Math.sin(t*8)
@@ -207,7 +215,13 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       label.position.y=passenger?2.19:sit?1.99:2.14
     }
   }
-  return {tick,update}
+  function rebase(delta){
+    for(const [id,p] of peers){
+      if(p.home==null)p.root.position.x+=delta
+      else{disposeTag(p.label);discard(p.root);peers.delete(id)}
+    }
+  }
+  return {tick,update,rebase}
 }
 
 

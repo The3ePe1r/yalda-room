@@ -266,7 +266,8 @@ function neighborhood(data){
       camera.userData.seat.origin.x+=delta
       camera.userData.seat.target.x+=delta
     }
-    showNeighbors([])
+    people.rebase(delta)
+    snowPeers=snowPeers.filter(p=>p.home==null)
     center=undefined
   }
   ownHomeX.value=Number.isFinite(layout.origin)?layout.origin*10-offset:-1e8
@@ -332,9 +333,11 @@ export function confirmCampSeat(requested,granted){
   camera.rotation.set(-.09,seat.yaw,0,'YXZ')
   return true
 }
+let presenceStarted=false
 export function presencePosition(home){
   const {x,z}=camera.position
-  if(!layout||paused()||document.hidden){pendingCampSeat=null;if(camera.userData.seat?.campSeat)camera.userData.seat.leaving=true;return null}
+  if(!paused()&&layout&&!document.hidden)presenceStarted=true
+  if(!layout||!presenceStarted||document.hidden){pendingCampSeat=null;if(camera.userData.seat?.campSeat)camera.userData.seat.leaving=true;return null}
   const active=camera.userData.seat
   if(active?.campSeat&&active.leaving&&pendingCampSeat===active.campSeat)pendingCampSeat=null
   const candidate=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat

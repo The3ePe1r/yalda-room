@@ -1050,6 +1050,7 @@ if(hosted){
       pendingSnow=null
       packSnow(false)
       scope=current
+      showNeighbors([])
       updateComposer()
       if(chatPanel.open)renderHistory(true)
     }
@@ -1085,7 +1086,7 @@ if(hosted){
     showNeighbors([])
   }
   async function presence(){
-    if(!state||busy)return
+    if(!state||busy||document.hidden)return
     const current=refreshScope()
     const location=presencePosition(state.home)
     const outdoors=!!outsidePosition()
@@ -1151,7 +1152,9 @@ if(hosted){
       }
       if(sentSnow&&pendingSnow===sentSnow){pendingSnow=null;note('پرتاب برای بقیه تأیید نشد.')}
       if(err.status===403&&state&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
-      if(Date.now()-last>12000&&!chat){cancelUnconfirmedCampSeat();clearStreet()}
+      // A lost response is not a departure. Keep the last authoritative scene;
+      // the next successful snapshot removes players who actually left.
+      if(Date.now()-last>12000&&!chat){cancelUnconfirmedCampSeat();voice.stop()}
     }finally{busy=false}
   }
   setInterval(()=>{
@@ -1176,6 +1179,7 @@ if(hosted){
   }
   document.addEventListener('taxiChanged',publishTaxi)
   document.addEventListener('campSeatChanged',publishTaxi)
-  setInterval(presence,1600)
+  // One request at a time; faster movement snapshots without piling up requests.
+  setInterval(presence,900)
   document.addEventListener('visibilitychange',presence)
 }

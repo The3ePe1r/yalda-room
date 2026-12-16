@@ -73,7 +73,7 @@ export function updatePresence(rows,player,input,now){
     JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
   const save=changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
-  const players=visibleOthers.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<42)
+  const players=visibleOthers.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<48)
     .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,voiceMic,...p})=>{
       const audible=canTalk({voice,voiceMic})&&distance(p)<18&&voice
       return {...p,snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
