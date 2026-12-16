@@ -1227,7 +1227,7 @@ test('both square fires and the camp use the same batched detailed fire and actu
   const v=read('./village.js'),m=read('./models.js'),f=v.slice(v.indexOf('function campScene('),v.indexOf('export function landscape'))
   assert.match(v,/SQUARE_FIRES\.map\(camp=>campScene/)
   assert.match(v,/const fire=campScene\(land,\{x:c.x,z:c.z-2,kind:'rug',seats:\[\],large:true\}/)
-  assert.match(f,/new T\.InstancedMesh\(geometry,material,flameCount\)/)
+  assert.match(f,/new T\.InstancedMesh\(hearthShape,hearthFire,flameCount\)/)
   assert.match(f,/new T\.InstancedMesh\(geometry,material,sparkCount\)/)
   assert.match(f,/mist\(root,smokeCount/)
   assert.match(f,/smoke\.count=t\?smokeCount:0/)
@@ -2324,4 +2324,13 @@ test('community facade closes both entry jamb gaps and snowfall stays above roof
  let roof=0,hidden=0
  for(let i=0;i<4000;i++){const p=ctx.snowflakePose(i,12,55,22,0,{},.5);if(Math.abs(p.x-55)<17.55&&p.z>15.65&&p.z<29.35){assert.ok(p.y<0||p.y>=6.95);if(p.y>=6.95)roof++;else hidden++}}
  assert.ok(roof>0&&hidden>0)
+})
+
+test('snowball contacts the snow at the exact arc endpoint',async()=>{
+  const {snowballPath}=await import('./street.js')
+  for(const pitch of [-.5,0,.23]){
+    const p=snowballPath(0,8,-Math.PI/2,pitch)
+    assert.ok(Math.abs(p.endY-.08)<1e-6)
+    assert.ok(Math.abs(p.y+p.vy*p.duration-7*p.duration**2-p.endY)<1e-6)
+  }
 })

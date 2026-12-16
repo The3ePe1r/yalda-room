@@ -1,3 +1,5 @@
+import {servingHand} from './models.js'
+import {mist} from './effects.js'
 import {ticker} from './tehran.js'
 import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,COMMUNITY_TEA,communityGround,communityRoomAt,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
 import {crowd,photoAvatar} from './people.js'
@@ -368,70 +370,125 @@ export function cancelUnconfirmedCampSeat(){
     pendingCampSeat=null
   }
 }
-// Reusable particle meshes; projectiles use world coordinates so a room
-// origin change cannot move a snowball to another house.
-const snowGeometry=new T.IcosahedronGeometry(.115,1)
-const snowMaterial=new T.MeshBasicMaterial({color:0xe9f4ff})
-const snowEffects=[]
-let packedSnow=false
-const snowHand=group(0,0,0)
-const heldSnow=new T.Mesh(snowGeometry,snowMaterial)
-heldSnow.scale.setScalar(1.25)
+// Fixed pools for powder and fragments, shared by local and remote throws.
+const snowGeometry=new T.IcosahedronGeometry(.106,2)
+const vertices=snowGeometry.attributes.position
+const frost=[]
+for(let i=0;i<vertices.count;i++){
+  const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i)
+  const grain=Math.sin(x*147+y*105)*Math.cos(z*185)
+  const k=1+.047*grain,light=.5+4*y-1.6*x+.08*grain
+  vertices.setXYZ(i,x*k,y*k,z*k)
+  frost.push(.48+.5*light,.65+.34*light,.88+.12*light)
+}
+snowGeometry.setAttribute('color',new T.Float32BufferAttribute(frost,3))
+const snowMaterial=new T.MeshBasicMaterial({vertexColors:true})
+const snowEffects=[],particle=new T.Object3D()
+const fragments=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial({color:'#e4f2ff'}),40*20)
+const powder=mist(scene,40*6,'#ddeaff',.35)
+fragments.frustumCulled=false
+fragments.raycast=()=>{}
+fragments.count=powder.count=0
+scene.add(fragments)
+const snowHand=group(0,0,0),heldSnow=new T.Mesh(snowGeometry,snowMaterial)
+const palmLayer=group(0,0,0)
+const palm=servingHand(palmLayer,camera)
+heldSnow.position.y=.083
 snowHand.add(heldSnow)
 snowHand.visible=false
-snowHand.traverse(o=>o.raycast=()=>{})
-export function setPackedSnow(value){packedSnow=!!value;snowHand.visible=false}
-export function playSnowball(shot){
-  if(!shot||!Number.isFinite(shot.duration)||shot.duration<=0||shot.duration>1.2)return
-  if(snowEffects.length>=40){const old=snowEffects.shift();old.root.removeFromParent()}
-  const root=group(0,0,0)
+heldSnow.raycast=()=>{}
+let packedSnow=false,packing=0,releaseTime=0
+export function setPackedSnow(value){
+  packedSnow=!!value
+  if(value)packing=0
+}
+export function playSnowball(shot,local=false,impact=null){
+  if(!shot||!Number.isFinite(shot.duration)||shot.duration<=0||shot.duration>1.201)return
+  if(snowEffects.length>=40)snowEffects.shift().ball.removeFromParent()
   const ball=new T.Mesh(snowGeometry,snowMaterial)
-  root.add(ball)
-  const pieces=Array.from({length:10},(_,i)=>{
-    const mesh=new T.Mesh(snowGeometry,snowMaterial)
-    mesh.scale.setScalar(.23+(i%3)*.10)
-    mesh.visible=false
-    root.add(mesh)
-    return mesh
-  })
-  root.traverse(o=>o.raycast=()=>{})
-  snowEffects.push({root,ball,pieces,shot,age:0})
+  ball.visible=false
+  ball.raycast=()=>{}
+  scene.add(ball)
+  snowEffects.push({ball,shot,local,impact,age:prefs.motion?-.18:0})
 }
 export function throwSnowball(){
   const pos=outsidePosition()
   if(!pos||communityInterior(pos.x,pos.z)||seated()||table.busy||tea.busy||delivery.placing)return null
   const pitch=camera.rotation.x
   const shot=snowballPath(pos.x,pos.z,pos.yaw,pitch,snowPeers)
-  playSnowball(shot)
+  playSnowball(shot,true)
+  releaseTime=prefs.motion?.46:0
   setPackedSnow(false)
   return {pitch,yaw:pos.yaw}
 }
 function tickSnow(dt){
-  snowHand.visible=packedSnow&&!!outsidePosition()
-  if(snowHand.visible){
-    snowHand.position.set(.32,-.28,-.63).applyQuaternion(camera.quaternion).add(camera.position)
+  packing=Math.min(1,packing+dt*3.6)
+  releaseTime=Math.max(0,releaseTime-dt)
+  const motion=prefs.motion
+  const draw=(packedSnow||releaseTime>0)&&!!outsidePosition()&&!tea.busy&&!table.busy&&!delivery.placing&&!seated()
+  snowHand.visible=draw&&(!releaseTime||releaseTime>.28)
+  if(draw){
+    const t=.46-releaseTime
+    const load=motion?1-T.MathUtils.smoothstep(packing,0,1):0
+    const reach=releaseTime?T.MathUtils.smoothstep(t,.055,.21):0
+    const lower=releaseTime?T.MathUtils.smoothstep(t,.21,.46):0
+    const wind=releaseTime?Math.sin(Math.PI*Math.min(1,t/.16)):0
+    snowHand.position.set(.236+.06*wind-.17*reach,-.248-.29*load-.09*wind+.13*reach-.62*lower,-.62+.1*wind-.19*reach)
+      .applyQuaternion(camera.quaternion).add(camera.position)
     snowHand.quaternion.copy(camera.quaternion)
-  }
+    heldSnow.scale.setScalar(.96-.22*load)
+    heldSnow.rotation.x=-load*1.6
+    palm(snowHand,1,.62*(1-reach),.068,1.45)
+  }else palm(snowHand,0)
+  let chips=0,fog=0
   for(let i=snowEffects.length-1;i>=0;i--){
-    const effect=snowEffects[i],{root,ball,pieces,shot}=effect
+    const effect=snowEffects[i],{ball,shot}=effect
     effect.age+=dt
-    const t=Math.min(effect.age,shot.duration),burst=effect.age-shot.duration
-    root.visible=camera.position.z>=3.35
+    const t=effect.age,burst=t-shot.duration
+    const outside=camera.position.z>=3.35
+    ball.visible=outside&&t>=0&&burst<0
+    if(t<0)continue
     if(burst<0){
-      root.position.set(shot.x+shot.vx*t-offset,Math.max(.08,shot.y+shot.vy*t-7*t*t),shot.z+shot.vz*t)
-      ball.rotation.x+=dt*8
-    }else{
-      root.position.set(shot.endX-offset,shot.endY,shot.endZ)
-      ball.visible=false
-      pieces.forEach((p,j)=>{
-        const a=j*2.399
-        p.visible=true
-        p.position.set(Math.sin(a)*burst*(.8+j%3*.38),Math.max(-shot.endY,.7*burst-2.4*burst*burst),Math.cos(a)*burst*(.8+j%3*.38))
-        p.scale.setScalar((.23+j%3*.10)*Math.max(0,1-burst/.45))
-      })
+      const blend=1-T.MathUtils.smoothstep(t,0,Math.min(.24,shot.duration))
+      const speed=Math.hypot(shot.vx,shot.vz)||1
+      const forward=Math.min(effect.local?.76:.32,shot.duration*speed*.52)*blend
+      ball.position.set(shot.x-offset+shot.vx*(t+forward/speed)-shot.vz*.066*blend/speed,
+        Math.max(.09,shot.y+shot.vy*t-7*t*t+blend*(.20+forward*(shot.vy-2)/speed)),
+        shot.z+shot.vz*(t+forward/speed)+shot.vx*.066*blend/speed)
+      ball.rotation.x=t*10
+      ball.scale.setScalar(1-.32*blend)
+      continue
     }
-    if(burst>.48){root.removeFromParent();snowEffects.splice(i,1)}
+    const x=shot.endX-offset,y=shot.endY,z=shot.endZ
+    if(!effect.done){
+      effect.done=true
+      if(outside&&Math.hypot(x-camera.position.x,z-camera.position.z)<14){
+        document.dispatchEvent(new CustomEvent('gameSound',{detail:'snowBurst'}))
+        effect.impact?.()
+      }
+    }
+    if(burst>.64){ball.removeFromParent();snowEffects.splice(i,1);continue}
+    if(!outside||Math.abs(x-camera.position.x)>36)continue
+    const fade=1-T.MathUtils.smoothstep(burst,.12,.64)
+    for(let j=0;j<(motion?20:5);j++){
+      const a=j*2.39996,r=(motion?burst:.05)*(.45+(j%7)*.32)
+      const h=motion?(1+j%5*.53)*burst-5.8*burst*burst:0
+      particle.position.set(x+Math.sin(a)*r,Math.max(.024,y+h),z+Math.cos(a)*r)
+      particle.scale.setScalar((.024+j%4*.009)*fade)
+      particle.updateMatrix()
+      fragments.setMatrixAt(chips++,particle.matrix)
+      if(j<6&&motion){
+        particle.position.y=Math.max(.08,y)+burst*.37
+        particle.scale.setScalar(.08+burst*.51)
+        particle.updateMatrix()
+        powder.geometry.attributes.density.setX(fog,fade)
+        powder.setMatrixAt(fog++,particle.matrix)
+      }
+    }
   }
+  fragments.count=chips;powder.count=fog
+  if(chips)fragments.instanceMatrix.needsUpdate=true
+  if(fog)powder.instanceMatrix.needsUpdate=powder.geometry.attributes.density.needsUpdate=true
 }
 
 function directions(tile,at){
@@ -931,6 +988,7 @@ function renderGroupPhoto(){
   photoCamera.lookAt(anchor.x,anchor.y,anchor.z)
   photoCamera.updateMatrixWorld()
   const snowVisible=snowHand.visible
+  palmLayer.visible=false
   snowHand.visible=false
   try{
     drawWorld(prefs.quality,photoCamera)
@@ -946,7 +1004,7 @@ function renderGroupPhoto(){
         snapshot.toBlob(blob=>blob?job.resolve({blob,selfIncluded:true}):job.reject(Error('ساخت فایل عکس ناموفق بود.')),'image/png')
       }catch(e){job.reject(e)}
     }
-  }finally{snowHand.visible=snowVisible}
+  }finally{snowHand.visible=snowVisible;palmLayer.visible=true}
 }
 let last=0
 let elapsed=0,painted=false

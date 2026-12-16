@@ -1,3 +1,4 @@
+import {flame} from './effects.js'
 import {group,build,dark,wood,gold,cream,red,blue,vase} from './models.js'
 import {slotById,FURNITURE} from './home-layout.js'
 export function drawFurniture(kind,b){
@@ -31,7 +32,7 @@ export function drawFurniture(kind,b){
     for(let i=0;i<4;i++){const y=.027+i*.052;b(0,y,0,.31-i*.013,.048,.22,[blue,red,wood,'#795b92'][i],0,i*.09);b(0,y,.102,.26-i*.012,.029,.018,cream,0,i*.09)}
   }else if(kind==='candle'){
     b(0,.02,0,.22,.04,.22,gold);b(0,.13,0,.12,.20,.12,'#f1ccac');b(0,.24,0,.019,.035,.019,dark)
-    b(0,.285,0,.048,.065,.048,'!#ffae46');b(0,.30,0,.025,.04,.025,'!#fff0a7')
+
   }else if(kind==='cushion'){
     b(0,.07,0,.49,.14,.49,wood);b(0,.22,0,.54,.23,.54,'#8e5688');b(0,.35,0,.49,.045,.49,'#c287b3')
     for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)if((x+z)%2===0)b(x*.09,.379,z*.09,.025,.014,.025,gold)
@@ -63,6 +64,7 @@ export function renderHomeDecor(root,items){
     const p=group(root,s.x,s.y,s.z,s.zone==='wall'?Math.PI:item.rotation*Math.PI/2)
     if(s.zone==='wall')p.rotation.z=item.rotation*Math.PI/2
     build(p,b=>drawFurniture(item.kind,b))
+    if(item.kind==='candle')flame(p,0,.247,0,.109,.024)
     p.traverse(o=>{o.raycast=()=>{}})
   }
 }

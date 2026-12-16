@@ -1090,6 +1090,7 @@ if(hosted){
   }
   function snowAction(){
     if(!outsidePosition()||dialog.open||delivery.placing||seated())return
+    if(held)return note("اول هدیه رو بذار کنار.")
     if(pendingSnow||performance.now()-lastSnow<1100)return
     if(!packed){packSnow(true);play('snow');note('گلوله آماده‌ست؛ نشانه بگیر و دوباره بزن.');return}
     const shot=throwSnowball()
@@ -1097,7 +1098,7 @@ if(hosted){
     packSnow(false)
     lastSnow=performance.now()
     pendingSnow={id:crypto.randomUUID(),pitch:shot.pitch,yaw:shot.yaw}
-    play('snow')
+    play('snowThrow')
     presence()
   }
   snowButton.onpointerdown=e=>{if(e.button===0){e.preventDefault();snowAction()}}
@@ -1327,8 +1328,7 @@ if(hosted){
         if(seenSnow.has(key))continue
         seenSnow.add(key)
         setTimeout(()=>seenSnow.delete(key),15000)
-        playSnowball(shot)
-        if(shot.target===state.actor){play('snow');note('یه گلوله برفی بهت خورد!')}
+        playSnowball(shot,false,shot.target===state.actor?()=>note('یه گلوله برفی بهت خورد!'):null)
       }
       for(const player of data.players)for(const m of player.messages||[]){
         const key=player.actor+'-'+(m.id||m.at)

@@ -53,12 +53,13 @@ export function snowballPath(x,z,yaw,pitch,players=[]){
   const angle=Math.max(-.55,Math.min(.65,pitch))
   const vx=-Math.sin(yaw)*10*Math.cos(angle),vz=-Math.cos(yaw)*10*Math.cos(angle)
   const vy=2+10*Math.sin(angle),y=1.35
+  const landing=(vy+Math.sqrt(vy*vy+28*(y-.08)))/14
   let duration=.05,target=null,endX=x,endZ=z,endY=y
-  for(let i=1;i<=24;i++){
-    const t=i*.05,px=x+vx*t,pz=z+vz*t,py=y+vy*t-7*t*t
+  for(let i=1;i<=60;i++){
+    const t=Math.min(i*.02,landing),px=x+vx*t,pz=z+vz*t,py=y+vy*t-7*t*t
     if(!outdoorWalkable(px,pz)||communityInterior(px,pz))break
     duration=t;endX=px;endZ=pz;endY=Math.max(.08,py)
-    if(py<=.08)break
+    if(t>=landing)break
     if(t>=.1&&py<1.95){
       const hit=players.find(p=>p.home==null&&Math.hypot(p.x-px,p.z-pz)<.56)
       if(hit){target=hit.actor;break}

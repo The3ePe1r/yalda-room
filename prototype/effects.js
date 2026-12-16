@@ -5,7 +5,9 @@ import {clock} from './lighting.js'
 const outline=[[0,0],[.54,.026],[.9,.12],[1,.23],[.96,.31],[.82,.45],
   [.56,.6],[.34,.73],[.19,.84],[.11,.92],[0,1]]
 const drop=new T.LatheGeometry(outline.map(p=>new T.Vector2(...p)),16)
-const fire=new T.ShaderMaterial({
+// The hearth uses one batch of curved tongues. Candles share the same shader.
+export const hearthShape=new T.LatheGeometry(outline.map(p=>new T.Vector2(...p)),9)
+export const fire=new T.ShaderMaterial({
   uniforms:{time:clock},transparent:true,depthWrite:false,
   vertexShader:`
     uniform float time;
@@ -14,22 +16,37 @@ const fire=new T.ShaderMaterial({
       vec3 p=position;
       h=p.y;
       float phase=dot(modelMatrix[3].xz,vec2(23.,17.));
-      float a=8.*time+phase;
-      p.x+=h*h*(.62*sin(a+4.*h)+.32*sin(a*1.83-h));
-      p.z+=.24*h*h*cos(a*1.2+h);
-      p.y*=1.+.085*sin(a*1.31)+.052*cos(a*2.7);
-      vec4 v=modelViewMatrix*vec4(p,1.);
-      edge=abs(dot(normalize(normalMatrix*normal),normalize(-v.xyz)));
+      float gust=.5;
+      mat4 basis=modelViewMatrix;
+      #ifdef USE_INSTANCING
+        basis*=instanceMatrix;
+        phase+=float(gl_InstanceID)*2.39996;
+        gust=1.05;
+      #endif
+      float a=phase+time*(5.6+1.4*cos(phase));
+      float curl=sin(a-5.3*h)+.38*sin(1.81*a-9.2*h);
+      p.xz*=1.+gust*.16*curl;
+      p.x+=gust*h*h*curl;
+      p.z+=gust*.58*h*h*cos(a*1.24-4.*h);
+      p.y*=1.+gust*(.16*sin(a*1.31)+.063*cos(a*2.7));
+      vec4 v=basis*vec4(p,1.);
+      // Project the eye direction back into the unscaled flame.
+      mat3 axes=mat3(basis);
+      vec3 scale2=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
+      edge=abs(dot(normal,normalize((-v.xyz*axes)/max(scale2,vec3(.0000001)))));
       gl_Position=projectionMatrix*v;
     }`,
   fragmentShader:`
     varying float h,edge;
     void main(){
-      float hot=smoothstep(.18,.84,edge-.94*h);
-      vec3 c=mix(vec3(1.,.09,.006),vec3(1.,.42,.022),smoothstep(.0,.7,edge-.53*h));
-      c=mix(c,vec3(1.,.99,.64),hot);
-      c=mix(vec3(.32,.33,1.),c,smoothstep(.0,.17,h));
-      gl_FragColor=vec4(c,(.36+.63*smoothstep(0.,.42,edge))*(1.-smoothstep(.72,1.,h)));
+      float core=edge*(1.-h*.8);
+      vec3 c=mix(vec3(1.,.049,.003),vec3(1.,.41,.016),smoothstep(.06,.61,core));
+      c=mix(c,vec3(1.,.96,.6),smoothstep(.48,.84,core));
+      #ifndef USE_INSTANCING
+        c=mix(vec3(.21,.32,.94),c,smoothstep(.02,.18,h));
+      #endif
+      float opacity=smoothstep(.02,.68,edge)*(1.-smoothstep(.46,1.,h));
+      gl_FragColor=vec4(c,opacity*.94);
       #include <colorspace_fragment>
     }`
 })

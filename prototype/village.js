@@ -1,4 +1,4 @@
-import {mist} from './effects.js'
+import {mist,hearthShape,fire as hearthFire} from './effects.js'
 import {communityBuilding} from './community-building.js'
 import {COMMUNITY,communityPlot} from './community.js'
 import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
@@ -414,12 +414,11 @@ export function campfireParticle(kind,i,count,t,seed=0){
   if(kind==='flame'){
     const layer=Math.min(3,Math.floor(i/count*4)),rank=mod(i*.618034+.37)
     const radius=[.245,.18,.108,.052][layer]*(.45+.55*rank)
-    const height=[.39,.51,.64,.48][layer],base=[.31,.33,.32,.32][layer]
-    const wave=Math.sin(t*(5.2+rank*3)+phase),sway=Math.sin(t*2.4+phase)
-    const rise=mod(rank+.31),y=base+rise*height*.7
-    const w=[.105,.095,.078,.058][layer]*(.82+.24*Math.cos(t*6.2+phase))
-    return {x:Math.cos(phase)*radius+sway*.06*rise,y:y+wave*.065,z:Math.sin(phase)*radius+Math.cos(t*2.1+phase)*.045*rise,
-      w,h:height*(.35+.24*rank)*(1+.22*wave),d:w*.9,yaw:phase+.13*sway,roll:.19*sway,pitch:.12*wave}
+    const wave=Math.sin(t*(4.2+rank*2)+phase),sway=Math.sin(t*2.4+phase)
+    const w=(.079+.036*rank)*(1+.12*wave)
+    const height=[.46,.63,.85,.67][layer]*(.75+.42*rank)
+    return {x:Math.cos(phase)*radius,y:.18+.043*rank,z:Math.sin(phase)*radius,
+      w,h:height*(1+.18*wave),d:w*.88,yaw:phase,roll:.13*sway,pitch:.1*wave}
   }
   if(kind==='ember'){
     const f=mod(t*(.4+.12*mod(i*.47))+i/count)
@@ -513,29 +512,27 @@ function campScene(land,camp,offset,solid){
     })
     solid(seat.x-offset,seat.z,.8,.55)
   }
-  // Three batched effects: stepped voxel flames, flying embers and
+  // Three batched effects: tapered flames, flying embers and
   // translucent expanding smoke. No per-particle meshes or frame allocations.
   const large=!!camp.large,mobile=matchMedia('(pointer:coarse)').matches
-  const flameCount=large?44:32,sparkCount=large?(mobile?20:32):(mobile?12:20)
+  const flameCount=large?(mobile?17:24):(mobile?12:18),sparkCount=large?(mobile?20:32):(mobile?12:20)
   const smokeCount=large?(mobile?22:34):(mobile?14:22)
-  const geometry=new T.BoxGeometry(1,1,1)
+  const geometry=new T.IcosahedronGeometry(.46,0)
   const material=new T.MeshBasicMaterial({color:0xffffff})
-  const flames=new T.InstancedMesh(geometry,material,flameCount)
+  const flames=new T.InstancedMesh(hearthShape,hearthFire,flameCount)
   const sparks=new T.InstancedMesh(geometry,material,sparkCount)
   for(const mesh of [flames,sparks]){
     mesh.raycast=()=>{};mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(mesh)
   }
-  const smoke=mist(root,smokeCount,'#9594ac',large?.37:.32)
+  const smoke=mist(root,smokeCount,'#9594ac',large?.23:.19)
   smoke.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const density=smoke.geometry.attributes.density
   density.setUsage(T.DynamicDrawUsage)
   const obj=new T.Object3D(),color=new T.Color()
-  const palette=['#ff7130','#ff9d38','#ffd36d','#fff3b7']
   const emberPalette=['#ff8b38','#ffc35b','#fff1ac']
-  for(let i=0;i<flameCount;i++)flames.setColorAt(i,color.set(palette[Math.floor(i/flameCount*4)]))
   for(let i=0;i<sparkCount;i++)sparks.setColorAt(i,color.set(emberPalette[i%3]))
-  flames.instanceColor.needsUpdate=sparks.instanceColor.needsUpdate=true
+  sparks.instanceColor.needsUpdate=true
   let crackleAt=-1
   const lightIndex=large?2:SQUARE_FIRES.findIndex(c=>c.x===camp.x&&c.z===camp.z)
   const light=campLights.value[lightIndex]

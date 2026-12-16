@@ -228,7 +228,13 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
           limb.rotation.z=p.pair.kind==='hug'?-s*.38:-.12
           continue
         }
-        if(p.throwTime>0&&arm&&s===1){limb.rotation.x=-1.9*Math.sin(Math.PI*p.throwTime/.65);limb.rotation.z=.25;continue}
+        if(!still&&p.throwTime>0&&arm&&s===1){
+          const u=.65-p.throwTime
+          const pull=Math.sin(Math.PI*Math.min(1,u/.16))
+          const follow=T.MathUtils.smoothstep(u,.055,.205)*(1-T.MathUtils.smoothstep(u,.21,.65))
+          limb.rotation.set(.84*pull-1.85*follow,-.31*follow,.57*pull+.22*follow)
+          continue
+        }
         if(extra&&arm){
           const pose=s===1?extra.right:extra.left
           limb.rotation.set(pose.x,pose.y,pose.z)
