@@ -1,10 +1,11 @@
 import * as T from './three.module.js'
 import {furnish} from './house.js'
+import {paint} from './winter.js'
 import {build} from './models.js'
 import {FURNITURE,SLOTS,slotById} from './home-layout.js'
 import {drawFurniture,renderHomeDecor} from './home-decor.js'
 // A lightweight, separate cutaway scene. The playable camera and room are never moved.
-export function createHomePreview({canvas,viewport,overlay,getDecor,onSlot}){
+export function createHomePreview({canvas,viewport,overlay,getDecor,onSlot,theme=0}){
   let renderer
   try{renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true})}catch{return null}
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-6,6,6,-6,.1,80)
@@ -16,6 +17,7 @@ export function createHomePreview({canvas,viewport,overlay,getDecor,onSlot}){
   const sun=new T.DirectionalLight(0xffd5a5,2.2);sun.position.set(-5,12,8);scene.add(sun)
   const fill=new T.DirectionalLight(0xb9c9ff,1.1);fill.position.set(6,5,-8);scene.add(fill)
   furnish(room,()=>{},true)
+  paint(room,theme)
   const original=getDecor?.();if(original)room.add(original)
   applyMaterials(room)
   const base=new T.Mesh(new T.BoxGeometry(9.25,.25,6.2),new T.MeshLambertMaterial({color:'#3e2938'}));base.position.y=-.19;scene.add(base)

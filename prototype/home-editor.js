@@ -63,7 +63,7 @@ export function installHomeEditor({getState,allowed,preview,getDecor,save,commit
     const state=getState();if(!state||!allowed()||document.querySelector('dialog[open]'))return
     const layout=readLayout(state.homeLayout);owner=state.actor;base=layout.revision;draft=clone(layout.items);history=[];future=[];selected=null;pendingKind=null
     unlock();dialog.showModal()
-    try{view=createHomePreview({canvas:$('#homeCanvas'),viewport:$('#homeViewport'),overlay:$('#homeHotspots'),getDecor,onSlot:chooseSlot})}catch{view=null}
+    try{view=createHomePreview({canvas:$('#homeCanvas'),viewport:$('#homeViewport'),overlay:$('#homeHotspots'),getDecor,onSlot:chooseSlot,theme:state.themes?.[owner]??0})}catch{view=null}
     $('#homeCanvas').hidden=!view;$('#homePlan').hidden=!!view
     for(const b of document.querySelectorAll('.home-view-actions button'))b.disabled=!view
     if(!view)dialog.querySelector('.home-alternative').open=true

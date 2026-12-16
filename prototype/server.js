@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import {validHomeTheme} from './home-themes.js'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -7,7 +8,7 @@ import { createInterface } from 'node:readline'
 export const release = Date.parse('2026-12-21T18:00:00+03:30')
 
 const assets = {
-  '/':'index.html', '/room.js':'room.js', '/ui.js':'ui.js', '/chat-history.js':'chat-history.js', '/mayor-panel.js':'mayor-panel.js',
+  '/':'index.html', '/home-themes.js':'home-themes.js', '/home-layout.js':'home-layout.js', '/home-decor.js':'home-decor.js', '/home-preview.js':'home-preview.js', '/home-editor.js':'home-editor.js', '/room.js':'room.js', '/ui.js':'ui.js', '/chat-history.js':'chat-history.js', '/mayor-panel.js':'mayor-panel.js',
   '/app.webmanifest':'app.webmanifest',
   '/logo.svg':'logo.svg',
   '/tehran.js':'tehran.js',
@@ -77,7 +78,7 @@ export function instance(file, now) {
     }
     if(action==='visitLeave')return {left:visiting.delete(actor)}
     const received=inbox.find(item=>item.id===input.id)
-    if(action==='theme' && [0,1,2,3].includes(input.theme)){
+    if(action==='theme' && validHomeTheme(input.theme)){
       db.prepare('INSERT INTO themes VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET theme=excluded.theme').run(actor,input.theme)
       return {ok:true}
     }

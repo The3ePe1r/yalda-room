@@ -839,3 +839,16 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #homeEditStatus{min-height:1em;font-size:12px;line-height:1.5;margin:0;color:#bde9db}
 @media(max-height:500px) and (orientation:landscape){#homeEditor{width:calc(100vw - 14px);max-height:calc(var(--ui-height) - 12px)}.home-editor{padding:7px;gap:5px}.home-stage,.home-catalog{padding:5px}#homeViewport{height:clamp(130px,43dvh,250px)}#homeCards{max-height:40dvh;grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}.home-card-art{height:48px}.home-view-actions button,.home-editor .home-edit-actions button{min-height:30px;font-size:11px;padding:3px 7px}.home-instruction{padding:3px 0;font-size:11px}#homeCategories button{min-height:26px;font-size:10px}}
 @media(max-width:600px) and (orientation:portrait){.home-editor-body{grid-template-columns:1fr}#homeViewport{height:32dvh}#homeCards{max-height:27dvh}.home-editor-heading{flex-wrap:wrap}}
+
+#gameDialog:has(.theme-gallery){width:min(840px,96vw)}
+.theme-intro{font-size:12px;color:#dfc5ae;margin:0 0 8px;line-height:1.75}
+.theme-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:3px;touch-action:pan-y}
+.theme-gallery .theme-card{display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:4px;padding:6px;border-radius:12px;touch-action:pan-y;background:#30243a}
+.theme-card svg{display:block;width:100%;height:auto;max-height:87px;background:linear-gradient(155deg,#171527,#3b2a40);border-radius:8px;image-rendering:pixelated}
+.theme-card strong{font:13px/1.5 body;color:#ffe5bd;white-space:normal;overflow-wrap:anywhere}
+.theme-swatches{display:flex;gap:3px;direction:ltr}
+.theme-swatches em{display:block;height:10px;flex:1;border:1px solid #fff3;border-radius:3px}
+.theme-gallery .theme-card:has(:checked){outline:2px solid #9de4c8;border-color:#9de4c8;background:#234b49}
+.theme-gallery .theme-card:has(:checked):after{background:#204b48;border-radius:50%;width:19px;height:19px;line-height:19px}
+@media(max-width:500px){.theme-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:500px) and (orientation:landscape){.theme-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}.theme-card svg{max-height:58px}.theme-card strong{font-size:11px}}

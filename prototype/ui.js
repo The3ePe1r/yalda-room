@@ -5,7 +5,7 @@ import {appearance} from './appearance.js'
 import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
-import {colors} from './winter.js'
+import {HOME_THEMES,homeTheme,validHomeTheme} from './home-themes.js'
 import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,beginGroupPhoto,changeGroupPhoto,endGroupPhoto,captureGroupPhoto,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {dressHands,titles} from './models.js'
@@ -602,9 +602,12 @@ async function use(kind){
   if(kind==='inventory'){play('bag');return bag()}
   if(kind==='box'){play('mailbox');return mailbox()}
   if(kind==='theme'){
-    show('خانهٔ رنگ','<div class="addresses">'+colors.map((palette,i)=>
-      '<label class="card"><input type="radio" name="theme" value="'+i+'" '+((state.themes[actor]||0)===i?'checked':'')+'><div class="swatches">'+palette.map(c=>'<em style="background:'+c+'"></em>').join('')+'</div>'+['اناری','فیروزه‌ای','شب نیلی','دارچینی'][i]+'</label>').join('')+'</div>','رنگ خانه‌ام رو عوض کن',async f=>{
-        await api('theme',{theme:+f.get('theme')});play('theme');note('رنگ خانه عوض شد')
+    const current=homeTheme(state.themes[actor]).id
+    const samples=HOME_THEMES.map(({id,name,palette:[a,c,wall,timber]})=>
+      '<label class="card theme-card"><input type="radio" name="theme" value="'+id+'" '+(current===id?'checked':'')+'><svg viewBox="0 0 120 76" aria-hidden="true"><path fill="'+timber+'" d="M10 10h100v53H10z"/><path fill="'+wall+'" d="M15 15h90v34H15z"/><path fill="'+timber+'" d="m15 49 90 0 10 18H5z"/><path fill="'+c+'" d="M48 18h24v22H48z"/><path fill="#f3d9a0" d="M52 22h7v7h-7zm9 0h7v7h-7zm-9 10h7v5h-7zm9 0h7v5h-7z"/><path fill="'+a+'" d="M18 45h29v11H18zm55 0h29v11H73zM41 57h38l5 8H36z"/><path fill="'+c+'" d="M46 50h28v8H46z"/><path fill="#e1ae6f" d="M20 43h8v3h-8zm72 0h8v3h-8z"/></svg><strong>'+name+'</strong><div class="theme-swatches">'+[a,c,wall,timber].map(t=>'<em style="background:'+t+'"></em>').join('')+'</div></label>').join('')
+    show('خانهٔ رنگ','<p class="theme-intro">۱۶ پالت برای نمای بیرونی و بخش‌های رنگی دکور خانه؛ تم فعلی: '+HOME_THEMES[current].name+'</p><div class="theme-gallery">'+samples+'</div>','اعمال رنگ خانه',async f=>{
+      const selected=f.get('theme'),theme=Number(selected);if(selected==null||!validHomeTheme(theme))throw Error('یک تم معتبر انتخاب کن.')
+      await api('theme',{theme});play('theme');note('رنگ خانه: '+HOME_THEMES[theme].name)
     })
     return
   }

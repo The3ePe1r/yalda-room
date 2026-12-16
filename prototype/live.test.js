@@ -2015,3 +2015,34 @@ test('home studio has a real Three.js cutaway, model previews, direct selection 
   assert.match(p,/renderer\.dispose\(\)/);assert.match(e,/if\(view\)view\.setLayout/)
   assert.match(c,/#homeCanvas\{position:absolute/);assert.match(read('./build-live.js'),/'home-preview'/)
 })
+
+test('sixteen house themes retain legacy ids and validate authenticated persistent changes',async()=>{
+  const {HOME_THEMES,validHomeTheme}=await import('./home-themes.js')
+  assert.equal(HOME_THEMES.length,16)
+  assert.deepEqual(HOME_THEMES.slice(0,4).map(t=>t.palette),[["#ac223c","#246b72","#974839","#80392e"],["#0c898d","#d8963f","#36636b","#4a383c"],["#525097","#24a79e","#614061","#432e51"],["#b95626","#46745b","#be7041","#834330"]])
+  assert.equal(new Set(HOME_THEMES.map(t=>t.name)).size,16)
+  assert.equal(new Set(HOME_THEMES.map(t=>t.palette.join(','))).size,16)
+  const world=[],run=(hash,action,input={})=>change(world,hash,action,input,false,1000)?.data
+  const owner=run('owner-theme','join',{name:'آوا'}),guest=run('guest-theme','join',{name:'کیان'})
+  for(const t of HOME_THEMES){
+    assert.ok(validHomeTheme(t.id));assert.equal(t.palette.length,4)
+    for(const c of t.palette)assert.match(c,/^#[a-f0-9]{6}$/)
+    assert.ok(run('owner-theme','theme',{theme:t.id}))
+    assert.equal(run('guest-theme','state').themes[owner.actor],t.id)
+  }
+  for(const theme of [-1,16,1.5,'1',null,{},'__proto__'])assert.equal(run('owner-theme','theme',{theme}),undefined)
+  assert.equal(run('unknown','theme',{theme:1}),undefined)
+  assert.equal(run('owner-theme','state').themes[owner.actor],15)
+  assert.equal(run('owner-theme','state').themes[guest.actor],0)
+  assert.equal(change(JSON.parse(JSON.stringify(world)),'owner-theme','state',{},false,1000).data.themes[owner.actor],15)
+})
+test('theme showroom and three dimensional studio share the same palette registry',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./ui.js'),/HOME_THEMES\.map/)
+  assert.match(read('./winter.js'),/homeTheme\(theme\)\.palette/)
+  assert.match(read('./home-preview.js'),/paint\(room,theme\)/)
+  assert.match(read('./home-editor.js'),/theme:state\.themes/)
+  assert.match(read('./build-live.js'),/'home-themes'/)
+  assert.match(read('./server.js'),/validHomeTheme\(input\.theme\)/)
+})

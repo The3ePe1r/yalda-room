@@ -2,14 +2,10 @@ import {flame,mist} from './effects.js'
 import * as T from './three.module.js'
 import {servingHand,group,build,wood,dark,gold,red,blue,cream,snow,lamp,jewel,vase} from './models.js'
 
-export const colors=[
-  ['#ac223c','#246b72','#974839','#80392e'],
-  ['#0c898d','#d8963f','#36636b','#4a383c'],
-  ['#525097','#24a79e','#614061','#432e51'],
-  ['#b95626','#46745b','#be7041','#834330']
-]
+import {HOME_THEMES,homeTheme} from './home-themes.js'
+export const colors=HOME_THEMES.map(t=>t.palette)
 export function paint(root,theme){
-  const palette=colors[theme]||colors[0]
+  const palette=homeTheme(theme).palette
   const source=[[red,'#861830','#b73739','#bd2b38'],[blue,'#24478a','#207967'],['#974839','#975044','#bf7660','#ae695c','#d49a71','#905169','#d28a59'],[wood,'#6e3235']]
   root.traverse(o=>{
     if(!o.isInstancedMesh||!o.instanceColor)return
@@ -117,12 +113,14 @@ export function boutique(p){
       b(i*.32,3.22,.08,.32,.095,2.6,snow,0,0,.13)
       jewel(b,i*.3,.56,1.08,.18,i%2?gold:red)
     }
-    colors.forEach(([a,c],i)=>{
-      const x=i*.89-1.335
-      b(x,1.76,-.55,.84,1.81,.16,a)
-      for(let j=0;j<5;j++)jewel(b,x,1.1+j*.31,-.45,.21,c)
-      for(let j=0;j<3;j++)b(x,1.31+j*.2,.68,.77,.17,.45,j%2?a:c)
+    // Compact 4 by 4 display fits the original shop footprint.
+    colors.forEach(([a,c,wall,timber],i)=>{
+      const x=(i%4-1.5)*.93,y=2.62-Math.floor(i/4)*.43
+      b(x,y,-.55,.86,.38,.16,timber)
+      for(let j=0;j<3;j++)b(x+(j-1)*.25,y,-.44,.225,.30,.055,[a,c,wall][j])
+      jewel(b,x,y,-.398,.12,gold)
     })
+    for(let i=0;i<4;i++){const [a,c]=colors[i];const x=(i-1.5)*.93;for(let j=0;j<3;j++)b(x,1.25+j*.13,.68,.77,.115,.45,j%2?a:c)}
     for(const s of [-1,1]){
       b(s*2.15,1.53,1,.17,3.06,.17,dark)
       lamp(b,s*1.93,2.16,1,.42)
