@@ -1,4 +1,4 @@
-import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,communityFloorHeight} from './community.js'
+import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,communityFloorHeight} from './community.js'
 import {build,group,lamp,jewel,vase,arch,wood,dark,gold,cream,red,blue,snow} from './models.js'
 const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#82434d'
 export function communityBuilding(land){
@@ -121,21 +121,21 @@ export function communityBuilding(land){
           const dz=i*Math.min(.88,s.d*.25)
           c(0,.87,dz,.4,.04,.40,t);c(0,.94,dz,.20,.13,.20,s.kind==='teaTable'?'#c87d44':red)
           c(0,1.01,dz,.13,.035,.13,cream)
-          if(s.kind==='teaTable')for(const sign of [-1,1]){c(sign*.29,.86,dz,.16,.025,.16,pale);c(sign*.29,.94,dz,.10,.13,.10,'#b26c3d')}
+          if(s.kind==='teaTable')c(0,.87,dz,.32,.035,.28,'#dab980')
         }
-        if(s.kind==='council'){for(const dx of [-1.6,-.8,0,.8,1.6]){c(dx,.85,.55,.40,.025,.27,cream);c(dx+.04,.89,.55,.25,.016,.022,dark)}}
+        if(s.kind==='council'){for(const dx of [-1.8,-.6,.6,1.8])for(const side of [-1,1]){c(dx,.85,side*.47,.44,.028,.32,cream);for(let k=0;k<3;k++)c(dx,.873,side*.47+k*.055,.30,.009,.013,'#baad93');c(dx+.29,.88,side*.47,.055,.055,.055,gold)}c(0,.88,0,1.2,.06,.30,deep);for(const dx of [-.4,0,.4]){c(dx,1.01,0,.055,.25,.055,dark);c(dx,1.14,0,.12,.08,.12,'#c9a568')}}
       }else if(s.kind==='fireplace'){
         c(0,.69,0,1.12,1.38,2.32,'#775d5d');c(.56,.55,0,.06,.85,1.42,dark);c(.61,.31,0,.05,.37,1.17,'!#d97731')
         for(let j=0;j<5;j++){c(.65,.26+(j%2)*.15,(j-2)*.20,.06,.23+(j%3)*.1,.19,j%2?'!#ffd17a':'!#f18a39')}
         c(0,1.47,0,1.23,.20,2.4,wood);c(-.16,2.31,0,.85,1.48,1.25,'#87695d');vase(b,xx+.2,y+1.60,s.z+.76,.19,blue)
-      }else if(s.kind==='teabar'||s.kind==='reception'||s.kind==='mayorDesk'||s.kind==='cabinet'){
+      }else if(s.kind==='teabar'||s.kind==='reception'||s.kind==='mayorDesk'||s.kind==='cabinet'||s.kind==='mayorCredenza'||s.kind==='councilCabinet'){
         const h=s.kind==='teabar'?1.04:s.kind==='cabinet'?1.35:.82
         c(0,h/2,0,s.w-.06,h,s.d-.06,deep)
         c(0,h+.045,0,s.w,.13,s.d,wood)
         const long=s.d>s.w,n=Math.max(2,Math.floor(Math.max(s.w,s.d)/.5))
         for(let j=0;j<n;j++){const u=(j-(n-1)/2)*Math.max(s.w,s.d)/n;c(long?-s.w/2-.015:u,h*.48,long?u:-s.d/2-.015,long?.035:.35,h*.63,long?.35:.035,a)}
         if(s.kind==='teabar'){for(let j=-2;j<=2;j++){const dz=j*.64;c(-.08,h+.16,dz,.26,.19,.26,'#b99b77');c(-.08,h+.26,dz,.22,.04,.22,'#e3cf9c');c(-.08,h+.31,dz,.08,.08,.08,gold)}vase(b,xx,y+h+.10,s.z+1.65,.24,teal)}
-        else if(s.kind==='mayorDesk'){c(-1.1,h+.13,0,.58,.04,.38,cream);c(-1.1,h+.17,.09,.32,.02,.04,dark);c(1.24,h+.31,.14,.12,.48,.12,gold);c(1.24,h+.57,.14,.47,.20,.36,'!#ffcf82')}
+        else if(s.kind==='mayorDesk'){c(.12,h+.13,-.92,.54,.04,.38,cream);for(let j=0;j<4;j++)c(.12,h+.16,-1.04+j*.07,.38,.012,.018,'#b4a28e');c(.20,h+.31,1.24,.12,.48,.12,gold);c(.20,h+.57,1.24,.45,.20,.36,'!#ffcf82');c(-.56,h+.15,-.65,.12,.25,.65,gold);c(-.64,h+.25,-.65,.05,.13,.57,deep)}
         else if(s.kind==='reception'){c(0,h+.20,0,.32,.23,.40,cream);c(0,h+.33,0,.27,.055,.36,red)}
       }else if(s.kind==='bookshelf'){
         const long=s.d>s.w,h=2.45
@@ -152,16 +152,16 @@ export function communityBuilding(land){
         c(0,.40,0,s.w,.8,s.d,deep);c(0,.85,0,s.w+.04,.13,s.d+.04,t);c(0,.92,0,s.w-.16,.035,s.d-.16,a)
         if(s.w>2){for(let j=-2;j<=2;j++)vase(b,xx+j*.52,y+.96,s.z,.17,[teal,red,blue][(j+3)%3])}
         else{vase(b,xx,y+.96,s.z,.36,teal);for(let j=0;j<7;j++)c(Math.sin(j*2.4)*.25,1.62+(j%3)*.14,Math.cos(j*2.4)*.24,.12,.12,.12,j%2?red:cream)}
-      }else if(s.kind==='stage'){
-        c(0,.20,0,s.w,.40,s.d,wood);c(0,.42,0,s.w,.045,s.d,a)
-        for(let j=0;j<15;j++){const dx=(j-7)*s.w/15;c(dx,.18,-s.d/2-.02,.18,.13,.06,t);c(dx,1.52,s.d/2-.11,s.w/15+.015,2.18,.17,j%2?'#733c51':'#924a61')}
-        c(0,2.67,s.d/2-.1,s.w+.10,.22,.26,t)
-        c(0,.84,0,.89,.84,.57,wood);c(0,1.32,-.04,1.03,.13,.67,t);c(0,1.55,.12,.035,.37,.035,dark)
-      }else if(s.kind==='bench'){
-        legs(s.w,s.d,.33);c(0,.38,0,s.w,.20,s.d,deep);c(0,.52,0,s.w-.08,.12,s.d-.07,a)
-        c(0,.87,s.d*.38,s.w,.63,.19,deep)
-        for(let j=0;j<Math.floor(s.w/.57);j++){const u=(j-(Math.floor(s.w/.57)-1)/2)*.57;c(u,.89,s.d*.27,.49,.43,.13,a);c(u,.89,s.d*.18,.10,.10,.035,t,.785)}
-        for(const u of [-1,1]){c(u*(s.w/2-.14),.72,0,.23,.37,s.d,wood);c(u*(s.w/2-.14),.93,0,.26,.075,s.d+.04,t)}
+      }else if(s.kind==='lectern'){
+        // Freestanding podium on top of the walkable platform.
+        c(0,.60+.35,0,.66,.70,.60,deep);c(0,.60+.79,0,.85,.13,.74,wood)
+        c(0,.60+.87,0,.71,.055,.62,gold);c(-.12,.60+1.06,.18,.035,.36,.035,dark);c(-.15,.60+1.25,.18,.13,.075,.075,'#30343c')
+      }else if(s.kind==='largePlant'){
+        vase(b,xx,y,s.z,.43,'#42706c')
+        c(0,.86,0,.17,.44,.16,'#6c4837')
+        for(let j=0;j<13;j++){const angle=j*2.399,h=.98+(j%5)*.19,r=.18+(j%3)*.13
+          c(Math.cos(angle)*r,h,Math.sin(angle)*r,.38,.13,.24,['#48754f','#658b59','#305f50'][j%3],.2,angle,.23)
+          c(Math.cos(angle)*r*.75,h-.07,Math.sin(angle)*r*.75,.12,.18,.12,'#38604a')}
       }else if(s.kind==='planter'){
         vase(b,xx,y,s.z,.37,jade)
         for(let i=0;i<9;i++){const h=.30+(i%4)*.12;c(Math.sin(i*2.4)*.25,.65+h/2,Math.cos(i*2.4)*.25,.13,h,.13,i%2?'#477458':'#34615a');c(Math.sin(i*2.4)*.30,.65+h,Math.cos(i*2.4)*.30,.17,.12,.17,i%3?cream:red)}
@@ -170,6 +170,18 @@ export function communityBuilding(land){
         c(0,1.02,0,.18,.26,.18,gold);c(0,1.26,0,.23,.23,1.12,teal,0,0,-.32);c(0,1.41,-.52,.32,.32,.16,gold,0,0,-.32);c(0,1.42,-.59,.25,.25,.07,'#849cba',0,0,-.32)
       }
     }
+    // Auditorium: seats face east, away from the west entry. Actual platform and low steps.
+    const stage=COMMUNITY_STAGE,sw=stage.maxX-stage.minX,sd=stage.maxZ-stage.minZ,sz=(stage.minZ+stage.maxZ)/2
+    b(x((stage.minX+stage.maxX)/2),.48,sz,sw,.60,sd,'#68433f')
+    b(x((stage.minX+stage.maxX)/2),.795,sz,sw,.035,sd,'#b18b65')
+    for(let i=0;i<3;i++){const w=(stage.minX-stage.stepX)/3,h=.2*(i+1);b(x(stage.stepX+(i+.5)*w),.18+h/2,sz,w,h,sd,'#906b52');b(x(stage.stepX+i*w+.035),.18+h+.012,sz,.07,.025,sd,gold)}
+    for(let i=0;i<20;i++){const z=stage.minZ+(i+.5)*sd/20;b(x(stage.maxX-.14),1.87,z,.16,2.10,sd/20+.012,i%2?'#733b51':'#9d4b60')}
+    b(x(stage.maxX-.20),2.99,sz,.29,.18,sd+.09,gold)
+    for(const z of [stage.minZ+.26,stage.maxZ-.26]){b(x(stage.minX+.28),1.89,z,.33,2.17,.28,wood);b(x(stage.minX+.28),2.95,z,.50,.17,.46,gold);lamp(b,x(stage.minX+.28),2.58,z,.15)}
+    // Council and mayor wall features, distinct from each other.
+    for(const dx of [-1,0,1]){b(x(65.5+dx*1.22),5.36,16.28,1.03,.91,.12,wood);b(x(65.5+dx*1.22),5.36,16.37,.85,.73,.045,'#c7b293');jewel(b,x(65.5+dx*1.22),5.37,16.41,.42,'#814e70')}
+    b(x(70.8),5.5,27.65,.12,1.48,1.36,wood);b(x(70.7),5.5,27.65,.06,1.27,1.16,'#38665d')
+    for(let j=0;j<7;j++)b(x(70.65),5.04+j*.14,27.65,.035,.04,.84,j%2?gold:cream)
     // Rooftop pergola, garlands and snowy railing.
     for(const wx of [-12,-7,7,12])for(const z of [20,26]){b(wx,8.25,z,.23,2.9,.23,wood);b(wx,9.78,z,.42,.16,.42,gold)}
     for(const sx of [-1,1]){
@@ -178,12 +190,20 @@ export function communityBuilding(land){
     }
     for(let i=-14;i<=14;i++){const y=9.3+.003*i*i;b(i*.86,y,19,.88,.032,.032,dark);if(i%2===0)b(i*.86,y-.12,19,.13,.18,.13,'!#ffd18a')}
   })
-  for(const s of COMMUNITY_SEATS)action(s.x,0,s.z,'campSeat:'+s.id,b=>{
-    const side=s.yaw<0?-1:1, fabric=s.x<55?'#9b4052':'#307b78'
-    for(const xx of [-.26,.26])for(const zz of [-.26,.26])b(xx,.23,zz,.095,.46,.095,wood)
-    b(0,.48,0,.72,.13,.72,dark);b(0,.56,0,.66,.13,.66,fabric)
-    b(side*.32,.85,0,.12,.65,.73,wood);b(side*.255,.87,0,.08,.49,.63,fabric);for(const z of [-.19,0,.19])b(side*.207,.87,z,.025,.09,.09,gold,.785)
-  })
+  for(const s of COMMUNITY_SEATS){
+    const y=communityFloorHeight(s.floor)+.18,g=group(root,x(s.x),y,s.z,s.yaw)
+    g.userData.action='campSeat:'+s.id
+    const fabric={salon:'#9b4052',tea:'#307b78',event:'#913c55',reading:'#59775c',council:'#814e70',mayor:'#38665d',visitor:'#68796b',roof:'#426c72'}[s.style]
+    build(g,b=>{
+      // -Z is the sitter's forward direction, +Z the backrest.
+      const executive=s.style==='mayor',back=executive?1.36:1.03
+      for(const xx of [-.26,.26])for(const zz of [-.26,.26]){b(xx,.23,zz,.095,.46,.095,wood);b(xx,.04,zz,.125,.08,.125,gold)}
+      b(0,.40,0,.72,.13,.72,dark);b(0,.49,0,.66,.13,.66,fabric)
+      b(0,(back+.49)/2,.32,.72,back-.49,.13,wood);b(0,(back+.49)/2,.25,.61,back-.55,.10,fabric)
+      for(const xx of [-.19,0,.19])b(xx,back-.25,.188,.075,.075,.022,gold,.785)
+      if(executive||s.style==='council'||s.style==='roof')for(const xx of [-.32,.32]){b(xx,.68,.01,.085,.37,.55,wood);b(xx,.88,.01,.14,.08,.59,gold)}
+    })
+  }
   for(let floor=0;floor<3;floor++){
     const y=communityFloorHeight(floor)
     action(55,y,26.9,'communityLift',b=>{
@@ -191,9 +211,13 @@ export function communityBuilding(land){
       for(const s of [-1,1])b(s*1.27,1.49,0,.17,2.85,1.8,gold)
       b(0,2.87,0,2.86,.17,1.89,teal);b(0,1.55,.70,1.91,2.53,.12,'#493950')
       b(0,2.2,.60,.64,.3,.09,'!#80d8bb')
+      b(1.46,1.48,-.65,.46,.62,.16,dark)
+      b(1.46,1.60,-.75,.34,.25,.055,'!#76dfac')
+      b(1.46,1.29,-.75,.24,.22,.055,'!#eec57f')
+      for(const s of [-1,1])b(1.46+s*.07,1.62,-.79,.065,.18,.04,cream,s*.65)
     })
   }
   action(57.94,0,17.4,'communityNotice',b=>{b(0,1.75,0,.16,1.60,1.75,wood);b(-.10,1.75,0,.06,1.39,1.54,'#4b6866');for(let i=-1;i<=1;i++){b(-.15,1.79,i*.44,.025,.73,.35,cream);b(-.18,2.06,i*.44,.025,.05,.05,red)}})
-  action(67.1,3.4,26.5,'communityMayor',b=>{b(0,1.07,0,1.1,.09,.65,dark);b(0,1.41,.19,.89,.63,.11,'#253342');b(0,1.42,.12,.78,.51,.02,'!#86c2ab');b(0,.99,-.15,1.05,.05,.29,gold)})
+  const terminal=action(67.05,3.4,26.25,'communityMayor',b=>{b(0,1.14,0,1.1,.09,.65,dark);b(0,1.48,.19,.89,.63,.11,'#253342');b(0,1.49,.25,.78,.51,.02,'!#86c2ab');b(0,1.06,.45,1.05,.05,.29,gold)});terminal.rotation.y=Math.PI/2
   return root
 }

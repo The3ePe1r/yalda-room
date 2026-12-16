@@ -71,9 +71,9 @@ export const CAMP_SEATS=Object.freeze([...SQUARE_FIRES.flatMap(c=>c.seats),...CO
 export function campSeat(id){return CAMP_SEATS.find(s=>s.id===id)||COMMUNITY_SEATS.find(s=>s.id===id)}
 // Called inside the existing compare-and-swap presence write. A lease is
 // inherited from the active presence row and disappears on leave/expiry.
-export function claimCampSeat(id,x,z,others,old){
+export function claimCampSeat(id,x,z,others,old,floor){
   const seat=campSeat(id)
-  if(!seat||!Number.isFinite(x)||!Number.isFinite(z))return null
+  if(!seat||!Number.isFinite(x)||!Number.isFinite(z)||seat.floor!==floor)return null
   const distance=Math.hypot(x-seat.x,z-seat.z)
   if(distance>(old?.campSeat===id?2.6:2.2)||others.some(p=>p.campSeat===id))return null
   return seat

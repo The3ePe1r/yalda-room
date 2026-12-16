@@ -11,7 +11,7 @@ import {catalog} from './magic.js'
 import {dressHands,titles} from './models.js'
 import {CAMPS} from './city.js'
 import {COMMUNITY_FLOORS} from './community.js'
-import {communityGoFloor,communityLiftAvailable} from './room.js'
+import {communityGoFloor,communityLiftAvailable,communityLocation} from './room.js'
 import {readChatHistory,saveChatHistory,mergeChatHistory} from './chat-history.js'
 import {mayorPanel} from './mayor-panel.js'
 import {presenceTransport} from './live-connection.js'
@@ -553,7 +553,7 @@ async function use(kind){
   if(type==='walkLeave')return leaveVisit(true)
   if(type==='communityLift'){
     if(!communityLiftAvailable())return note('به آسانسور نزدیک شو و ابتدا بلند شو.')
-    show('آسانسور خانهٔ انار','<div class="community-floor-list">'+COMMUNITY_FLOORS.map((name,i)=>'<label class="card"><input type="radio" name="floor" value="'+i+'" '+(i===0?'checked':'')+'><strong>'+['همکف','طبقهٔ اول','پشت‌بام'][i]+'</strong><small>'+name+'</small></label>').join('')+'</div>','رفتن به طبقه',async f=>{if(!communityGoFloor(Number(f.get('floor'))))throw Error('به آسانسور نزدیک‌تر شو.')})
+    show('آسانسور خانهٔ انار','<div class="community-floor-list">'+COMMUNITY_FLOORS.map((name,i)=>'<label class="card"><input type="radio" name="floor" value="'+i+'" '+(i===(communityLocation()?.floor??0)?'checked':'')+'><strong>'+['همکف','طبقهٔ اول','پشت‌بام'][i]+'</strong><small>'+name+'</small></label>').join('')+'</div>','رفتن به طبقه',async f=>{if(!communityGoFloor(Number(f.get('floor'))))throw Error('به آسانسور نزدیک‌تر شو.')})
     return
   }
   if(type==='communityNotice'){
@@ -562,7 +562,7 @@ async function use(kind){
   }
   if(type==='communityMayor'){if(state.mayor===true&&state.actor===101)civicPanel.open();else note('این دفتر مخصوص شهردار است.');return}
   if(type==='campSeat'){
-    const isNew=id.startsWith('yalda-')
+    const isNew=id.startsWith('yalda-')||id.startsWith('community-')
     if((hosted||isNew)&&requestCampSeat(id)){
       if(isNew)return note('برای بلند شدن حرکت کن.')
       return note('در حال رزرو جای نشستن…')
@@ -715,6 +715,9 @@ function refreshOwnDoor(){
 }
 ownDoorButton.onclick=()=>{if(ownDoorAccess()&&state?.actor===Number(state.home??state.actor))use('door')}
 setInterval(refreshOwnDoor,200)
+const liftButton=$('#communityLiftButton'),hallHint=$('#communityHallHint')
+liftButton.onclick=()=>use('communityLift')
+setInterval(()=>{const loc=state&&$('#menu').hidden&&!document.querySelector('dialog[open]')&&!document.body.classList.contains('photo')?communityLocation():null;liftButton.hidden=!loc||!communityLiftAvailable();hallHint.hidden=!loc;if(loc){hallHint.textContent=loc.room==='tea'?'چایخانه · روی استکان یا قند بزن':loc.room==='event'?'اتاق رویداد · برای نشستن روی صندلی بزن؛ سن از سمت راهرو پله دارد':['همکف','طبقهٔ اول','پشت‌بام'][loc.floor]+' · آسانسور در انتهای راهروی مرکزی'}},200)
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 installHomeEditor({getState:()=>state,allowed:()=>hosted&&!!state&&state.home===state.actor&&canEditHome(),preview:previewHomeDecor,getDecor:homePreviewDecor,save:async input=>{civicRevision++;try{return await api('saveHomeLayout',input)}finally{civicRevision++}},committed:layout=>{if(state&&state.home===state.actor){state={...state,homeLayout:layout};update(state)}},unlock:unlockForUI,lock,note})

@@ -247,7 +247,7 @@ export function controls(canvas,camera,delivery,hit,free,ground=()=>0){
       velocity.setScalar(0)
       if(v.lengthSq()>.01&&!seat.leaving){
         seat.leaving=true
-        if(seat.campSeat?.startsWith('yalda-'))document.dispatchEvent(new Event('campSeatChanged'))
+        if(seat.campSeat?.startsWith('yalda-')||seat.campSeat?.startsWith('community-'))document.dispatchEvent(new Event('campSeatChanged'))
       }
       const goal=seat.leaving?seat.origin:seat.target
       p.lerp(goal,prefs.motion?1-Math.exp(-9*dt):1)

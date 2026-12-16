@@ -34,23 +34,39 @@ for(let floor=0;floor<2;floor++){
 }
 export const COMMUNITY_WALLS=Object.freeze(walls.map(Object.freeze))
 const seats=[]
-for(const [j,x] of [45.5,64.5].entries())for(const [i,z] of [18.25,19.7,21.15].entries())for(const side of [-1,1])seats.push(Object.freeze({id:'community-'+j+'-'+i+'-'+(side<0?0:1),zone:'community',x:x+side*1.62,z,yaw:side<0?-Math.PI/2:Math.PI/2,kind:'chair',floor:0}))
+const chair=(id,floor,x,z,yaw,style='chair')=>seats.push(Object.freeze({id:'community-'+id,zone:'community',floor,x,z,yaw,style,kind:'chair'}))
+// Camera forward is -Z rotated by yaw. Chair backs always face the opposite way.
+for(const [j,x] of [45.5,64.5].entries())for(const [i,z] of [18.25,19.7,21.15].entries())for(const side of [-1,1])chair(j+'-'+i+'-'+(side<0?0:1),0,x+side*1.62,z,side<0?-Math.PI/2:Math.PI/2,j?'tea':'salon')
+for(const [r,x] of [61.1,62.8,64.5,66.2].entries())for(const [c,z] of [23.45,24.5,26.7,27.75].entries())chair('event-'+r+'-'+c,0,x,z,-Math.PI/2,'event')
+chair('library',1,45.5,18.2,Math.PI,'reading')
+chair('study-a',1,41.7,25.85,0,'reading');chair('study-b',1,47.8,26.15,Math.PI,'reading')
+for(const [i,x] of [63.1,64.7,66.3,67.9].entries())for(const side of [-1,1])chair('council-'+i+'-'+side,1,x,19.5+side*1.35,side<0?Math.PI:0,'council')
+chair('council-head',1,69.2,19.5,Math.PI/2,'council')
+chair('mayor',1,69,26.25,Math.PI/2,'mayor')
+for(const [i,z] of [25.25,27.25].entries())chair('visitor-'+i,1,64.55,z,-Math.PI/2,'visitor')
+for(const [i,x] of [43.1,44.9,65.1,66.9].entries())chair('roof-'+i,2,x,23.7,0,'roof')
 export const COMMUNITY_SEATS=Object.freeze(seats)
+export const COMMUNITY_STAGE=Object.freeze({minX:68.45,maxX:71.3,minZ:23.05,maxZ:28.25,stepX:67.15,height:.6})
+export function communityGround(x,z,floor){
+  const base=communityFloorHeight(floor),s=COMMUNITY_STAGE
+  if(floor!==0||z<s.minZ||z>s.maxZ||x<s.stepX||x>s.maxX)return base
+  return base+s.height*Math.min(1,Math.max(0,(x-s.stepX)/(s.minX-s.stepX)))
+}
+export const COMMUNITY_TEA=Object.freeze([18.25,19.7,21.15].flatMap(z=>[-1,1].map(side=>Object.freeze({x:64.5+side*.48,y:1.035,z,side}))))
 const item=(floor,kind,x,z,w,d,extra={})=>Object.freeze({floor,kind,x,z,w,d,...extra})
 export const COMMUNITY_SOLIDS=Object.freeze([
   item(0,'salonTable',45.5,19.7,1.55,4.0),item(0,'teaTable',64.5,19.7,1.55,4.0),
-  ...seats.map(s=>item(0,'chair',s.x,s.z,.76,.78)),
+  ...seats.map(s=>item(s.floor,'chair',s.x,s.z,.74,.74)),
   item(0,'fireplace',39.25,19.5,1.22,2.4),item(0,'teabar',70.9,19.45,.95,4.5),
   item(0,'display',40.1,25.6,1.6,2.0),item(0,'display',45.8,27.9,3.0,.72),item(0,'display',48.2,25.8,1.5,1.4),
-  item(0,'stage',66.8,27.3,7.2,2.4),item(0,'bench',63.8,24.0,2.5,.77),item(0,'bench',68,24.0,2.5,.77),
-  item(0,'reception',53.1,17.65,1.45,1.4),
+  item(0,'lectern',70.4,25.65,.72,.72),item(0,'reception',53.1,17.65,1.45,1.4),
   item(1,'bookshelf',39.1,19.3,.72,4.7),item(1,'bookshelf',45.0,21.75,5.2,.62),item(1,'bookshelf',46.0,16.95,4.7,.65),
   item(1,'reading',45.5,19.5,2.1,1.1),item(1,'reading',41.7,24.6,2.4,1.15),item(1,'reading',47.8,27.4,2.4,1.15),
-  item(1,'bench',40.8,27.7,3.1,.77),item(1,'council',65.5,19.5,4.7,2.1),item(1,'bench',69.9,21.65,2.2,.72),
-  item(1,'mayorDesk',67.1,26.5,3.7,1.3),item(1,'cabinet',70.9,25.4,.85,3.5),item(1,'bench',63.1,27.6,2.55,.8),
-  item(2,'bench',44,23.7,3.4,1.25),item(2,'bench',66,23.7,3.4,1.25),
+  item(1,'council',65.5,19.5,4.9,1.55),item(1,'councilCabinet',60.0,17.0,2.2,.72),
+  item(1,'mayorDesk',67.05,26.25,1.45,3.35),item(1,'cabinet',70.9,24.25,.85,2.1),item(1,'mayorCredenza',60.15,27.9,2.6,.70),
   ...[40,70].flatMap(x=>[18,27].map(z=>item(2,'planter',x,z,.95,.95))),
-  item(2,'telescope',55,18.4,.95,1.05),item(2,'planter',55,28.3,1.2,.8)
+  item(2,'telescope',55,18.4,.95,1.05),item(2,'planter',55,28.3,1.2,.8),
+  ...[0,1].flatMap(floor=>[[39.5,17.1],[50.3,27.65],[60,17.15],[70.65,28.0],[53.0,23.0],[57.0,23.0]].map(([x,z])=>item(floor,'largePlant',x,z,.94,.94))).filter(s=>!(s.floor===1&&s.x===60&&s.z===17.15))
 ])
 export function communityWalkable(x,z,floor=0,mayor=false){
   if(!communityArea(x,z)||!Number.isInteger(floor)||floor<0||floor>2)return false

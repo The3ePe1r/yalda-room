@@ -2058,7 +2058,7 @@ test('community hall occupies four decorative plots without changing any account
   assert.equal(communityFloorHeight(2),6.8)
   assert.ok(communityFloorAllowed(45,20,2));assert.equal(communityFloorAllowed(68,26,1),false);assert.ok(communityFloorAllowed(68,26,1,true))
   assert.equal(communityWalkable(55,15,2),false);assert.equal(communityWalkable(72,24,2),false)
-  assert.equal(COMMUNITY_SEATS.length,12)
+  assert.ok(COMMUNITY_SEATS.length>=40)
 })
 test('community presence isolates floors, rejects non-mayor office and allows exclusive hall chairs',async()=>{
   const {COMMUNITY_SEATS}=await import('./community.js'),{updatePresence}=await import('./presence.js')
@@ -2121,4 +2121,32 @@ test('community architecture shares partition data with geometry and emits finit
   runInNewContext(code.replace(/^import .*$/gm,'').replace('export function','function')+'\ncommunityBuilding({})',context)
   assert.ok(count>1400&&count<6500,'bounded detailed building geometry: '+count)
   assert.match(code,/for\(const w of COMMUNITY_WALLS\)/)
+})
+
+test('all community seats have a unique floor and auditorium chairs face the accessible stage',async()=>{
+ const {COMMUNITY_SEATS,COMMUNITY_STAGE,communityGround,communityWalkable,COMMUNITY_TEA}=await import('./community.js')
+ const {updatePresence}=await import('./presence.js')
+ assert.equal(new Set(COMMUNITY_SEATS.map(s=>s.id)).size,COMMUNITY_SEATS.length)
+ const event=COMMUNITY_SEATS.filter(s=>s.style==='event')
+ assert.equal(event.length,16)
+ for(const s of event){assert.equal(s.yaw,-Math.PI/2);assert.ok(s.x<COMMUNITY_STAGE.stepX)}
+ const z=24.9
+ for(let x=66.85;x<70;x+=.1)assert.ok(communityWalkable(x,z,0),String(x))
+ assert.equal(communityGround(69,z,0),.6);assert.equal(communityGround(66,z,0),0)
+ for(const s of COMMUNITY_SEATS){
+   const p={x:s.x,z:s.z,yaw:s.yaw,campSeat:s.id,communityFloor:s.floor},owner={actor:101,name:'A',mayor:true},guest={actor:102,name:'B',mayor:true}
+   const row=updatePresence([],owner,p,1000)
+   assert.equal(row?.campSeat,s.id,s.id)
+   assert.equal(updatePresence(row.rows,guest,p,1100)?.campSeat,null)
+   assert.notEqual(updatePresence([],owner,{...p,communityFloor:(s.floor+1)%3},1200)?.campSeat,s.id)
+ }
+ assert.equal(COMMUNITY_TEA.length,6)
+})
+test('community interactions wire real tea glasses, floor-specific seating and visible lift button',async()=>{
+ const {readFileSync}=await import('node:fs'),read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+ assert.match(read('./room.js'),/for\(const cup of COMMUNITY_TEA\)tea\.addCampCup/)
+ assert.match(read('./room.js'),/seat\.floor!==communityLevel/)
+ assert.match(read('./community-building.js'),/group\(root,x\(s\.x\),y,s\.z,s\.yaw\)/)
+ assert.match(read('./index.html'),/id="communityLiftButton"/)
+ assert.match(read('./ui.js'),/liftButton\.onclick=\(\)=>use\('communityLift'\)/)
 })

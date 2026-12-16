@@ -1,5 +1,5 @@
 import {ticker} from './tehran.js'
-import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
+import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,COMMUNITY_TEA,communityGround,communityRoomAt,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
 import {crowd,photoAvatar} from './people.js'
 import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
 import {clock,finish} from './lighting.js'
@@ -206,9 +206,10 @@ function neighborhood(data){
       tea.addCampCup(x-.29-offset,y+.016,z-.92,-1)
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
+    for(const cup of COMMUNITY_TEA)tea.addCampCup(cup.x-offset,cup.y,cup.z,cup.side)
     const hallSign=group(COMMUNITY.x-offset,3.45,15.55);exteriorMarkers.push(hallSign)
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
-    for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور',marker).userData.action='communityLift'}
+    for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور · انتخاب طبقه',marker).userData.action='communityLift'}
     const notice=group(57.76-offset,2.78,17.4);exteriorMarkers.push(notice);notice.rotation.y=-Math.PI/2;sign(0,0,0,'تابلوی اعلانات',notice).userData.action='communityNotice'
     const officeSign=group(58.2-offset-.23,6.32,25.6);exteriorMarkers.push(officeSign);officeSign.rotation.y=-Math.PI/2;sign(0,0,0,'دفتر شهردار',officeSign)
     for(const r of COMMUNITY_ROOMS.filter(r=>r.id!=='mayor')){const marker=group(r.doorX-offset-r.side*.23,communityFloorHeight(r.floor)+2.92,r.doorZ);exteriorMarkers.push(marker);marker.rotation.y=-r.side*Math.PI/2;sign(0,0,0,r.name,marker)}
@@ -299,13 +300,13 @@ export function outsidePosition(){
 let pendingCampSeat=null
 export function requestCampSeat(id){
   const seat=campSeat(id),pos=outsidePosition()
-  if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||camera.position.y>1.8||camera.userData.mayorPowers?.invisible||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
+  if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||(seat.zone==='community'?(seat.floor!==communityLevel||camera.position.y>communityFloorHeight(seat.floor)+1.8):camera.position.y>1.8)||camera.userData.mayorPowers?.invisible||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
   // New camp chairs respond immediately; the exclusive presence lease is
   // still checked by the server, without a separate visible reservation step.
   if(seat.zone){
     if(snowPeers.some(p=>p.campSeat===id))return false
     const origin=camera.position.clone()
-    const target=new T.Vector3(seat.x-offset,1.39,seat.z)
+    const target=new T.Vector3(seat.x-offset,seat.zone==='community'?communityFloorHeight(seat.floor)+1.52:1.39,seat.z)
     camera.userData.seat={origin,target,campSeat:seat.id,optimistic:true}
     camera.position.copy(target)
     camera.rotation.set(-.09,seat.yaw,0,'YXZ')
@@ -697,9 +698,10 @@ export function toggle(which){
   if(doorOpen&&retreatFromClosedDoor(camera.position.x,camera.position.z))return null
   return doorOpen=!doorOpen
 }
-const advance=controls(canvas,camera,delivery,hit,free,()=>communityFloorHeight(communityLevel))
+const advance=controls(canvas,camera,delivery,hit,free,()=>communityGround(camera.position.x+offset,camera.position.z,communityLevel))
+export function communityLocation(){if(!layout||!communityInterior(camera.position.x+offset,camera.position.z))return null;return {floor:communityLevel,room:communityRoomAt(camera.position.x+offset,camera.position.z,communityLevel)?.id??'hall'}}
 export function communityLiftAvailable(){return !!layout&&!seated()&&!table.busy&&!tea.busy&&!delivery.placing&&communityInterior(camera.position.x+offset,camera.position.z)&&nearCommunityLift(camera.position.x+offset,camera.position.z)}
-export function communityGoFloor(floor){if(!communityLiftAvailable()||!Number.isInteger(floor)||floor<0||floor>=COMMUNITY_FLOORS.length)return false;communityLevel=floor;camera.position.set(COMMUNITY.liftX-offset,1.59+communityFloorHeight(floor),COMMUNITY.liftZ);camera.rotation.set(.03,0,0,'YXZ');return true}
+export function communityGoFloor(floor){if(!communityLiftAvailable()||!Number.isInteger(floor)||floor<0||floor>=COMMUNITY_FLOORS.length)return false;communityLevel=floor;camera.position.set(COMMUNITY.liftX-offset,1.59+communityFloorHeight(floor),COMMUNITY.liftZ);camera.rotation.set(.03,0,0,'YXZ');document.dispatchEvent(new Event('campSeatChanged'));return true}
 const ray=new T.Raycaster()
 function hit(x,y,expected){
   if(camera.userData.taxiRide)return
@@ -840,7 +842,7 @@ function tickFootprints(){
 const photoCamera=new T.PerspectiveCamera(60,1,.04,80)
 let photoSession=null,photoJob=null
 function photoAnchor(){
-  const p=camera.position,seat=seated(),ground=seat?0:Math.max(0,p.y-1.59)
+  const p=camera.position,seat=seated(),ground=seat?(camera.userData.seat?.campSeat?.startsWith('community-')?communityFloorHeight(communityLevel)+.18:0):Math.max(0,p.y-1.59)
   return {x:p.x,y:ground+(seat?1.03:1.24),z:p.z,ground}
 }
 function photoAllowed(anchor,p){

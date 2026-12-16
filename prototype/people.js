@@ -3,7 +3,7 @@ import {remotePosition,remoteSnapshot,remoteYaw} from './remote-motion.js'
 import {extraEmotePose} from './street.js'
 import {appearance,coats,tones,validLook} from './appearance.js'
 import * as T from './three.module.js'
-import {communityFloorHeight} from './community.js'
+import {communityGround} from './community.js'
 import {build,group,cream,gold,dark} from './models.js'
 
 // A compact camera-facing name tag, independent from the wooden house plaques.
@@ -173,7 +173,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       if(passenger)root.position.set(passenger.x-offset,0,passenger.z)
       else root.position.set(x,root.position.y,pos.z)
       p.air=Math.max(0,(p.air||0)-dt)
-      root.position.y=passenger?0:communityFloorHeight(p.communityFloor)+(p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air))
+      root.position.y=passenger?0:communityGround(pos.x,pos.z,p.communityFloor)+(p.seated&&p.communityFloor!=null ? .18 : 0)+(p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air))
       const dist=root.position.distanceTo(camera.position)
       const close=Math.hypot(root.position.x-camera.position.x,root.position.z-camera.position.z)<.32
       root.visible=!close&&(p.home==null?camera.position.z>=3.35:camera.position.z<3.35)
