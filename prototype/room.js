@@ -14,7 +14,7 @@ import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelo
 import {furnish} from './house.js'
 import {readLayout,floorBounds} from './home-layout.js'
 import {renderHomeDecor} from './home-decor.js'
-import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,cinemaWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,homeSofaSeat,homeSofaSeats,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -209,6 +209,14 @@ function neighborhood(data){
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
     for(const cup of COMMUNITY_TEA)tea.addCampCup(cup.x-offset,cup.y,cup.z,cup.side)
+    for(const [y,z,title] of [[3.48,12.76,'سینما مهتاب'],[2.62,24.51,'برای تماشا بزن']]){
+      const marker=group(-20-offset,y,z)
+      exteriorMarkers.push(marker)
+      marker.rotation.y=Math.PI
+      const titleBoard=sign(0,0,0,title,marker)
+      titleBoard.scale.set(1.65,1.35,1)
+      if(z>20)titleBoard.userData.action='cinema'
+    }
     const hallSign=group(COMMUNITY.x-offset,3.56,14.99);exteriorMarkers.push(hallSign)
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
     for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور · انتخاب طبقه',marker).userData.action='communityLift'}
@@ -831,7 +839,7 @@ function hit(x,y,expected){
         if(action==='tea' && (h.distance>3.4||table.busy||!tea.drink(o)))return
         if((action==='shop'||action==='post') && camera.position.z<4)return
         if(action==='shelf' && h.point.x<0){canvas.dispatchEvent(new CustomEvent('use',{detail:'left'}));return}
-        if(h.distance<5.7)canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
+        if(h.distance<5.7||action==='cinema'&&cinemaWalkable(camera.position.x+offset,camera.position.z))canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
         return
       }
     }
@@ -876,7 +884,7 @@ function free(x,z,mayorMove=false){
   const post=Math.round(worldX/10)
   if(post!==2&&(post-2)%3===0&&Math.abs(worldX-post*10-2.2)<.26&&Math.abs(z-4.52)<.26)return false
   if(layout&&(x<woods[0].root.position.x+.5||x>woods[1].root.position.x-.5))return false
-  if(z>12.24&&campWalkable(worldX,z))return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
+  if(z>12.24&&(cinemaWalkable(worldX,z)||campWalkable(worldX,z)))return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
   if(Math.abs(worldX)>75&&Math.abs(Math.abs(worldX)%10-5)<.65&&(Math.abs(z-4.24)<.45||z>11.1))return false
   if(z>(Math.abs(x-market)<9.36?19.39:12.24))return false
   const passage=doorOpen||guestExitDoor()
@@ -903,6 +911,7 @@ function resize(){
 window.addEventListener('resize',resize)
 resize()
 let serverOffset=0
+export function townNow(){return Date.now()+serverOffset}
 export function syncTime(ms){serverOffset=ms-Date.now()}
 const readClock=ticker(),displayTime=document.querySelector('#time')
 // A single instanced mesh stores short-lived tracks in world coordinates.

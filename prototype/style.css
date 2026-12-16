@@ -876,3 +876,9 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #closet fieldset{min-width:0}
 #closet em{min-width:30px;padding:0 4px}
 @media(max-width:700px){#closet>div:last-child{display:block;max-height:49dvh;overflow-y:auto;touch-action:pan-y}#closet label{touch-action:pan-y}}
+#gameDialog[data-panel="cinema"]{width:min(94vw,1100px);background:linear-gradient(120deg,#41152b,#100f20 42%,#100f20 58%,#41152b)}
+#screening{text-align:center}
+#screening iframe{display:block;width:min(100%,112dvh);aspect-ratio:16/9;margin:auto;border:0;background:#080812}
+#screening button,#gameDialog[data-panel="cinema"] details button{min-height:34px;margin:6px 3px;padding:4px 12px;width:auto}
+#gameDialog[data-panel="cinema"] summary{cursor:pointer;color:#ffd196}
+#gameDialog[data-panel="cinema"] input{width:100%;margin:6px auto}

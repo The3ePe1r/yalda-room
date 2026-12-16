@@ -28,12 +28,24 @@ export function playerBlock(player,now){
   if(!block||!Number.isFinite(block.until)||block.until<=now)return null
   return {code:'TOWN_BLOCKED',until:block.until,kind:block.kind==='ban'?'ban':'kick',reason:shortText(block.reason,160)}
 }
+export function youtubeId(value){
+  if(typeof value!=='string'||value.length>512)return null
+  try{
+    const u=new URL(value.trim()),host=u.hostname.replace(/^(www|m)\./,'')
+    if(u.protocol!=='https:'||u.username||u.password||u.port)return null
+    const id=host==='youtu.be'?u.pathname.slice(1):host!=='youtube.com'?null:
+      u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/(?:shorts|embed)\/([a-zA-Z0-9_-]+)\/?$/)?.[1]
+    return id&&/^[a-zA-Z0-9_-]{11}$/.test(id)?id:null
+  }catch{return null}
+}
 export function publicTown(world,now){
   const mayor=mayorAccount(world),c=config(world)
   if(!mayor)return null
   const notice=c.notice&&c.notice.until>now?{id:c.notice.id,text:c.notice.text,until:c.notice.until}:null
   const event=c.event&&c.event.until>now?{id:c.event.id,kind:c.event.kind,started:c.event.started,until:c.event.until}:null
-  return {mayorActor:MAYOR_ACTOR,weather:snowLevels.includes(c.weather)?c.weather:'normal',
+  const film=c.cinema
+  const cinema=film&&/^[a-zA-Z0-9_-]{11}$/.test(film.id)&&integer(film.started,0,now)&&now-film.started<43200000?{id:film.id,started:film.started}:null
+  return {...(cinema?{cinema}:{}),mayorActor:MAYOR_ACTOR,weather:snowLevels.includes(c.weather)?c.weather:'normal',
     clockOffset:integer(c.clockOffset,-720,720)?c.clockOffset:0,music:tracks.includes(c.music)?c.music:null,
     musicVolume:integer(c.musicVolume,0,100)?c.musicVolume:45,
     welcome:shortText(c.welcome,140),notice,event}
@@ -59,6 +71,13 @@ export function mayorCommand(world,player,input,now,uuid){
     if(!target||target===player)return null
   }
   switch(command){
+    case 'cinema':{
+      if(input.stop===true){delete c.cinema;detail='stop';break}
+      const id=youtubeId(input.url)
+      if(!id)return null
+      c.cinema={id,started:now}
+      detail=id;break
+    }
     case 'powers':
       c.powers=normalizePowers(input.powers);detail='personal powers';break
     case 'announce':{

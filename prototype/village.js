@@ -626,7 +626,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<90;j++){
       const x=rnd()*123-61,z=j%2?-13-rnd()*23:24+rnd()*14,h=z<0?1.3+rnd()*.85+Math.abs(z)*.04:2+rnd()*4+Math.abs(z)*.08
-      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&(Math.abs(x-CAMP_AREA.x)<19||Math.abs(x-55)<23))continue
+      if(z>0&&Math.abs(x+20)<7&&z<28||z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&(Math.abs(x-CAMP_AREA.x)<19||Math.abs(x-55)<23))continue
       b(x,h/2,z,4,h,4,plaster[j%5])
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
@@ -655,9 +655,10 @@ export function landscape(scene,offset,solid,vents){
     // The street continues into streamed lots beyond the original boundaries.
   })
   for(let i=-7;i<=7;i++){
-    if(i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i))continue
+    if(i===-2||i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i))continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
+  cinema(land,offset,solid)
   communityBuilding(land)
   for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
   courtyard(group(land,20,0,14))
@@ -1309,4 +1310,58 @@ function complexCamp(land,offset,solid){
     return !!target&&Math.hypot(pos.x-(target.position.x+c.x+land.position.x),pos.z-(target.position.z+c.z))<=3.7
   }
   return tick
+}
+
+// Moonlight cinema. The numbered home lots on the opposite sidewalk stay intact.
+function cinema(land,offset,solid){
+  const hall=group(land,-20,0,0),velvet='#8c203b',ink='#242139',trim='!#ffcb78'
+  build(hall,b=>{
+    b(0,0,19,9.6,.16,12.5,ink)
+    b(0,.09,18.75,2.38,.03,12.6,velvet)
+    b(0,5.63,19,9.64,.26,12.6,ink)
+    b(0,5.82,19,9.78,.17,12.79,snow)
+    b(0,3.54,13,9.4,1.42,.34,velvet)
+    b(0,4.81,13,9.4,1.14,.36,ink)
+    b(0,4.25,12.47,9.7,.26,1.57,gold)
+    b(0,4.43,12.47,9.78,.13,1.64,snow)
+    for(let i=-13;i<=13;i++)b(i*.34,4.24,11.65,.14,.14,.09,trim)
+    for(const s of [-1,1]){
+      b(s*4.68,2.77,19,.3,5.54,12.39,ink)
+      b(s*3.35,1.48,13,2.72,2.96,.4,wood)
+      b(s*3.35,1.57,12.76,1.86,2.1,.09,gold)
+      b(s*3.35,1.57,12.69,1.68,1.92,.08,'#12505d')
+      for(let j=0;j<7;j++)b(s*3.35,1.58,12.6,.94,.13,.09,trim,j*Math.PI/7)
+      b(s*1.1,.12,18.75,.06,.02,12.6,gold)
+      for(let i=0;i<6;i++){
+        const z=14+i*1.95
+        b(s*4.44,2.8,z,.21,5.53,.32,velvet)
+        b(s*4.27,2.38,z,.18,.64,.21,trim)
+        b(s*4.27,2.03,z,.26,.1,.3,gold)
+        b(s*2.88,5.46,z,3.42,.1,.08,trim)
+      }
+    }
+  })
+  const screen=group(hall)
+  screen.userData.action='cinema'
+  build(screen,b=>{
+    b(0,2.8,24.94,9.6,5.6,.28,ink)
+    b(0,2.88,24.76,7.56,4.34,.16,gold)
+    b(0,2.88,24.65,7.36,4.14,.09,'#183959')
+    for(let i=0;i<25;i++)b(Math.sin(i*17)*3.43,2.94+Math.cos(i*13)*1.78,24.58,.045,.045,.03,cream)
+    for(const s of [-1,1])for(let i=0;i<4;i++)b(s*(3.74+i*.235),2.79,24.58-i%2*.13,.26,5.4,.22,i%2?velvet:'#b53644')
+    for(let i=-6;i<=6;i++)b(i*.67,5.18,24.47,.69,.49+.009*i*i,.32,velvet)
+  })
+  for(const s of [-1,1])for(const z of [15.7,18.35,21]){
+    solid(-20-offset+s*2.6,z,2.78,1)
+    build(screen,b=>{
+      for(let j=-1;j<=1;j++){
+        const x=s*2.6+j*.92
+        b(x,.27,z,.78,.42,.71,ink)
+        b(x,.52,z,.84,.19,.84,'#bd3952')
+        b(x,.86,z-.39,.86,.96,.2,velvet)
+        b(x,1.34,z-.39,.74,.07,.19,gold)
+        for(const a of [-1,1])b(x+a*.42,.65,z,.087,.22,.79,wood)
+      }
+    })
+  }
 }

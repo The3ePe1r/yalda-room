@@ -1,6 +1,7 @@
 import {TRACKS,createCampMusic} from './camp-music.js'
 import {campWalkable,EMOTES} from './street.js'
-import {changeCompanion,snowStage,setBuildState} from './room.js'
+import {youtubeId} from './mayor.js'
+import {townNow,changeCompanion,snowStage,setBuildState} from './room.js'
 import {outfitPicker} from './people.js'
 import {appearance} from './appearance.js'
 import {voiceRoom} from "./voice.js"
@@ -223,6 +224,7 @@ async function enterVisit(host){
     if(next.error)throw Error(next.error)
     activeHome=host
     state=next
+    refreshCinema()
     update(state)
     if(!enterHouse())throw Error('ورود به خانه انجام نشد.')
     renderVisitControls()
@@ -580,6 +582,7 @@ function openLibrary(id){
 async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
+  if(type==='cinema')return openCinema()
   if(type==='entry'||type==='walkEntry'){
     const target=Number(id)
     if(target===state.actor&&Number(state.home??state.actor)===state.actor)return use('door')
@@ -1395,3 +1398,70 @@ if(hosted){
   window.addEventListener('online',()=>{transport?.reconnecting();if(!creating)sync();presence()})
   document.addEventListener('visibilitychange',presence)
 }
+
+// Load YouTube only for viewers who deliberately enter the screening.
+const cinemaOrigin='https://www.youtube-nocookie.com'
+let screening=''
+function openCinema(){
+  const controls=state.mayor?'<details><summary>مدیریت اکران</summary><input type="url" name="movie" dir="ltr" placeholder="https://youtu.be/…" aria-label="لینک یوتیوب"><button type="submit">شروع برای همه</button><button type="button" id="endFilm">پایان اکران</button></details>':''
+  show('سینما مهتاب','<div id="screening"></div>'+controls,null,state.mayor?async data=>{
+    const url=data.get('movie')
+    if(!youtubeId(url))throw Error('لینک معتبر یک ویدیوی یوتیوب رو وارد کن.')
+    await changeFilm({url})
+  }:null,'cinema')
+  if(state.mayor)$('#endFilm').onclick=async e=>{
+    e.currentTarget.disabled=true
+    try{await changeFilm({stop:true})}catch(err){note(err.message)}
+    finally{if($('#endFilm'))$('#endFilm').disabled=false}
+  }
+  refreshCinema()
+}
+async function changeFilm(params){
+  const revision=dialogRevision
+  const result=await api('mayorCommand',{command:'cinema',requestId:crypto.randomUUID(),...params})
+  civicRevision++
+  state.town=result.municipal.town
+  if(dialog.open&&dialogRevision===revision)openCinema()
+}
+function filmTime(film){return Math.max(0,(townNow()-film.started)/1000)}
+function refreshCinema(){
+  const box=$('#screening')
+  if(!dialog.open||!box)return
+  const film=state.town?.cinema,key=film?film.id+':'+film.started:'empty'
+  if(key===screening&&box.childElementCount)return
+  screening=key
+  box.replaceChildren()
+  if(!film){
+    const p=document.createElement('p')
+    p.textContent='منتظر شروع اکران شهردار هستیم…'
+    box.append(p)
+    return
+  }
+  const frame=document.createElement('iframe')
+  frame.title='اکران مشترک سینما مهتاب'
+  frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
+  frame.referrerPolicy='strict-origin-when-cross-origin'
+  frame.src=cinemaOrigin+'/embed/'+film.id+'?'+new URLSearchParams({origin:location.origin,enablejsapi:1,playsinline:1,autoplay:1,mute:prefs.sound?0:1,start:Math.floor(filmTime(film)),rel:0})
+  frame.onload=()=>frame.contentWindow?.postMessage(JSON.stringify({event:'listening',id:1}),cinemaOrigin)
+  box.append(frame)
+  const resume=document.createElement('button')
+  resume.type='button'
+  resume.textContent='همگام‌سازی با سالن'
+  resume.onclick=()=>{screening='';refreshCinema()}
+  box.append(resume)
+}
+window.addEventListener('message',e=>{
+  if(e.origin!==cinemaOrigin||!dialog.open)return
+  const player=$('#screening iframe')?.contentWindow,film=state?.town?.cinema
+  if(!player||player!==e.source||!film)return
+  let info
+  try{info=JSON.parse(e.data)?.info}catch{return}
+  if(info?.playerState!==1||!Number.isFinite(info.currentTime)||!info.duration)return
+  const time=filmTime(film)
+  if(time<info.duration&&Math.abs(time-info.currentTime)>3&&Date.now()-(playerSeekAt||0)>8000){
+    playerSeekAt=Date.now()
+    player.postMessage(JSON.stringify({event:'command',func:'seekTo',args:[time,true]}),cinemaOrigin)
+  }
+})
+let playerSeekAt=0
+dialog.addEventListener('close',()=>{if(!dialog.open){$('#screening')?.replaceChildren();screening=''}})

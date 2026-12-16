@@ -2349,3 +2349,21 @@ test('shared snowman stages are idempotent and can restart after thaw',()=>{
   assert.equal(run('a','look',{look:2799}).look,2799)
   assert.equal(run('a','look',{look:2800}),undefined)
 })
+test('cinema validates URLs, shares one timeline and allows only the mayor to change it',async()=>{
+  const {youtubeId}=await import('./mayor.js')
+  const {outdoorWalkable}=await import('./street.js')
+  for(let z=9;z<24;z+=.1)assert.ok(outdoorWalkable(-20,z))
+  assert.equal(outdoorWalkable(-14,21),false)
+  const world=[],now=123000,run=(h,a,d={},ms=0)=>change(world,h,a,d,false,now+ms)?.data
+  run('a','join',{name:'سپهر'});run('b','join',{name:'بهار'})
+  const id='aa_bb-12345',cmd={command:'cinema',url:'https://youtu.be/'+id,requestId:crypto.randomUUID()}
+  assert.equal(youtubeId('https://www.youtube.com/watch?v='+id+'&t=45'),id)
+  assert.equal(run('b','mayorCommand',{...cmd,actor:101}),undefined)
+  assert.equal(run('a','mayorCommand',{...cmd,url:'https://youtube.com.invalid/watch?v='+id}),undefined)
+  assert.ok(run('a','mayorCommand',cmd))
+  run('a','mayorCommand',cmd,500)
+  assert.deepEqual(run('b','state',{},60000).town.cinema,{id,started:now})
+  assert.equal(run('b','state',{},43200000).town.cinema,undefined)
+  run('a','mayorCommand',{...cmd,stop:true,requestId:crypto.randomUUID()},70000)
+  assert.equal(run('b','state',{},71000).town.cinema,undefined)
+})
