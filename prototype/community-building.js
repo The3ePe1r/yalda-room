@@ -17,47 +17,37 @@ export function pomegranateFacade(b){
     draw(u,y,.015,w,.24,.055,lapis)
     draw(u,y+.115,.048,w,.038,.045,bronze)
     draw(u,y-.115,.048,w,.038,.045,bronze)
-    for(let i=0;i<Math.floor(w/.56);i++){
-      const xx=u-w/2+.28+i*.56
-      draw(xx,y,.052,.13,.13,.038,tile,.785)
-      draw(xx,y,.077,.055,.055,.018,sand,.785)
+    const n=Math.max(1,Math.floor(w/2.1))
+    for(let i=0;i<n;i++){
+      const xx=u-w/2+(i+.5)*w/n
+      draw(xx,y,.052,.15,.15,.038,tile,.785)
     }
   }
   const window=(draw,u,y,w,h,lit=true)=>{
-    const spring=h*.54
-    // Layered stepped pointed arch: limestone, turquoise mosaic, dark recess, warm glass.
+    // Four stacked horizontal tiers form a stepped arch with a single silhouette.
+    // The thin relief remains within the existing wall's non-walkable strip.
     const archLayer=(width,bottom,height,depth,n,color)=>{
-      const count=9,dx=width/count
-      for(let j=0;j<count;j++){
-        const a=Math.abs((j+.5-count/2)/(count/2)),top=bottom+height*(.57+.43*Math.sqrt(1-a))
-        draw(u+(j+.5-count/2)*dx,(bottom+top)/2,n,dx+.005,top-bottom,depth,color)
+      const tiers=[[.57,1],[.18,.88],[.15,.66],[.10,.36]]
+      let yy=bottom
+      for(const [fraction,span] of tiers){
+        const hh=height*fraction
+        draw(u,yy+hh/2,n,width*span,hh,depth,color)
+        yy+=hh
       }
     }
     archLayer(w,y,h,.075,.035,sand)
-    archLayer(w-.15,y+.075,h-.15,.055,.082,lapis)
-    archLayer(w-.32,y+.16,h-.34,.045,.120,tile)
-    archLayer(w-.47,y+.24,h-.48,.033,.151,dark)
-    archLayer(w-.60,y+.30,h-.62,.026,.172,lit?'!#dba367':'#416775')
-    // Timber lattice follows the arch profile rather than filling the rectangular corners.
-    for(const q of [-1,0,1]){
-      const xx=u+q*(w-.60)/3,ratio=Math.abs(q*2/3)
-      const hh=(h-.62)*(.57+.43*Math.sqrt(1-ratio))
-      draw(xx,y+.30+hh/2,.196,.055,hh,.031,wood)
-    }
-    for(const yy of [.31,.59])draw(u,y+.30+(h-.62)*yy,.198,w-.60,.052,.032,wood)
-    for(const q of [-1,1])draw(u+q*(w/2-.055),y+spring*.5,.087,.07,spring,.045,bronze)
+    if(lit)archLayer(w-.19,y+.08,h-.18,.050,.085,tile)
+    archLayer(w-.43,y+.20,h-.42,.035,.126,lit?'!#dba367':'#416775')
+    draw(u,y+.20+(h-.42)*.50,.151,.055,(h-.42),.023,wood)
+    draw(u,y+.20+(h-.42)*.35,.151,w-.43,.052,.023,wood)
     draw(u,y-.07,.084,w+.20,.13,.13,sand)
-    draw(u,y-.14,.052,w+.31,.055,.075,base)
-    draw(u,y+h+.075,.082,.14,.14,.065,bronze,.785)
+    if(lit)draw(u,y+h+.075,.082,.14,.14,.065,bronze,.785)
   }
   const pier=(draw,u,y)=>{
     draw(u,y+1.50,.028,.34,2.77,.075,base)
     draw(u,y+1.50,.074,.22,2.66,.038,sand)
-    draw(u,y+1.50,.098,.052,2.49,.018,bronze)
-    for(const yy of [.19,2.83]){
-      draw(u,y+yy,.081,.49,.18,.09,sand)
-      draw(u,y+yy+.11,.085,.38,.07,.07,glaze)
-    }
+    draw(u,y+2.83,.081,.49,.18,.09,sand)
+    draw(u,y+.19,.081,.49,.18,.09,sand)
   }
   for(const floor of [0,1]){
     const y=floor*3.4
