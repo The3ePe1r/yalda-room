@@ -6,7 +6,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,captureGroupPhoto,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,beginGroupPhoto,changeGroupPhoto,endGroupPhoto,captureGroupPhoto,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {dressHands,titles} from './models.js'
 import {CAMPS} from './city.js'
@@ -391,6 +391,7 @@ function handleTownBlock(detail){
   $('#menu').hidden=false
   $('#start').disabled=true;$('#account').hidden=true
   $('#mayorOpen').hidden=$('#mayorMenuOpen').hidden=true
+  $('#mayorShortcut').hidden=true
   $('#townBlock').hidden=false;$('#townBlock').dataset.until=String(detail.until)
   $('#townBlock').textContent=(detail.kind==='ban'?'حساب موقتاً محدود شده.':'از جلسه خارج شدی.')+' تا '+new Date(detail.until).toLocaleString('fa-IR')+' · '+(detail.reason||'')
   $('#welcome').textContent='بعد از پایان محدودیت می‌تونی دوباره وارد بشی.'
@@ -399,6 +400,8 @@ function updateTownUI(){
   if(!state)return
   const t=state.town,mayor=hosted&&state.mayor===true
   $('#mayorOpen').hidden=$('#mayorMenuOpen').hidden=!mayor
+  $('#mayorOpen').title=mayor&&!touch?'پنل شهرداری · C':'پنل شهرداری'
+  $('#mayorShortcut').hidden=!mayor||touch
   document.body.classList.toggle('is-mayor',mayor)
   $('#townWelcome').hidden=!t?.welcome;$('#townWelcome').textContent=t?.welcome||''
   const announcement=t?.notice?.until>Date.now()?t.notice:null,event=t?.event?.until>Date.now()?t.event:null
@@ -423,6 +426,12 @@ const civicPanel=mayorPanel({api,eligible:()=>hosted&&state?.mayor===true,telepo
   $('#taxiPhoneButton').click()
 }})
 $('#mayorOpen').onclick=$('#mayorMenuOpen').onclick=()=>civicPanel.open()
+// The server-authenticated mayor flag is required; a keyboard key never grants privileges.
+window.addEventListener('keydown',e=>{
+  if(e.code!=='KeyC'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||touch||!hosted||state?.actor!==101||state?.mayor!==true)return
+  if(e.defaultPrevented||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||'')||e.target?.isContentEditable||document.querySelector('dialog[open]')||!$('#photoMode').hidden||delivery.placing)return
+  e.preventDefault();civicPanel.open()
+})
 async function updateSquareMusic(){
   const p=state&&outsidePosition(),t=state?.town
   const available=!!(p&&Math.hypot(p.x-20,p.z-12)<13&&t?.music&&prefs.sound&&!document.hidden)
@@ -538,7 +547,6 @@ async function use(kind){
     return note(state.doors?.[target]?'از در باز عبور کن.':'در خانه بسته است.')
   }
   if(type==='walkLeave')return leaveVisit(true)
-  if(type==='mayorOffice'){if(state.mayor)civicPanel.open();else note('دفتر شهردار کوچهٔ انار');return}
   if(type==='campSeat'){
     const isNew=id.startsWith('yalda-')
     if((hosted||isNew)&&requestCampSeat(id)){
@@ -1071,22 +1079,71 @@ if(hosted){
     if(invite)$('#pairPromptText').textContent=invite.name+' · درخواست '+PAIR_KINDS[invite.pairInvite.kind]
     if(data.selfPair&&lastPair!==data.selfPair.id){lastPair=data.selfPair.id;note('حرکت دونفره: '+PAIR_KINDS[data.selfPair.kind])}
   }
-  async function photo(){
-    if(photoBusy||!state||paused()||delivery.placing)return
-    photoBusy=true;const countdown=$('#photoCountdown'),wasPhoto=document.body.classList.contains('photo')
-    document.body.classList.add('photo');countdown.hidden=false
-    let captured
+  const photoMode=$('#photoMode'),photoView=$('#photoView'),photoShutter=$('#photoShutter'),photoZoom=$('#photoZoom')
+  let photoDrag=null,photoGeneration=0
+  function closePhoto(relock=true){
+    if(photoMode.hidden)return
+    photoGeneration++;photoBusy=false;photoDrag=null
+    photoMode.hidden=true;document.body.classList.remove('group-photo')
+    endGroupPhoto();photoShutter.disabled=false
+    if(relock)lock()
+  }
+  function photo(){
+    if(!photoMode.hidden||!state||paused()||delivery.placing)return
+    const orbit=beginGroupPhoto(state)
+    if(!orbit){note('برای عکس گرفتن در جای بازتری بایست و از تاکسی پیاده شو.');return}
+    photoGeneration++;photoMode.hidden=false;document.body.classList.add('group-photo')
+    unlockForUI();photoZoom.value=orbit.distance;photoShutter.disabled=false
+    $('#photoStatus').textContent='زاویهٔ دوربین را تنظیم کن و شاتر را بزن.'
+    photoView.focus({preventScroll:true})
+  }
+  function adjustPhoto(change){
+    if(photoMode.hidden||document.querySelector('dialog[open]'))return
+    const orbit=changeGroupPhoto(change);if(orbit)photoZoom.value=orbit.distance
+  }
+  photoView.onpointerdown=e=>{
+    if(e.button!==0||photoDrag)return
+    e.preventDefault();photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY}
+    photoView.setPointerCapture(e.pointerId)
+  }
+  photoView.onpointermove=e=>{
+    if(photoDrag?.id!==e.pointerId)return
+    adjustPhoto({yaw:-(e.clientX-photoDrag.x)*.008,pitch:(e.clientY-photoDrag.y)*.006})
+    photoDrag.x=e.clientX;photoDrag.y=e.clientY
+  }
+  function releasePhotoDrag(e){if(photoDrag?.id===e.pointerId)photoDrag=null}
+  photoView.onpointerup=photoView.onpointercancel=photoView.onlostpointercapture=releasePhotoDrag
+  photoView.addEventListener('wheel',e=>{e.preventDefault();adjustPhoto({distance:Number(photoZoom.value)+Math.sign(e.deltaY)*.35})},{passive:false})
+  photoZoom.oninput=()=>adjustPhoto({distance:Number(photoZoom.value)})
+  $('#photoExit').onclick=()=>closePhoto()
+  $('#photoLeft').onclick=()=>adjustPhoto({yaw:.25})
+  $('#photoRight').onclick=()=>adjustPhoto({yaw:-.25})
+  $('#photoUp').onclick=()=>adjustPhoto({pitch:.13})
+  $('#photoDown').onclick=()=>adjustPhoto({pitch:-.13})
+  window.addEventListener('keydown',e=>{
+    if(photoMode.hidden||document.querySelector('dialog[open]'))return
+    const actions={ArrowLeft:()=>adjustPhoto({yaw:.16}),ArrowRight:()=>adjustPhoto({yaw:-.16}),ArrowUp:()=>adjustPhoto({pitch:.08}),ArrowDown:()=>adjustPhoto({pitch:-.08}),Escape:()=>closePhoto(),Space:()=>photoShutter.click()}
+    if(Object.hasOwn(actions,e.code)){e.preventDefault();if(!e.repeat||e.code.startsWith('Arrow'))actions[e.code]()}
+  })
+  document.addEventListener('groupPhotoEnded',()=>closePhoto(false))
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)closePhoto(false)})
+  document.addEventListener('quiet',()=>closePhoto(false))
+  photoShutter.onclick=async()=>{
+    if(photoBusy||photoMode.hidden)return
+    photoBusy=true;photoShutter.disabled=true
+    const generation=photoGeneration
+    $('#photoStatus').textContent='در حال ثبت عکس…'
     try{
-      for(let n=3;n>0;n--){countdown.textContent=String(n);await new Promise(r=>setTimeout(r,1000));if(paused()||document.hidden)throw Error('عکس لغو شد.')}
-      countdown.hidden=true;captured=await captureGroupPhoto(state)
-    }catch(e){note(e.message||'ثبت عکس ممکن نشد.')}
-    finally{countdown.hidden=true;if(!wasPhoto)document.body.classList.remove('photo');photoBusy=false}
-    if(!captured)return
-    const url=URL.createObjectURL(captured.blob)
-    show('عکس یادگاری','<div id="photoPreview"></div><p id="photoCaption"></p><a id="photoDownload" class="primary" download="yaldane-group.png">ذخیرهٔ عکس PNG</a>','',null,'photo')
-    const image=document.createElement('img');image.src=url;image.alt='عکس ثبت‌شده در کوچهٔ انار';$('#photoPreview').append(image);$('#photoDownload').href=url
-    $('#photoCaption').textContent=captured.selfIncluded?'عکس گروهی با کاراکتر خودت.':'عکس از نمای فعلی؛ برای سلفی گروهی در فضای باز بایست.'
-    dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
+      const captured=await captureGroupPhoto()
+      if(generation!==photoGeneration||photoMode.hidden)return
+      const url=URL.createObjectURL(captured.blob)
+      show('عکس یادگاری','<div id="photoPreview"></div><div class="photo-result-actions"><a id="photoDownload" class="primary" download="yaldane-group.png">ذخیرهٔ عکس PNG</a><button type="button" id="photoRetake">بازگشت به دوربین</button></div>','',null,'photo')
+      const image=document.createElement('img');image.src=url;image.alt='عکس ثبت‌شده در کوچهٔ انار';$('#photoPreview').append(image);$('#photoDownload').href=url
+      $('#photoRetake').onclick=()=>dialog.close()
+      dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
+      $('#photoStatus').textContent='عکس ثبت شد. می‌توانی دوباره عکس بگیری.'
+    }catch(e){if(generation===photoGeneration)$('#photoStatus').textContent=e.message||'ثبت عکس ممکن نشد.'}
+    finally{if(generation===photoGeneration){photoBusy=false;photoShutter.disabled=false}}
   }
   $('#emote').onclick=()=>{
     if(dialog.open||delivery.placing||emoteLocation()==null)return

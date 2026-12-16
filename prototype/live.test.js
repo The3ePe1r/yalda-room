@@ -1881,3 +1881,23 @@ test('group photo orbit is bounded, reversible and never crosses camera-only obs
   assert.ok(photoCameraPose(anchor,initialPhotoOrbit(anchor,Math.PI,allowed),allowed).distance>=2.6)
   assert.equal(JSON.stringify(anchor),before)
 })
+
+test('camera mode has live controls and the mayor shortcut checks authenticated actor and role',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const u=read('./ui.js'),h=read('./index.html'),r=read('./room.js'),c=read('./controls.js')
+  for(const id of ['photoMode','photoView','photoShutter','photoZoom','photoExit'])assert.match(h,new RegExp('id="'+id+'"'))
+  assert.match(u,/photoView\.onpointermove/);assert.match(u,/photoShutter\.onclick=async/)
+  assert.match(r,/const photoCamera=new T\.PerspectiveCamera/);assert.match(c,/photoActive\(\)\|\|paused\(\)\|\|modal\(\)/)
+  assert.doesNotMatch(read('./mayor-panel.js'),/data-go="31\.7,9\.1"/)
+  const src=u.slice(u.indexOf("// The server-authenticated mayor flag"),u.indexOf("async function updateSquareMusic"))
+  let handler,opened=0,prevented=0
+  const ctx={window:{addEventListener:(name,fn)=>handler=fn},touch:false,hosted:true,state:{actor:102,mayor:true},document:{querySelector:()=>null},$:()=>({hidden:true}),delivery:{placing:false},civicPanel:{open(){opened++}}}
+  runInNewContext(src,ctx)
+  const event={code:'KeyC',preventDefault(){prevented++}}
+  handler(event);assert.equal(opened,0)
+  ctx.state={actor:101,mayor:false};handler(event);assert.equal(opened,0)
+  ctx.state={actor:101,mayor:true};handler(event);assert.equal(opened,1);assert.equal(prevented,1)
+  handler({...event,target:{tagName:'INPUT'}});handler({...event,ctrlKey:true});assert.equal(opened,1)
+})
