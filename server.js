@@ -17,8 +17,10 @@ const assets = {
   '/effects.js':'effects.js','/lighting.js':'lighting.js','/feast.js':'feast.js','/winter.js':'winter.js','/controls.js':'controls.js','/magic.js':'magic.js', '/style.css':'style.css', '/models.js':'models.js', '/village.js':'village.js', '/house.js':'house.js',
   '/three.module.js':'node_modules/three/build/three.module.js',
   '/three.core.js':'node_modules/three/build/three.core.js',
-  '/items.webp':'../public/items.webp', '/font.woff2':'../public/body.woff2',
-  '/title.woff2':'../public/title.woff2'
+  '/items.webp':'public/items.webp', '/font.woff2':'fonts/body.woff2',
+  '/title.woff2':'fonts/title.woff2',
+  '/voice.js':'voice.js','/pwa.js':'pwa.js','/release-update.js':'release-update.js',
+  '/install.html':'install.html','/refresh.html':'refresh.html','/sw.js':'sw.js'
 }
 
 export function instance(file, now) {

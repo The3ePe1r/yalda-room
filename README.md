@@ -1,15 +1,48 @@
-# اتاق یلدا
+# یلدانه | کوچهٔ انار — نسخهٔ سه‌بعدی
 
-اتاق تعاملی شب یلدا با گرافیک پیکسلی، هدیه و نامه‌های زمان‌دار.
+This standalone Three.js game is separated from the original 2D Yalda room.
+Source snapshot: `eebb4921aaec31fbcf2dc234860dc4b7e08aa8bf` (winter-snow-detail).
+Current live site: https://yaldane-alley.vercel.app/
 
-## اجرا
+## اجرا در محیط توسعه
+Node.js 24 and npm are required. Run these commands from this repository's root:
 
-Use Node.js 24 and run `npm ci`, `npm test`, `npm run build`, then `npm run dev`.
-Local development uses an isolated SQLite database in preview.db.
+```sh
+npm ci
+npm test
+npm run dev
+```
 
-## Hosting
+Open one of the local test links printed by the server.
+The local demo uses its own ignored SQLite database (walk.db).
+It is not the production multiplayer database. Do not copy production keys,
+account records, mail or database backups into this repository.
 
-Vercel serves dist/client. The API rewrite in vercel.json forwards requests to
-the existing Yalda Worker on Sites so rooms and letters remain in one D1 database.
-Keep that origin running. Changing worker.js here only affects the local server
-until the Worker is published separately. Never commit room data or private links.
+## Production build
+```sh
+npm test
+node build-live.js
+```
+
+On Vercel select the repository root (not the old prototype subdirectory).
+The existing vercel.json builds dist and serves the API.
+The API in this source uses private Blob storage. The existing hosted
+game additionally uses a private Supabase storage adapter installed during
+deployment. A new clone does not include that private adapter configuration,
+credentials or database contents. Keep the existing deployment connected
+until a new deployment has been configured and tested separately.
+
+## Structure
+- room.js, village.js, models.js, lighting.js: game world and rendering
+- ui.js, controls.js, style.css, index.html: UI and controls
+- api/game.js, presence.js, voice.js: multiplayer and backend
+- taxi.js, city.js, street.js: travel and layout
+- fonts/: shared font assets
+- server.js: local test server
+- docs/legacy-prototype-notes.md: historical notes; paths and hosting details
+  in this document may describe the former combined repository.
+
+## Licensing
+Existing asset rights and upstream notices remain unchanged. Review font,
+image and branding redistribution permissions before making a new repository
+public. No new license is granted by separating the source tree.
