@@ -1554,34 +1554,32 @@ test('all emotes use unique vector icons and plain text labels',async()=>{
 })
 
 
-test('character customization persists only for the authenticated account with validated options',async()=>{
-  const {normalizeAvatar,validAvatar}=await import('./street.js')
+test('original wardrobe restores all 45 looks and persists only authenticated selections',async()=>{
+  const {appearance,validLook}=await import('./appearance.js')
   const world=[]
   const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
   const a=run('a','join',{name:'آوا'}),b=run('b','join',{name:'کیان'})
-  assert.deepEqual(a.avatar,normalizeAvatar(null,a.actor))
-  const avatar={coat:7,scarf:4,skin:3,hair:2,hat:3}
-  assert.equal(validAvatar(avatar),true)
-  assert.deepEqual(run('a','avatar',{avatar,actor:b.actor}).avatar,avatar)
-  assert.deepEqual(run('a','state').avatar,avatar)
-  assert.deepEqual(run('b','state').avatar,b.avatar)
-  for(const invalid of [{...avatar,hat:99},{...avatar,skin:-1},{...avatar,coat:'7'},{...avatar,extra:true},null])assert.equal(run('a','avatar',{avatar:invalid}),undefined)
-  assert.deepEqual(run('a','state').avatar,avatar)
-  assert.deepEqual(normalizeAvatar(null,102),{coat:2,scarf:0,skin:0,hair:0,hat:0})
+  assert.equal(a.look,a.actor%5)
+  assert.equal(new Set(Array.from({length:45},(_,look)=>JSON.stringify(appearance({actor:101,look})))).size,45)
+  assert.equal(appearance({actor:101,look:22}).hat,1)
+  assert.equal(run('a','look',{look:22,actor:b.actor}).look,22)
+  assert.equal(run('a','state').look,22)
+  assert.equal(run('b','state').look,b.look)
+  for(const look of [-1,45,2.1,'22',null]){assert.equal(validLook(look),false);assert.equal(run('a','look',{look}),undefined)}
+  assert.equal(run('a','avatar',{avatar:{coat:1}}),undefined)
+  const legacy=world[0];legacy.avatar={coat:7};assert.equal(run('a','state').look,22)
+  run('a','look',{look:30});assert.equal(legacy.avatar,undefined)
+  assert.equal(run('a','state').look,30)
 })
-
-
-test('legacy wardrobe maps all 45 original IDs, including the recovered cat ears',async()=>{
-  const {classicAvatar,validAvatar,accountAvatar,AVATAR_OPTIONS}=await import('./street.js')
-  const variants=Array.from({length:45},(_,i)=>classicAvatar(i,101))
-  assert.equal(new Set(variants.map(v=>JSON.stringify(v))).size,45)
-  assert.ok(variants.every(validAvatar))
-  assert.equal(variants.filter(v=>v.hat===4).length,15)
-  assert.equal(AVATAR_OPTIONS.hat[4],'گوش گربه‌ای')
-  assert.equal(AVATAR_OPTIONS.skin[variants[5].skin],'#ac6347')
-  assert.equal(AVATAR_OPTIONS.skin[variants[10].skin],'#ffd1ae')
-  assert.deepEqual(accountAvatar({actor:101,look:22}),variants[22])
-  assert.deepEqual(accountAvatar({actor:101,look:22,avatar:variants[0]}),variants[0])
-  const world=[{hash:'legacy',actor:101,name:'آوا',personal:true,theme:0,sent:[],inbox:[],look:22}]
-  assert.deepEqual(change(world,'legacy','state',{},false,100000).data.avatar,variants[22])
+test('restored closet uses original 3D geometry and three original hat choices',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const people=read('./people.js'),ui=read('./ui.js')
+  assert.ok(people.includes("['منگوله','گربه‌ای','گوش‌دار']"))
+  assert.ok(people.includes('b(s*.175,.43,0,.075,.05,.12,coat)'))
+  assert.ok(people.includes('b(s*.30,.055,0,.025,.104,.104,gold,0,0,.785)'))
+  assert.ok(people.includes('new T.WebGLRenderer({alpha:true,antialias:true})'))
+  assert.ok(ui.includes("api('look',{look})"))
+  assert.ok(!ui.includes('avatar-editor'))
+  assert.ok(read('./build-live.js').includes("'appearance'"))
 })

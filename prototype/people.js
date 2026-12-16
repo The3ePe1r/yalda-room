@@ -1,5 +1,6 @@
 import {taxiPassengerPose} from './city.js'
-import {extraEmotePose,normalizeAvatar,AVATAR_OPTIONS} from './street.js'
+import {extraEmotePose} from './street.js'
+import {appearance,coats,tones,validLook} from './appearance.js'
 import * as T from './three.module.js'
 import {build,group,cream,gold,dark} from './models.js'
 
@@ -42,10 +43,10 @@ function disposeTag(label){
   label.material.dispose()
 }
 
-function neighbor(scene,person){
+function neighbor(scene,person,preview=false){
   const root=group(scene),body=group(root),head=group(body,0,1.42,0)
-  const avatar=normalizeAvatar(person.avatar,person.actor)
-  const {coat,scarf,skin,hair}=Object.fromEntries(['coat','scarf','skin','hair'].map(k=>[k,AVATAR_OPTIONS[k][avatar[k]]]))
+  const {coat,skin,hat}=appearance(person)
+  const scarf=person.actor%2?'#f3953a':'#ef4658'
   build(body,b=>{
     b(0,.92,0,.49,.65,.34,coat)
     b(0,.615,0,.52,.094,.36,dark)
@@ -57,35 +58,33 @@ function neighbor(scene,person){
   })
   build(head,b=>{
     b(0,.025,0,.43,.39,.39,skin)
-    b(0,.08,-.075,.46,.39,.31,hair)
+    b(0,.08,-.075,.46,.39,.31,dark)
     for(const s of [-1,1]){
       b(s*.099,.018,.2,.044,.055,.022,dark)
       b(s*.15,-.025,.2,.059,.028,.018,'#dc795e')
-      b(s*.22,.027,.02,.055,.145,.31,hair)
+      b(s*.22,.027,.02,.055,.145,.31,dark)
     }
     b(0,-.074,.2,.078,.018,.018,dark)
-    if(avatar.hat===0){
-      b(0,.22,0,.47,.21,.435,coat)
-      b(0,.15,0,.51,.084,.47,cream)
+    b(0,.22,0,.47,.21,.435,coat)
+    b(0,.15,0,.51,.084,.47,cream)
+    if(hat===0){
       b(0,.34,0,.31,.06,.33,coat)
       b(0,.408,0,.115,.115,.12,cream)
-      for(let i=-2;i<=2;i++)b(.085*i,.255,.221,.044,.044,.011,gold,.785)
-    }else if(avatar.hat===4){
-      // Original ear geometry recovered from the archived Vercel deployment.
-      b(0,.22,0,.47,.21,.435,coat)
-      b(0,.15,0,.51,.084,.47,cream)
+    }else if(hat===1){
       for(const s of [-1,1]){
         b(s*.166,.35,0,.115,.135,.17,coat)
         b(s*.175,.43,0,.075,.05,.12,coat)
         b(s*.166,.355,.09,.06,.072,.02,scarf)
       }
-    }else if(avatar.hat===1){
-      b(0,.235,0,.48,.18,.44,coat);b(0,.34,0,.35,.06,.34,coat);b(0,.15,.13,.50,.045,.58,dark)
     }else{
-      b(0,.214,-.015,.45,.11,.41,hair)
-      for(let i=-2;i<=2;i++)b(i*.085,.15,.185,.082,.08+Math.abs(i)*.02,.08,hair)
-      if(avatar.hat===2){b(0,.29,0,.48,.065,.22,scarf);for(const s of [-1,1]){b(s*.25,.09,0,.11,.32,.13,scarf);b(s*.26,.025,0,.13,.22,.22,cream)}}
+      b(0,.324,0,.42,.055,.38,cream)
+      for(const s of [-1,1]){
+        b(s*.247,.06,0,.093,.23,.26,coat)
+        b(s*.256,-.064,0,.092,.055,.26,cream)
+        b(s*.30,.055,0,.025,.104,.104,gold,0,0,.785)
+      }
     }
+    for(let i=-2;i<=2;i++)b(.085*i,.255,.221,.044,.044,.011,gold,.785)
   })
   const limbs=[]
   for(const s of [-1,1])for(const arm of [false,true]){
@@ -97,10 +96,10 @@ function neighbor(scene,person){
     })
     limbs.push({limb,arm,s})
   }
-  const label=nameTag(person)
-  root.add(label)
+  const label=preview?null:nameTag(person)
+  if(label)root.add(label)
   root.traverse(o=>o.raycast=()=>{})
-  return {root,body,head,label,avatarKey:JSON.stringify(avatar),name:person.name,mayor:!!person.mayor,limbs,goal:new T.Vector3(),phase:0}
+  return {root,body,head,label,look:validLook(person.look)?person.look:person.actor%5,name:person.name,mayor:!!person.mayor,limbs,goal:new T.Vector3(),phase:0}
 }
 
 export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0){
@@ -115,7 +114,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       const fresh=!peers.has(info.actor)
       if(fresh)peers.set(info.actor,neighbor(scene,info))
       let p=peers.get(info.actor)
-      if(p.avatarKey!==JSON.stringify(normalizeAvatar(info.avatar,info.actor))){
+      if(p.look!==(validLook(info.look)?info.look:info.actor%5)){
         const next=neighbor(scene,info)
         next.root.position.copy(p.root.position)
         next.root.rotation.copy(p.root.rotation)
@@ -209,4 +208,63 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
     }
   }
   return {tick,update}
+}
+
+
+// Original closet UI and voxel model from Yaldane-Character.zip.
+// The preview is rendered only on change or drag, not every world frame.
+let mirror
+export function outfitPicker(person,show,save){
+  const options=(name,title,items,selected)=>`<fieldset><legend>${title}</legend>${items.map((item,i)=>
+    `<label><input type="radio" name="${name}" value="${i}" ${i===selected?'checked':''} aria-label="${title} ${i+1}"><em ${item.startsWith('#')?'style="background:'+item+'"':''}>${item.startsWith('#')?'':item}</em></label>`
+  ).join('')}</fieldset>`
+  const current=validLook(person.look)?person.look:person.actor%5
+  const read=f=>Number(f.get('coat'))+5*Number(f.get('tone'))+15*Number(f.get('hat'))
+  show('کاراکتر من',`<div id="closet"><div id="mirror"></div><div>
+    ${options('coat','پالتو',coats,current%5)}
+    ${options('tone','رنگ پوست',tones,Math.floor(current/5)%3)}
+    ${options('hat','کلاه',['منگوله','گربه‌ای','گوش‌دار'],Math.floor(current/15))}
+    </div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
+  const box=document.querySelector('#closet')
+  if(!box)return
+  try{mirror??=new T.WebGLRenderer({alpha:true,antialias:true})}catch{
+    box.firstChild.textContent='پیش‌نمایش سه‌بعدی روی این دستگاه در دسترس نیست.'
+    return
+  }
+  const canvas=mirror.domElement
+  box.firstChild.append(canvas)
+  mirror.setSize(300,440,false)
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.18,-1.18,.1,15)
+  camera.position.set(0,1.48,5)
+  camera.lookAt(0,.95,0)
+  let model,angle=.38,lastX=null
+  function clear(){
+    if(!model)return
+    model.removeFromParent()
+    model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
+    model=null
+  }
+  function draw(){
+    if(!model)return
+    model.rotation.y=angle
+    mirror.render(scene,camera)
+  }
+  box.onchange=()=>{
+    clear()
+    model=neighbor(scene,{actor:person.actor,look:read(new FormData(box.closest('form')))},true).root
+    draw()
+  }
+  box.onchange()
+  canvas.onpointerdown=e=>{lastX=e.clientX;canvas.setPointerCapture(e.pointerId)}
+  canvas.onpointermove=e=>{
+    if(lastX!==null&&canvas.hasPointerCapture(e.pointerId)){angle+=(e.clientX-lastX)*.025;lastX=e.clientX;draw()}
+  }
+  canvas.onpointerup=canvas.onpointercancel=()=>{lastX=null}
+  box.closest('dialog').addEventListener('close',()=>{
+    clear()
+    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+    mirror.renderLists.dispose()
+    canvas.remove()
+    box.remove()
+  },{once:true})
 }

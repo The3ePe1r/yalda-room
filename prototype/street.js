@@ -120,26 +120,3 @@ export function extraEmotePose(kind,t,sit=false){
     default:return null
   }
 }
-
-
-// Small server-validated indices keep the original appearance for old accounts.
-export const AVATAR_OPTIONS=Object.freeze({
-  coat:['#226779','#a23447','#385896','#278369','#854a82','#d18c48','#343743','#c89ba5'],
-  scarf:['#ef4658','#f3953a','#d9c09a','#3e9b9d','#7854a0','#d3d8e1','#33475a','#e9a1b9'],
-  skin:['#edac80','#f4c8a4','#d29a6e','#aa704d','#75462f','#ac6347','#ffd1ae'],
-  hair:['#3b2030','#2b2626','#825135','#c69854','#a4523b'],
-  hat:['بافتنی','کلاه لبه‌دار','گوش‌گیر','بدون کلاه','گوش گربه‌ای']
-})
-// Restore the 45 wardrobe IDs from the original Vercel-only deployment.
-export function classicAvatar(look,actor=101){
-  if(!Number.isInteger(look)||look<0||look>=45)return normalizeAvatar(null,actor)
-  return {coat:look%5,scarf:Math.abs(actor)%2,skin:[0,5,6][Math.floor(look/5)%3],hair:0,hat:[0,4,2][Math.floor(look/15)]}
-}
-export function accountAvatar(player){return player.avatar==null?classicAvatar(player.look,player.actor):normalizeAvatar(player.avatar,player.actor)}
-export function normalizeAvatar(value,actor=101){
-  const defaults={coat:Math.abs(actor)%5,scarf:Math.abs(actor)%2,skin:0,hair:0,hat:0}
-  return Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,Number.isInteger(value?.[k])&&value[k]>=0&&value[k]<AVATAR_OPTIONS[k].length?value[k]:v]))
-}
-export function validAvatar(value){
-  return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===5&&Object.keys(AVATAR_OPTIONS).every(k=>Object.hasOwn(value,k)&&Number.isInteger(value[k])&&value[k]>=0&&value[k]<AVATAR_OPTIONS[k].length)
-}

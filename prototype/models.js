@@ -451,6 +451,16 @@ export function present(draw,n,x,y,z,wick){
 // The same right hand carries the glass, food and gifts. All joint positions
 // are in palm space. Connect the cuff to the heel of the palm, then extend
 // the sleeve towards the lower right of the view.
+const skin=new T.Color(),warm=new T.Color(),tip=new T.Color()
+const indigo=new T.Color(),cuff=new T.Color()
+export function dressHands(style){
+  warm.set(style.skin)
+  skin.copy(warm).multiplyScalar(.72)
+  tip.copy(warm).lerp(new T.Color('#fff3dd'),.22)
+  cuff.set(style.coat)
+  indigo.copy(cuff).multiplyScalar(.65)
+}
+dressHands({skin:'#eb9c6a',coat:blue})
 export function servingHand(scene,camera){
   const root=group(scene)
   root.visible=false
@@ -458,8 +468,7 @@ export function servingHand(scene,camera){
   mesh.frustumCulled=false
   mesh.raycast=()=>{}
   root.add(mesh)
-  const skin=new T.Color('#d58458'),warm=new T.Color('#eb9c6a'),tip=new T.Color('#ffc18c')
-  const indigo=new T.Color('#194969'),thread=new T.Color(gold),cuff=new T.Color(blue)
+  const thread=new T.Color(gold)
   const joint=new T.Object3D(),axis=new T.Vector3(0,0,1),delta=new T.Vector3()
   let index=0
   function bone(x,y,z,X,Y,Z,w,h,c){
