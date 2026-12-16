@@ -146,9 +146,10 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
         player.visitingHome=requestedHome
       }else if(player.visitingHome!==requestedHome)return
     }
-    const homes={},themes={},doors={},decor={}
+    const homes={},themes={},doors={},decor={},homeLayouts={}
     for(const p of world){
       homes[p.actor]=publicName(p);themes[p.actor]=p.theme;doors[p.actor]=!!p.doorOpen&&!prohibitedName(p.name)
+      if(doors[p.actor]){const l=readLayout(p.homeLayout);if(l.items.length)homeLayouts[p.actor]=l.items}
       // Only publicly visible, placed decoration models. Never share letters,
       // gift IDs, senders, or unplaced/ unopened packages.
       if(doors[p.actor]||p.actor===requestedHome)decor[p.actor]=(p.inbox||[])
@@ -161,7 +162,7 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
       ...(publicTown(world,now)?{town:publicTown(world,now)}:{}),
       ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers),mayorRevision:mayorPrivate(world,player,now).revision}:{}),
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
-      inbox:visible,doors,decor,homeLayout:readLayout(host.homeLayout),doorOpen:!!host.doorOpen
+      inbox:visible,doors,decor,homeLayouts,homeLayout:readLayout(host.homeLayout),doorOpen:!!host.doorOpen
     },fresh||entered||!!renewed)
   }
   const {id,gift,body,design,to,slot,theme}=input

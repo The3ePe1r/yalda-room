@@ -34,6 +34,14 @@ export function installHomeEditor({getState,allowed,preview,save,committed,unloc
     $('#homeUndo').disabled=!history.length||saving;$('#homeRedo').disabled=!future.length||saving
     $('#homeSave').disabled=saving
     $('#homeReset').disabled=saving
+    const plan=$('#homePlan');plan.replaceChildren()
+    const svgNS='http://www.w3.org/2000/svg'
+    const rect=(x,y,w,h,fill,stroke)=>{const el=document.createElementNS(svgNS,'rect');for(const [k,v] of Object.entries({x,y,width:w,height:h,fill,stroke:stroke||'none',rx:2}))el.setAttribute(k,v);plan.append(el);return el}
+    const scale=26,X=x=>120+x*scale,Y=z=>84+z*scale
+    rect(3,4,234,154,'#573547','#cda16b');rect(X(-1.19),Y(-.835),2.38*scale,1.67*scale,'#785247','#ca9b65')
+    for(const x of [-3.53,3.53])rect(X(x-.56),Y(-1.14),1.12*scale,2.48*scale,'#785247','#ca9b65')
+    rect(X(-.68),Y(2.8),1.36*scale,6,'#9bc4b3')
+    for(const s of SLOTS.filter(s=>s.zone==='floor'||s.zone==='rug')){const item=draft.find(p=>p.slot===s.id),f=item&&FURNITURE[item.kind],w=f?(item.rotation%2?f.d:f.w):.68,d=f?(item.rotation%2?f.w:f.d):.60;rect(X(s.x-w/2),Y(s.z-d/2),w*scale,d*scale,f?.color||'#3c2738',item?.id===selected?'#fff1b8':'#bda47c')}
     preview(draft)
   }
   function apply(next){history.push(clone(draft));if(history.length>40)history.shift();future=[];draft=clone(next);message('پیش‌نمایش؛ هنوز ذخیره نشده.');refresh()}

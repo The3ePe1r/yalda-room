@@ -31,8 +31,8 @@ export function validateItems(items){
     if(!item||typeof item!=='object'||typeof item.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(item.id)||ids.has(item.id)||!Object.hasOwn(FURNITURE,item.kind))return null
     const slot=slotById(item.slot),spec=FURNITURE[item.kind]
     if(!slot||slot.zone!==spec.zone||used.has(slot.id)||!Number.isInteger(item.rotation)||item.rotation<0||item.rotation>3)return null
-    // Runners fit their reserved strip only in the two longitudinally equivalent orientations.
-    if(spec.zone==='rug'&&item.rotation%2)return null
+    // Runners and wall frames fit their reserved rectangular slots at 0 or 180 degrees.
+    if((spec.zone==='rug'||spec.zone==='wall')&&item.rotation%2)return null
     used.add(slot.id);ids.add(item.id)
     clean.push({id:item.id,kind:item.kind,slot:slot.id,rotation:item.rotation})
   }

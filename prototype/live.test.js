@@ -1947,3 +1947,37 @@ test('home placement rejects arbitrary coordinates, occupied or unsupported slot
   assert.deepEqual(readLayout(null),{version:1,revision:0,items:[]})
   assert.equal(floorBounds(moved).length,1)
 })
+
+test('layout HTTP save requires recent owner presence; concurrent revision cannot overwrite committed layout',async()=>{
+  const {createHash}=await import('node:crypto')
+  const key='00000000-0000-4000-8000-000000000023',auth='Bearer '+key
+  const hash=createHash('sha256').update(auth).digest('hex')
+  let world=[],version=1,writes=0,rows=[]
+  const actor=change(world,hash,'join',{name:'آوا'},false).data.actor
+  const item={id:'p',kind:'plant',slot:'back-right',rotation:0}
+  const other={id:'l',kind:'lamp',slot:'front-right',rotation:0}
+  const read=async path=>({blob:{etag:'"v'+version+'"'},stream:JSON.stringify(path==='street-presence-v1.json'?rows:world)})
+  const write=async(path,body,opt)=>{
+    assert.equal(path,'village-v1.json')
+    writes++
+    if(writes===1){
+      change(world,hash,'saveHomeLayout',{home:actor,revision:0,items:[other]},false,Date.now(),{insideOwn:true})
+      version++
+      const err=new Error('ETag mismatch');err.name='BlobPreconditionFailedError';throw err
+    }
+    assert.equal(opt.ifMatch,'"v'+version+'"')
+    world=JSON.parse(body);version++
+  }
+  const handle=createHandler({read,write,wait:async()=>{}})
+  const run=async body=>{const res={code:200,setHeader(){},status(c){this.code=c;return this},json(v){this.body=v;return this},end(){return this}};await handle({method:'POST',headers:{authorization:auth},body},res);return res}
+  const request={action:'saveHomeLayout',home:actor,revision:0,items:[item]}
+  assert.equal((await run(request)).code,403)
+  rows=[{actor,home:actor,x:0,z:1.5,at:Date.now()}]
+  const result=await run(request)
+  assert.equal(result.body.code,'LAYOUT_CONFLICT')
+  assert.equal(writes,1)
+  assert.deepEqual(world[0].homeLayout.items,[other])
+  const saved=await run({...request,revision:1})
+  assert.equal(saved.body.layout.revision,2)
+  assert.deepEqual((await run({action:'state'})).body.homeLayout.items,[item])
+})

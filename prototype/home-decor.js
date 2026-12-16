@@ -43,7 +43,7 @@ export function renderHomeDecor(root,items){
     const s=slotById(item.slot),f=FURNITURE[item.kind]
     if(!s||!f)continue
     const p=group(root,s.x,s.y,s.z,s.zone==='wall'?Math.PI:item.rotation*Math.PI/2)
-    if(s.zone==='wall')p.rotation.z=item.rotation*Math.PI
+    if(s.zone==='wall')p.rotation.z=item.rotation*Math.PI/2
     build(p,b=>draw(item.kind,b))
     p.traverse(o=>{o.raycast=()=>{}})
   }

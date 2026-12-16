@@ -148,7 +148,7 @@ function renderCopy(source){
   return copy
 }
 const roomTemplate=renderCopy(interior),decorTemplate=renderCopy(roomDecor)
-let guestEntered=false,publicDecor={}
+let guestEntered=false,publicDecor={},publicLayouts={}
 const guestDecor=group(0,0,0)
 function showShelfDecor(root,items){
   const key=JSON.stringify(items||[])
@@ -181,6 +181,7 @@ const built=new Map(),vents=[]
 function neighborhood(data){
   const previousHome=layout?.homeAt
   publicDecor=data.decor||{}
+  publicLayouts=data.homeLayouts||{}
   layout=street(data)
   // The camp stays reachable even when few accounts have registered.
   layout.left=Math.min(layout.left,-5)
@@ -513,13 +514,16 @@ function stream(force=false){
       paint(furniture,entry.theme)
       for(const pane of panes)preview.add(renderCopy(pane))
       entry.shelfDecor=group(0,0,0,preview)
+      entry.customDecor=group(0,0,0,preview)
       entry.preview=preview
     }else if(!show&&entry.preview){
       discard(entry.preview)
       entry.preview=null
       entry.shelfDecor=null
+      entry.customDecor=null
     }
     if(entry.shelfDecor)showShelfDecor(entry.shelfDecor,publicDecor[layout.homes.get(at).id])
+    if(entry.customDecor)renderHomeDecor(entry.customDecor,publicLayouts[layout.homes.get(at).id]||[])
   }
   vents.length=0
   for(const {house} of built.values())vents.push(house.userData.vent)

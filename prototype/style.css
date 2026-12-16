@@ -798,3 +798,5 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #homeItems,.home-edit-actions{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
 #homeEditStatus{min-height:1.4em;margin:4px 0;color:#bde9db}
 @media(max-width:540px){.home-editor-body{grid-template-columns:1fr}.home-editor{padding:9px}}
+
+#homePlan{display:block;width:100%;max-height:130px;margin:0 0 6px;border-radius:8px} #homeEdit[hidden]{display:none!important}
