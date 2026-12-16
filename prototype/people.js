@@ -70,6 +70,15 @@ function neighbor(scene,person){
       b(0,.34,0,.31,.06,.33,coat)
       b(0,.408,0,.115,.115,.12,cream)
       for(let i=-2;i<=2;i++)b(.085*i,.255,.221,.044,.044,.011,gold,.785)
+    }else if(avatar.hat===4){
+      // Original ear geometry recovered from the archived Vercel deployment.
+      b(0,.22,0,.47,.21,.435,coat)
+      b(0,.15,0,.51,.084,.47,cream)
+      for(const s of [-1,1]){
+        b(s*.166,.35,0,.115,.135,.17,coat)
+        b(s*.175,.43,0,.075,.05,.12,coat)
+        b(s*.166,.355,.09,.06,.072,.02,scarf)
+      }
     }else if(avatar.hat===1){
       b(0,.235,0,.48,.18,.44,coat);b(0,.34,0,.35,.06,.34,coat);b(0,.15,.13,.50,.045,.58,dark)
     }else{

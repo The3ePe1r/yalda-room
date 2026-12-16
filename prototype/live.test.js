@@ -1569,3 +1569,19 @@ test('character customization persists only for the authenticated account with v
   assert.deepEqual(run('a','state').avatar,avatar)
   assert.deepEqual(normalizeAvatar(null,102),{coat:2,scarf:0,skin:0,hair:0,hat:0})
 })
+
+
+test('legacy wardrobe maps all 45 original IDs, including the recovered cat ears',async()=>{
+  const {classicAvatar,validAvatar,accountAvatar,AVATAR_OPTIONS}=await import('./street.js')
+  const variants=Array.from({length:45},(_,i)=>classicAvatar(i,101))
+  assert.equal(new Set(variants.map(v=>JSON.stringify(v))).size,45)
+  assert.ok(variants.every(validAvatar))
+  assert.equal(variants.filter(v=>v.hat===4).length,15)
+  assert.equal(AVATAR_OPTIONS.hat[4],'گوش گربه‌ای')
+  assert.equal(AVATAR_OPTIONS.skin[variants[5].skin],'#ac6347')
+  assert.equal(AVATAR_OPTIONS.skin[variants[10].skin],'#ffd1ae')
+  assert.deepEqual(accountAvatar({actor:101,look:22}),variants[22])
+  assert.deepEqual(accountAvatar({actor:101,look:22,avatar:variants[0]}),variants[0])
+  const world=[{hash:'legacy',actor:101,name:'آوا',personal:true,theme:0,sent:[],inbox:[],look:22}]
+  assert.deepEqual(change(world,'legacy','state',{},false,100000).data.avatar,variants[22])
+})

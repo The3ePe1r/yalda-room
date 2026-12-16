@@ -1,5 +1,5 @@
 import {updatePresence} from '../presence.js'
-import {normalizeAvatar,validAvatar} from '../street.js'
+import {normalizeAvatar,validAvatar,accountAvatar} from '../street.js'
 import {get,put} from '@vercel/blob'
 import {createHash,randomUUID} from 'node:crypto'
 import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
@@ -151,7 +151,7 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     }
     const visible=inbox.map(({body,...item})=>item)
     return result({
-      live:true,actor,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,avatar:normalizeAvatar(player.avatar,actor),
+      live:true,actor,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,avatar:accountAvatar(player),
       ...(publicTown(world,now)?{town:publicTown(world,now)}:{}),
       ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers)}:{}),
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
@@ -297,7 +297,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       }
       if(player){
         const allowedNames=new Map(accountsWorld.filter(p=>!prohibitedName(p.name)&&!playerBlock(p,now)).map(p=>[p.actor,p]))
-        result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)&&!p.invisible).map(p=>({...p,name:allowedNames.get(p.actor).name,avatar:normalizeAvatar(allowedNames.get(p.actor).avatar,p.actor),mayor:isMayor(allowedNames.get(p.actor))}))
+        result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)&&!p.invisible).map(p=>({...p,name:allowedNames.get(p.actor).name,avatar:accountAvatar(allowedNames.get(p.actor)),mayor:isMayor(allowedNames.get(p.actor))}))
         result.data.taxis=result.data.taxis.filter(t=>allowedNames.has(t.actor)).map(t=>({...t,mayor:isMayor(allowedNames.get(t.actor))&&t.mayor===true}))
       }
       if(result.save){
