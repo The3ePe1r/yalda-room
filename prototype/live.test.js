@@ -1509,12 +1509,12 @@ test('safe interior recovery is owner-only and avoids doorway clipping',async()=
 })
 
 
-test('mobile rendering adapts slowly and stays bounded without changing game state',async()=>{
-  const {adaptiveRenderQuality}=await import('./street.js')
-  assert.ok(adaptiveRenderQuality(.68,.68,20)<.68)
-  assert.equal(adaptiveRenderQuality(.45,.68,10),.45)
-  assert.equal(adaptiveRenderQuality(.6,.68,35),.6)
-  assert.equal(adaptiveRenderQuality(.6,.68,55,3),.6)
-  assert.ok(adaptiveRenderQuality(.6,.68,55,4)>.6)
-  assert.equal(adaptiveRenderQuality(.68,.68,60,8),.68)
+test('interaction UI applies confirmed gifts locally and queues door changes without blocking input',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const source=readFileSync(new URL('./ui.js',import.meta.url),'utf8')
+  assert.ok(source.includes('patchInbox(id,{opened:1})'))
+  assert.ok(source.includes('patchInbox(id,{opened:old})'))
+  assert.ok(source.includes('while(desiredDoor!==null'))
+  assert.ok(source.includes('desiredDoor=open'))
+  assert.ok(source.includes('delivery.update(state);inventory()'))
 })

@@ -218,7 +218,7 @@ export function finish(renderer,scene,camera){
   })
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material))
   return quality=>{
-    if(quality<.7){shadeStrength.value=0;renderer.setRenderTarget(null);renderer.render(scene,camera);return}
+    if(quality<.7){renderer.render(scene,camera);return}
     {
       const outside=camera.position.z>=3.35
       if(outside){

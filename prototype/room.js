@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,adaptiveRenderQuality,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -785,13 +785,10 @@ window.addEventListener('offline',()=>taxi.abort())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)taxi.abort()})
 camera.position.set(0,1.59,2.17)
 camera.rotation.x=-.164
-let renderQuality=Math.min(prefs.quality,touch?.68:1),qualityCeiling=prefs.quality
-let sampleStart=0,sampleFrames=0,stableWindows=0,lastWeather=0
 function resize(){
-  if(qualityCeiling!==prefs.quality){qualityCeiling=prefs.quality;renderQuality=Math.min(prefs.quality,touch?.68:1);stableWindows=0}
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  const k=Math.min(touch?1.65:1.2,(touch?1344:1728)/innerWidth,(touch?860:1152)/innerHeight)*renderQuality
+  const k=Math.min(touch?1.65:1.2,(touch?1344:1728)/innerWidth,(touch?860:1152)/innerHeight)*prefs.quality
   renderer.setSize(innerWidth*k,innerHeight*k,false)
 }
 window.addEventListener('resize',resize)
@@ -805,19 +802,6 @@ window.addEventListener("resize",()=>painted=false)
 renderer.setAnimationLoop(now=>{
   const dt=Math.max(0,Math.min(.12,(now-last)/1000)),still=!prefs.motion
   last=now
-  if(document.hidden||paused()){sampleStart=0;sampleFrames=0;stableWindows=0}
-  else if(touch){
-    if(!sampleStart)sampleStart=now
-    sampleFrames++
-    if(now-sampleStart>=2000){
-      const fps=sampleFrames*1000/(now-sampleStart)
-      stableWindows=fps>48?stableWindows+1:0
-      const next=adaptiveRenderQuality(renderQuality,Math.min(prefs.quality,.68),fps,stableWindows)
-      if(Math.abs(next-renderQuality)>.001){renderQuality=next;resize();stableWindows=0}
-      sampleStart=now;sampleFrames=0
-    }
-  }
-  if(document.hidden)return
   if(paused()&&painted)return
   painted=paused()
   if(!paused())elapsed+=dt*1000
@@ -846,11 +830,8 @@ renderer.setAnimationLoop(now=>{
   const time=readClock(realNow+(townView?.clockOffset||0)*60000)
   if(displayTime.textContent!==time.label)displayTime.textContent=time.label
   if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
-  if(!touch||now-lastWeather>=33||paused()){
-    weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow,renderQuality)
-    lastWeather=now
-  }
+  weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow)
   clock.value=still?0:ms*.001
-  drawWorld(renderQuality)
+  drawWorld(prefs.quality)
   if(!tea.busy&&!table.busy)delivery.overlay(renderer)
 })

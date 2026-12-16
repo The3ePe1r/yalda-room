@@ -105,13 +105,13 @@ function show(title,html,button,save,panel=''){
     try{
       await save(data)
       if(revision===dialogRevision&&dialog.open)dialog.close()
-      await sync()
     }catch(err){
       if(revision===dialogRevision&&dialog.open)dialog.querySelector('[role=alert]').textContent=err.message
       else note(err.message)
     }finally{
       busy=false
       if(revision===dialogRevision){dialogSaving=false;$('#submit').disabled=false;$('#close').disabled=false}
+      void sync()
     }
   }
   unlockForUI()
@@ -120,6 +120,49 @@ function show(title,html,button,save,panel=''){
 $('#close').onclick=()=>{if(!dialogSaving)dialog.close()}
 dialog.addEventListener('cancel',e=>{if(dialogSaving)e.preventDefault()})
 let active
+// Update only the private delivery scene, not the entire streamed village.
+function patchInbox(id,patch){
+  if(!state||state.home!==state.actor)return false
+  const item=state.inbox.find(r=>r.id===id)
+  if(!item)return false
+  Object.assign(item,patch)
+  delivery.update(state);inventory();return true
+}
+async function openGift(item){
+  if(busy||!state||state.home!==state.actor)return
+  busy=true;doorRevision++
+  const actor=state.actor,id=item.id,old=item.opened
+  patchInbox(id,{opened:1});play('unwrap');note('در حال ثبت باز شدن کادو…')
+  try{
+    const result=await api('open',{id});if(result.error)throw Error(result.error)
+    if(state?.actor===actor)note(titles[item.gift]+' از طرف '+(state.homes[item.sender]||'همسایه'))
+  }catch{
+    if(state?.actor===actor)patchInbox(id,{opened:old})
+    note('باز شدن کادو تأیید نشد؛ دوباره امتحان کن.')
+  }finally{doorRevision++;busy=false;void sync()}
+}
+let desiredDoor=null
+async function flushDoor(){
+  if(doorSaving||!state)return
+  doorSaving=true;doorRevision++
+  const actor=state.actor
+  let confirmed=!!state.doors?.[actor]
+  try{
+    while(desiredDoor!==null&&state?.actor===actor){
+      const target=desiredDoor;desiredDoor=null
+      const result=await api('doorState',{open:target})
+      if(result.error||typeof result.doorOpen!=='boolean')throw Error('door')
+      confirmed=result.doorOpen
+      state.doors={...state.doors,[actor]:confirmed}
+      if(desiredDoor===null){state.doorOpen=confirmed;setDoorOpen(confirmed)}
+      renderVisitControls()
+    }
+  }catch{
+    desiredDoor=null
+    if(state?.actor===actor){state.doorOpen=confirmed;setDoorOpen(confirmed)}
+    note('وضعیت در تأیید نشد؛ دوباره امتحان کن.')
+  }finally{doorRevision++;doorSaving=false;void sync()}
+}
 function inventory(){
   $('#bag').textContent=held?'در دست':state.inbox.some(r=>!r.collected)?'صندوق ●':'کیف'
 }
@@ -143,7 +186,7 @@ function renderVisitControls(){
   }
 }
 async function enterVisit(host){
-  if(busy||!state||host===state.home||!canWalkEntry(host))return
+  if(busy||doorSaving||!state||host===state.home||!canWalkEntry(host))return
   busy=true;visitChanging=true;doorRevision++
   try{
     const next=await api('state',{home:host,enter:true})
@@ -158,7 +201,7 @@ async function enterVisit(host){
   finally{busy=false;visitChanging=false;doorRevision++}
 }
 async function leaveVisit(walking=false){
-  if(busy||!state||state.home===state.actor)return
+  if(busy||doorSaving||!state||state.home===state.actor)return
   busy=true;visitChanging=true;doorRevision++
   const host=state.home
   try{
@@ -228,13 +271,14 @@ function mailbox(){
     b.type='button';b.textContent='دریافت بسته از '+state.homes[r.sender]
     b.onclick=async()=>{
       if(busy)return
-      busy=true
+      busy=true;doorRevision++
+      b.disabled=true;b.textContent='در حال دریافت…'
       try{
-        await api('collect',{id:r.id})
-        dialog.close();life.release();play('parcel')
-        await sync();note('بسته کنار در افتاد. روش بزن')
-      }catch{dialog.querySelector('[role=alert]').textContent='بسته دریافت نشد؛ دوباره امتحان کن.'}
-      finally{busy=false}
+        const result=await api('collect',{id:r.id});if(result.error)throw Error(result.error)
+        patchInbox(r.id,{collected:1})
+        dialog.close();life.release();play('parcel');note('بسته کنار در افتاد. روش بزن')
+      }catch{dialog.querySelector('[role=alert]').textContent='بسته دریافت نشد؛ دوباره امتحان کن.';b.disabled=false;b.textContent='دوباره دریافت کن'}
+      finally{doorRevision++;busy=false;void sync()}
     }
     $('#inventory').append(b)
   }
@@ -355,7 +399,7 @@ async function updateSquareMusic(){
 $('#squareMusicListen').onclick=()=>{if(squareListen)stopSquareMusic();else squareListen=true;updateSquareMusic()}
 setInterval(updateSquareMusic,700)
 async function sync(){
-  if(loading||doorSaving||visitChanging)return
+  if(loading||doorSaving||visitChanging||busy)return
   loading=true
   const revision=doorRevision,civic=civicRevision
   try{
@@ -480,12 +524,12 @@ async function use(kind){
     if(kind!=='slot'||busy)return
     const slot=delivery.slot
     if(delivery.occupied(slot))return note('این جا پره')
-    busy=true
+    busy=true;doorRevision++;note('در حال ثبت جای هدیه…')
     try{
-      await api('place',{id:r.id,slot})
-      placing(false);held=false;delivery.carry(null);play('place');await sync();inventory()
+      const result=await api('place',{id:r.id,slot});if(result.error)throw Error(result.error)
+      placing(false);held=false;delivery.carry(null);patchInbox(r.id,{slot});play('place');inventory();note('هدیه روی طاقچه قرار گرفت.')
     }catch{note('جای دیگه‌ای انتخاب کن')}
-    finally{busy=false}
+    finally{doorRevision++;busy=false;void sync()}
     return
   }
   if(held && id && id!==active && kind==='gift')return note('اول هدیهٔ توی دستت رو بذار')
@@ -518,26 +562,14 @@ async function use(kind){
   }
   if(kind==='door'||kind==='window'){
     if(kind==='door'&&Number(state.home??state.actor)!==state.actor)return note(state.doorOpen?'از در عبور کن.':'از صاحب خانه بخواه در را باز کند.')
-    if(kind==='door'&&busy)return note('در حال ثبت وضعیت در؛ دوباره امتحان کن.')
+    if(kind==='door'&&busy)return note('در حال ثبت عملیات قبلی؛ دوباره امتحان کن.')
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
     play(kind+(open?'Open':'Close'))
     if(kind==='door'){
-      busy=true
-      doorSaving=true
-      doorRevision++
       state.doorOpen=open
-      api('doorState',{open}).then(result=>{
-        if(result.error)throw Error(result.error)
-        state.doorOpen=result.doorOpen
-        state.doors={...state.doors,[state.actor]:result.doorOpen}
-        update(state)
-        renderVisitControls()
-      }).catch(()=>{
-        state.doorOpen=!open
-        setDoorOpen(!open)
-        note('وضعیت در ذخیره نشد؛ دوباره تلاش کن.')
-      }).finally(()=>{doorRevision++;doorSaving=false;busy=false})
+      desiredDoor=open
+      void flushDoor()
     }
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
@@ -597,10 +629,8 @@ async function use(kind){
   }
   if((kind==='gift'||kind==='pickup')&&r){
     if(!r.collected)return note('اول بسته رو از صندوق کنار در بگیر')
-    if(!r.opened && kind==='gift'){
-      try{await api('open',{id:r.id});play('unwrap');await sync();return note(titles[r.gift]+' از طرف '+homes[r.sender])}
-      catch{return note('بسته باز نشد')}
-    }
+    if(!r.opened && kind==='gift')return openGift(r)
+    if(busy)return note('در حال ثبت هدیه…')
     play('pick');active=r.id;held=true;delivery.carry(r.id);inventory();note('به یکی از دو طاقچه نزدیک شو و روش بزن')
   }
   if(kind==='shelf'||kind==='left'){
@@ -618,7 +648,7 @@ const ownDoorButton=$('#ownDoorButton')
 function refreshOwnDoor(){
   const available=!!state&&Number(state.home??state.actor)===state.actor&&$('#menu').hidden&&!document.querySelector('dialog[open]')&&ownDoorAccess()
   if(ownDoorButton.hidden===available)ownDoorButton.hidden=!available
-  if(available){const label=state.doorOpen?'بستن در خانه‌ام':'باز کردن در خانه‌ام';if(ownDoorButton.textContent!==label)ownDoorButton.textContent=label;if(ownDoorButton.disabled!==doorSaving)ownDoorButton.disabled=doorSaving}
+  if(available){const label=state.doorOpen?'بستن در خانه‌ام':'باز کردن در خانه‌ام';if(ownDoorButton.textContent!==label)ownDoorButton.textContent=label;if(ownDoorButton.disabled)ownDoorButton.disabled=false}
 }
 ownDoorButton.onclick=()=>{if(ownDoorAccess()&&state?.actor===Number(state.home??state.actor))use('door')}
 setInterval(refreshOwnDoor,200)
