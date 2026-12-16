@@ -1,5 +1,5 @@
 import {ticker} from './tehran.js'
-import {COMMUNITY,COMMUNITY_FLOORS,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
+import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
 import {crowd,photoAvatar} from './people.js'
 import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
 import {clock,finish} from './lighting.js'
@@ -209,8 +209,9 @@ function neighborhood(data){
     const hallSign=group(COMMUNITY.x-offset,3.45,15.55);exteriorMarkers.push(hallSign)
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
     for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور',marker).userData.action='communityLift'}
-    const notice=group(55-offset,2.75,28.15);exteriorMarkers.push(notice);notice.rotation.y=Math.PI;sign(0,0,0,'تابلوی اعلانات',notice).userData.action='communityNotice'
-    const officeSign=group(67-offset,5.98,21.82);exteriorMarkers.push(officeSign);officeSign.rotation.y=Math.PI;sign(0,0,0,'دفتر شهردار',officeSign)
+    const notice=group(57.76-offset,2.78,17.4);exteriorMarkers.push(notice);notice.rotation.y=-Math.PI/2;sign(0,0,0,'تابلوی اعلانات',notice).userData.action='communityNotice'
+    const officeSign=group(58.2-offset-.23,6.32,25.6);exteriorMarkers.push(officeSign);officeSign.rotation.y=-Math.PI/2;sign(0,0,0,'دفتر شهردار',officeSign)
+    for(const r of COMMUNITY_ROOMS.filter(r=>r.id!=='mayor')){const marker=group(r.doorX-offset-r.side*.23,communityFloorHeight(r.floor)+2.92,r.doorZ);exteriorMarkers.push(marker);marker.rotation.y=-r.side*Math.PI/2;sign(0,0,0,r.name,marker)}
     const campSign=group(CAMP_AREA.x-offset,3.62,13.1);exteriorMarkers.push(campSign)
     campSign.rotation.y=Math.PI
     campEntranceSign(campSign)

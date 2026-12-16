@@ -49,6 +49,16 @@ function compileSurface(shader,isAsphalt=false){
       float falloff=(1.-smoothstep(4.,25.,r2))/(.52+r2);
       light+=vec3(1.,.34,.075)*campLights[i].w*falloff*(.45+.55*max(0.,dot(n,normalize(fireDelta+vec3(.0001)))));
     }
+    vec3 hall=p-vec3(plaza+35.,0.,0.);
+    if(abs(hall.x)<18.2&&hall.z>15.5&&hall.z<29.4&&hall.y<9.8){
+      float level=clamp(floor(hall.y/3.4),0.,2.);
+      float ceiling=level*3.4+2.85;
+      float centerX=abs(hall.x)<3.3?0.:sign(hall.x)*9.8;
+      float centerZ=hall.z<22.5?19.4:25.6;
+      vec3 warm=vec3(centerX,ceiling,centerZ)-hall;
+      float pool=5.5/(3.5+dot(warm,warm));
+      light+=vec3(.56,.43,.30)+vec3(.78,.47,.20)*pool*(.5+.5*max(0.,dot(n,normalize(warm+vec3(.001)))));
+    }
     vColor.rgb*=light;
   `)
   surfaces(shader,isAsphalt)

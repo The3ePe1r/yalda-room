@@ -2089,3 +2089,36 @@ test('community hall is integrated into the decorative frontage, not a separate 
   assert.match(read('./room.js'),/const officeSign=group/)
   assert.match(read('./ui.js'),/communityGoFloor\(Number/)
 })
+
+test('community rooms have real walls, open doorways, independent furnishings and navigable routes',async()=>{
+  const {COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_SOLIDS,communityRoomAt,communityWalkable}=await import('./community.js')
+  assert.equal(COMMUNITY_ROOMS.length,8)
+  assert.equal(new Set(COMMUNITY_ROOMS.map(r=>r.colors.join(','))).size,8)
+  for(const r of COMMUNITY_ROOMS){
+    assert.equal(communityRoomAt(r.x,r.z,r.floor).id,r.id)
+    assert.ok(communityWalkable(r.doorX,r.doorZ,r.floor,true),r.id+' doorway')
+    assert.equal(communityWalkable(r.doorX,r.doorZ-2,r.floor,true),false,r.id+' partition')
+    assert.ok(COMMUNITY_SOLIDS.some(s=>s.floor===r.floor&&communityRoomAt(s.x,s.z,s.floor)?.id===r.id),r.id+' furniture')
+    // Flood-fill at 0.2m granularity from elevator through the actual walkable openings.
+    const origin=[275,130],q=[origin],seen=new Set([origin.join(',')])
+    let reached=false
+    for(let i=0;i<q.length;i++){
+      const [x,z]=q[i],wx=x/5,wz=z/5
+      if(communityRoomAt(wx,wz,r.floor)?.id===r.id&&Math.abs(wx-r.doorX)>1.2){reached=true;break}
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const next=[x+dx,z+dz],key=next.join(',');if(!seen.has(key)&&communityWalkable(next[0]/5,next[1]/5,r.floor,true)){seen.add(key);q.push(next)}}
+    }
+    assert.ok(reached,r.id+' reachable')
+  }
+  assert.ok(COMMUNITY_WALLS.length>=16)
+  assert.equal(communityWalkable(59,25.6,1,false),false)
+  assert.ok(communityWalkable(59,25.6,1,true))
+})
+test('community architecture shares partition data with geometry and emits finite detailed meshes',async()=>{
+  const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm'),plan=await import('./community.js')
+  const code=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
+  let count=0
+  const context={...plan,wood:'#854035',dark:'#3b2030',gold:'#e49548',cream:'#ffda91',red:'#aa2138',blue:'#116477',snow:'#dce7ff',lamp(){},jewel(){},vase(){},arch(){},group:()=>({userData:{}}),build:(p,draw)=>draw((...a)=>{assert.ok(a.slice(0,6).every(Number.isFinite));assert.ok(a.slice(3,6).every(n=>n>0));assert.match(a[6],/^!?#[0-9a-f]{6}$/i);count++})}
+  runInNewContext(code.replace(/^import .*$/gm,'').replace('export function','function')+'\ncommunityBuilding({})',context)
+  assert.ok(count>1400&&count<6500,'bounded detailed building geometry: '+count)
+  assert.match(code,/for\(const w of COMMUNITY_WALLS\)/)
+})
