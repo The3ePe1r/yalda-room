@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -784,7 +784,8 @@ function free(x,z,mayorMove=false){
   return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
 }
 const taxi=taxiController(scene,camera,()=>offset,free,message=>document.dispatchEvent(new CustomEvent('taxiNote',{detail:message})),name=>document.dispatchEvent(new CustomEvent('gameSound',{detail:name})))
-window.addEventListener('offline',()=>taxi.abort())
+// A short connection outage does not cancel the local taxi trip. The next
+// authenticated presence frame reconciles it with the server.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)taxi.abort()})
 camera.position.set(0,1.59,2.17)
 camera.rotation.x=-.164
@@ -799,6 +800,32 @@ resize()
 let serverOffset=0
 export function syncTime(ms){serverOffset=ms-Date.now()}
 const readClock=ticker(),displayTime=document.querySelector('#time')
+// A single instanced mesh stores short-lived tracks in world coordinates.
+// Footprints are decorative, do not write to storage, and never affect physics.
+const footprintMesh=new T.InstancedMesh(new T.PlaneGeometry(.14,.28),new T.MeshBasicMaterial({color:0x7082aa,transparent:true,opacity:.30,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),160)
+footprintMesh.count=0;footprintMesh.frustumCulled=false;footprintMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(footprintMesh)
+const footprintMarks=[],footprintObject=new T.Object3D();let footprintSide=1,walkDistance=0,previousFoot=null,lastFootCount=-1,lastFootOffset=null
+function leaveFootprint(x,z,yaw,actor){
+  if(!prefs.motion||!outdoorWalkable(x,z)||Math.abs(z-roadCenter(x))<2.15)return
+  const side=actor==null?(footprintSide*=-1):((Math.floor(performance.now()/300)+actor)%2?1:-1)
+  const px=x+Math.cos(yaw)*side*.105,pz=z-Math.sin(yaw)*side*.105
+  if(!outdoorWalkable(px,pz))return
+  footprintMarks.push({x:px,z:pz,yaw,until:performance.now()+24000})
+  if(footprintMarks.length>160)footprintMarks.shift()
+  lastFootCount=-1
+}
+document.addEventListener('remoteStep',e=>{const p=e.detail;if(p.home==null&&Number.isFinite(p.x)&&Number.isFinite(p.z))leaveFootprint(p.x,p.z,p.yaw,p.actor)})
+function tickFootprints(){
+  const x=camera.position.x+offset,z=camera.position.z,now=performance.now(),grounded=!paused()&&!seated()&&!camera.userData.taxiRide&&camera.position.y<1.78&&z>=3.35
+  if(grounded&&previousFoot){const d=Math.hypot(x-previousFoot.x,z-previousFoot.z);if(d<.8)walkDistance+=d;else walkDistance=0;if(walkDistance>.72){walkDistance=0;leaveFootprint(x,z,camera.rotation.y,null)}}else walkDistance=0
+  previousFoot=grounded?{x,z}:null
+  while(footprintMarks.length&&footprintMarks[0].until<=now)footprintMarks.shift()
+  footprintMesh.visible=prefs.motion&&z>=3.35
+  if(lastFootCount===footprintMarks.length&&lastFootOffset===offset)return
+  lastFootCount=footprintMarks.length;lastFootOffset=offset
+  footprintMarks.forEach((m,i)=>{footprintObject.position.set(m.x-offset,.105,m.z);footprintObject.rotation.set(-Math.PI/2,0,-m.yaw);footprintObject.updateMatrix();footprintMesh.setMatrixAt(i,footprintObject.matrix)})
+  footprintMesh.count=footprintMarks.length;footprintMesh.instanceMatrix.needsUpdate=true
+}
 let photoJob=null
 export function captureGroupPhoto(person){
   if(photoJob||paused()||document.hidden||delivery.placing)return Promise.reject(Error('ثبت عکس در این حالت ممکن نیست.'))
@@ -841,6 +868,7 @@ renderer.setAnimationLoop(now=>{
   stream()
   otherTaxis.tick(dt,still)
   people.tick(dt,still)
+  tickFootprints()
   tickSnow(dt)
   life.tick(ms*.001,still)
   table.tick(ms*.001,still)

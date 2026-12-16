@@ -1854,3 +1854,13 @@ test('paired gesture UI and group photo capture are wired without changing playe
   assert.match(read('./room.js'),/finally\{camera\.position\.copy\(position\)/)
   assert.match(read('./people.js'),/p\.pair\.kind==='hug'/)
 })
+
+test('snow footprints are bounded, world-locked and expire without a server write',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const r=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+  assert.match(r,/footprintMarks\.length>160/)
+  assert.match(r,/until:performance\.now\(\)\+24000/)
+  assert.match(r,/m\.x-offset/)
+  assert.match(r,/Math\.abs\(z-roadCenter\(x\)\)<2\.15/)
+  assert.match(r,/tickFootprints\(\)/)
+})

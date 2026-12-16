@@ -198,7 +198,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
         if(p.stepDistance>.85&&now-(p.stepAt||0)>240){
           p.stepDistance=0;p.stepAt=now
           const dx=root.position.x-camera.position.x,dz=root.position.z-camera.position.z,pan=(dx*Math.cos(camera.rotation.y)-dz*Math.sin(camera.rotation.y))/Math.max(1,Math.hypot(dx,dz))
-          document.dispatchEvent(new CustomEvent('remoteStep',{detail:{surface:p.home==null?'snow':'rug',volume:.33*(1-dist/14)**2,pan}}))
+          document.dispatchEvent(new CustomEvent('remoteStep',{detail:{surface:p.home==null?'snow':'rug',volume:.33*(1-dist/14)**2,pan,x:root.position.x+(p.home==null?offset:0),z:root.position.z,yaw:body.rotation.y-Math.PI,actor:p.actor,home:p.home}}))
         }
       }else p.stepDistance=0
       if(!still&&!passenger&&root.visible&&p.home==null&&dist<18){
