@@ -4,7 +4,7 @@ const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#8243
 export function communityBuilding(land){
   const root=group(land,COMMUNITY.x,0,0)
   const x=w=>w-COMMUNITY.x
-  const action=(wx,y,z,id,draw)=>{const g=group(root,x(wx),y,z);g.userData.action=id;build(g,draw);return g}
+  const action=(wx,y,z,id,draw,angle=0)=>{const g=group(root,x(wx),y,z,angle);g.userData.action=id;build(g,draw);return g}
   // Raised tiled forecourt, central arched portico, stepped parapets and snow.
   build(root,b=>{
     b(0,.02,14.1,38,.16,4.35,stone)
@@ -218,6 +218,6 @@ export function communityBuilding(land){
     })
   }
   action(57.94,0,17.4,'communityNotice',b=>{b(0,1.75,0,.16,1.60,1.75,wood);b(-.10,1.75,0,.06,1.39,1.54,'#4b6866');for(let i=-1;i<=1;i++){b(-.15,1.79,i*.44,.025,.73,.35,cream);b(-.18,2.06,i*.44,.025,.05,.05,red)}})
-  const terminal=action(67.05,3.4,26.25,'communityMayor',b=>{b(0,1.14,0,1.1,.09,.65,dark);b(0,1.48,.19,.89,.63,.11,'#253342');b(0,1.49,.25,.78,.51,.02,'!#86c2ab');b(0,1.06,.45,1.05,.05,.29,gold)});terminal.rotation.y=Math.PI/2
+  action(67.05,3.4,26.25,'communityMayor',b=>{b(0,1.14,0,1.1,.09,.65,dark);b(0,1.48,.19,.89,.63,.11,'#253342');b(0,1.49,.25,.78,.51,.02,'!#86c2ab');b(0,1.06,.45,1.05,.05,.29,gold)},Math.PI/2)
   return root
 }
