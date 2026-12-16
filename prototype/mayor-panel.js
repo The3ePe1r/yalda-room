@@ -1,7 +1,7 @@
 // Administrative UI. Each mutation is independently authorized by the server.
-export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock,lock,titles,notify,callTaxi}){
+export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock,lock,titles,notify,callTaxi,currentState}){
   const panel=document.querySelector('#mayorPanel'),q=s=>panel.querySelector(s)
-  let info=null,busy=false,section='powers',serial=0,retry=null,refreshing=false
+  let info=null,busy=false,section='powers',serial=0,refreshing=false,queue=Promise.resolve(),pending=0,latest=0,editRevision=0,dirty=new Set(),retries=new Map()
   panel.innerHTML=`<div class="mayor-shell"><div class="mayor-head"><div class="mayor-crown" aria-hidden="true">♛</div><div><h2 id="mayorTitle">پنل شهرداری</h2><small>سپهر · پلاک ۱۰۱ · کوچهٔ انار</small></div><button id="mayorClose" type="button" aria-label="بستن" autofocus>×</button></div>
   <div class="mayor-tabs" role="group" aria-label="بخش‌های شهرداری">
     <button type="button" data-tab="powers">قدرت‌ها</button><button type="button" data-tab="players">بازیکنان</button><button type="button" data-tab="town">کوچه</button><button type="button" data-tab="map">نقشه و سفر</button><button type="button" data-tab="audit">گزارش</button>
@@ -53,7 +53,9 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
   }
   for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>selectTab(b.dataset.tab)
   function ranges(){for(const id of ['Speed','Jump','Altitude'])q('#mp'+id+'Value').textContent=number(q('#mp'+id).value)}
-  for(const id of ['Speed','Jump','Altitude'])q('#mp'+id).oninput=ranges
+  const editable=['Fly','Noclip','Invisible','Taxi','Speed','Jump','Altitude','Notice','Weather','Clock','Music','Event','Welcome','Volume']
+  for(const id of editable)q('#mp'+id).oninput=()=>{dirty.add(id);editRevision++;ranges()}
+  const putField=(id,value,checked=false)=>{if(!dirty.has(id))q('#mp'+id)[checked?'checked':'value']=value}
   function playerDetail(){
     const p=info?.players.find(p=>p.actor===Number(q('#mpPlayer').value))
     q('#mpPlayerDetail').textContent=!p?'بازیکنی انتخاب نشده.':p.block?'محدود تا '+new Date(p.block.until).toLocaleString('fa-IR')+' · '+p.block.reason:'حساب فعال · پلاک '+number(p.actor)
@@ -89,41 +91,64 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
     if(!info)return
     if(full){
       const p=info.powers,t=info.town
-      for(const [id,key] of [['Fly','fly'],['Noclip','noclip'],['Invisible','invisible'],['Taxi','taxi']])q('#mp'+id).checked=!!p[key]
-      for(const [id,key] of [['Speed','speed'],['Jump','jump'],['Altitude','altitude']])q('#mp'+id).value=p[key]
-      ranges();q('#mpNotice').value=t.notice?.text||'';q('#mpWeather').value=t.weather;q('#mpClock').value=t.clockOffset
-      q('#mpMusic').value=t.music||'';q('#mpEvent').value=t.event?.kind||'';q('#mpWelcome').value=t.welcome;q('#mpVolume').value=t.musicVolume
+      for(const [id,key] of [['Fly','fly'],['Noclip','noclip'],['Invisible','invisible'],['Taxi','taxi']])putField(id,!!p[key],true)
+      for(const [id,key] of [['Speed','speed'],['Jump','jump'],['Altitude','altitude']])putField(id,p[key])
+      ranges();putField('Notice',t.notice?.text||'');putField('Weather',t.weather);putField('Clock',t.clockOffset)
+      putField('Music',t.music||'');putField('Event',t.event?.kind||'');putField('Welcome',t.welcome);putField('Volume',t.musicVolume)
       players()
       q('#mpAudit').replaceChildren(...(info.audit.length?info.audit.map(a=>{const el=document.createElement('div');el.className='mayor-log';el.append(text('strong',labels[a.command]||a.command),text('small',new Date(a.at).toLocaleString('fa-IR')+(a.target?' · پلاک '+number(a.target):'')),text('p',a.detail||''));return el}):[text('p','هنوز عملیاتی ثبت نشده.','mayor-muted')]))
     }
     drawMap()
   }
-  async function refresh(mapOnly=false){
-    if(!panel.open||!eligible()||refreshing||busy)return
-    refreshing=true;const rev=serial
-    try{const data=await api('mayorStatus');if(!panel.open||serial!==rev)return;info=data;applyState?.(data);render(!mapOnly);if(!mapOnly)status(data.mapUnavailable?'آمادهٔ مدیریت؛ نقشه فعلاً در دسترس نیست.':'آمادهٔ مدیریت کوچه')}
-    catch(e){if(serial===rev)status(e.message)}finally{refreshing=false}
+  function accept(data,mapOnly=false){
+    if(!data?.powers||!data?.town||!Array.isArray(data.players)||!Array.isArray(data.audit))throw Error('پاسخ شهرداری ناقص است.')
+    const revision=Number(data.revision)||0
+    if(revision<latest)return false
+    latest=revision
+    info={...data,map:data.map??info?.map??[]}
+    applyState?.(data);render(!mapOnly)
+    return true
   }
-  async function command(name,params={},confirmText=''){
-    if(!eligible()){status('دسترسی شهرداری تأیید نشده.');return}
-    if(busy){status('یک فرمان در حال ثبت است.');return}
-    if(!info){status('اطلاعات شهرداری آماده نیست؛ دوباره دریافت می‌کنیم…');await refresh();if(!info)return}
-    if(confirmText&&!window.confirm(confirmText))return
-    const key=JSON.stringify([name,params])
-    busy=true;status('در حال ثبت سمت سرور…');const rev=serial
+  async function refresh(mapOnly=false){
+    if(!panel.open||!eligible()||refreshing||pending)return
+    refreshing=true;const rev=serial
     try{
-      if(retry?.key!==key)retry={key,id:crypto.randomUUID()}
-      const data=await api('mayorCommand',{command:name,requestId:retry.id,...params})
-      if(!data.ok)throw Error('درخواست پذیرفته نشد.')
-      retry=null
-      if(data.municipal){
-        applyState?.(data.municipal)
-        if(serial===rev&&panel.open){info={...data.municipal,map:info?.map||[]};render();status('با موفقیت ثبت و اعمال شد ✓')}
-      }else if(serial===rev&&panel.open){info=await api('mayorStatus');applyState?.(info);render();status('با موفقیت ثبت شد ✓')}
-      else notify('تنظیم شهرداری ثبت شد.')
-      await refreshState()
-    }catch(e){if(serial===rev)status(e.message||'ثبت فرمان ناموفق بود؛ دوباره تلاش کن.')}
-    finally{busy=false}
+      const data=await api('mayorStatus',{map:mapOnly||section==='map'})
+      if(!panel.open||serial!==rev||pending)return
+      if(accept(data,mapOnly)&&!mapOnly)status(data.mapUnavailable?'آمادهٔ مدیریت؛ نقشه فعلاً در دسترس نیست.':'آمادهٔ مدیریت کوچه')
+    }catch(e){if(serial===rev&&!pending)status(e.message)}
+    finally{refreshing=false}
+  }
+  function command(name,params={},confirmText=''){
+    if(!eligible()){status('دسترسی شهرداری تأیید نشده.');return Promise.resolve()}
+    if(confirmText&&!window.confirm(confirmText))return Promise.resolve()
+    const key=JSON.stringify([name,params]),rev=serial,edits=editRevision
+    if(retries.get(key)?.pending)return queue
+    const id=retries.get(key)?.id||crypto.randomUUID()
+    retries.set(key,{id,pending:true});pending++
+    status('در حال ثبت سمت سرور…')
+    const run=async()=>{
+      try{
+        const data=await api('mayorCommand',{command:name,requestId:id,...params})
+        if(!data.ok||!data.municipal)throw Error('ثبت فرمان در سرور تأیید نشد.')
+        retries.delete(key)
+        if(serial===rev&&panel.open){
+          if(editRevision===edits){
+            const fields={powers:['Fly','Noclip','Invisible','Taxi','Speed','Jump','Altitude'],announce:['Notice'],clearNotice:['Notice'],weather:['Weather'],clock:['Clock'],music:['Music'],event:['Event'],settings:['Welcome','Volume']}
+            for(const field of fields[name]||[])dirty.delete(field)
+          }
+          accept(data.municipal)
+          status(pending>1?'فرمان ثبت شد؛ در حال ثبت فرمان بعدی…':'با موفقیت ثبت و اعمال شد ✓')
+        }else{applyState?.(data.municipal);notify('تنظیم شهرداری ثبت شد.')}
+      }catch(e){
+        retries.set(key,{id,pending:false})
+        if(serial===rev&&panel.open)status(e.message||'ثبت فرمان ناموفق بود؛ دوباره تلاش کن.')
+        else notify('ثبت فرمان شهرداری تأیید نشد.')
+      }finally{pending--}
+      if(!pending)await refreshState()
+    }
+    queue=queue.then(run,run)
+    return queue
   }
   const selected=()=>info?.players.find(p=>p.actor===Number(q('#mpPlayer').value))
   const requiredTarget=fn=>()=>{if(!selected()){status('اول بازیکن رو انتخاب کن.');return}fn(selected())}
@@ -141,12 +166,12 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
   q('#mpMusicApply').onclick=()=>command('music',{value:q('#mpMusic').value||null})
   q('#mpEventApply').onclick=()=>command('event',{value:q('#mpEvent').value||null},'رویداد عمومی کوچه تغییر کنه؟')
   q('#mpSettings').onclick=()=>command('settings',{welcome:q('#mpWelcome').value,musicVolume:Number(q('#mpVolume').value)})
-  async function go(x,z){if(busy||!eligible())return;busy=true;status('در حال رفتن به مقصد…');try{if(await teleport(x,z)){panel.close();notify('به مقصد رسیدی.')}else status('این مقصد در فضای عمومی قابل دسترس نیست.')}catch(e){status(e.message)}finally{busy=false}}
+  async function go(x,z){if(busy||pending||!eligible())return;busy=true;status('در حال رفتن به مقصد…');try{if(await teleport(x,z)){panel.close();notify('به مقصد رسیدی.')}else status('این مقصد در فضای عمومی قابل دسترس نیست.')}catch(e){status(e.message)}finally{busy=false}}
   q('#mpGoPlayer').onclick=()=>{const p=info?.map.find(p=>p.actor===Number(q('#mpMapPlayer').value));if(p)go(p.x,p.z);else status('یک بازیکن حاضر انتخاب کن.')}
   q('#mpGoCoord').onclick=()=>go(Number(q('#mpX').value),Number(q('#mpZ').value))
   for(const b of panel.querySelectorAll('[data-go]'))b.onclick=()=>go(...b.dataset.go.split(',').map(Number))
   q('#mpRefresh').onclick=()=>refresh();q('#mayorClose').onclick=()=>panel.close()
   panel.addEventListener('close',()=>{serial++;lock()})
   setInterval(()=>{if(panel.open&&section==='map')refresh(true)},4000)
-  return {open(){if(!eligible()||document.querySelector('dialog[open]'))return;serial++;info=null;status('در حال دریافت اطلاعات…');unlock();panel.showModal();selectTab('powers');refresh()},close(){if(panel.open)panel.close()}}
+  return {open(){if(!eligible()||document.querySelector('dialog[open]'))return;serial++;info=null;dirty.clear();status('در حال دریافت اطلاعات…');unlock();panel.showModal();selectTab('powers');const current=currentState?.();if(current?.mayorPowers&&current?.town){info={powers:current.mayorPowers,town:current.town,players:[],audit:[],map:[]};render()}refresh()},close(){if(panel.open)panel.close()}}
 }
