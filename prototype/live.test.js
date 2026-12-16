@@ -1272,7 +1272,8 @@ test('winter snowfall remains bounded, varied and stable across world rebases',a
   const {readFileSync}=await import('node:fs')
   const {runInNewContext}=await import('node:vm')
   const s=readFileSync(new URL('./village.js',import.meta.url),'utf8')
-  const ctx={}
+  const {COMMUNITY}=await import('./community.js')
+  const ctx={COMMUNITY}
   runInNewContext(s.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.pose=snowflakePose',ctx)
   const sizes=new Set()
   for(const px of [-10000000,-1000,0,1000,10000000])for(const time of [0,1.3,1e7]){
