@@ -105,6 +105,10 @@ function neighbor(scene,person,preview=false){
 
 export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0){
   const peers=new Map()
+  // One bounded instanced draw for all visible remote breaths.
+  const breath=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xe9f3ff,transparent:true,opacity:.2,depthWrite:false}),80)
+  breath.count=0;breath.frustumCulled=false;breath.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(breath)
+  const puff=new T.Object3D()
   function update(players,offset){
     const now=performance.now(),ids=new Set(players.map(a=>a.actor))
     for(const [id,p] of peers)if(!ids.has(id)){
@@ -154,6 +158,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
   }
   function tick(dt,still){
     const now=performance.now(),offset=currentOffset()
+    let puffCount=0
     for(const p of peers.values()){
       const {root,body,head,limbs,label}=p
       if(!p.track)continue
@@ -183,6 +188,23 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       const extra=extraEmotePose(emote,still?1:t,sit)
       if(extra){body.rotation.x=extra.bodyX;body.rotation.z=extra.bodyZ;body.position.y+=extra.lift;head.rotation.x=extra.headX;head.rotation.z=extra.headZ}
       const walk=still||sit?0:passenger?.inside>0?.45:Math.min(1,gap/Math.max(.016,dt)*.24)
+      if(!passenger&&!sit&&!p.air&&!p.elevation&&root.visible&&gap<1&&gap>.002&&dist<14){
+        p.stepDistance=(p.stepDistance||0)+gap
+        if(p.stepDistance>.85&&now-(p.stepAt||0)>240){
+          p.stepDistance=0;p.stepAt=now
+          const dx=root.position.x-camera.position.x,dz=root.position.z-camera.position.z,pan=(dx*Math.cos(camera.rotation.y)-dz*Math.sin(camera.rotation.y))/Math.max(1,Math.hypot(dx,dz))
+          document.dispatchEvent(new CustomEvent('remoteStep',{detail:{surface:p.home==null?'snow':'rug',volume:.33*(1-dist/14)**2,pan}}))
+        }
+      }else p.stepDistance=0
+      if(!still&&!passenger&&root.visible&&p.home==null&&dist<18){
+        for(let i=0;i<4&&puffCount<80;i++){
+          const u=((now/1000+p.actor*.37)%3.5-i*.13)/.8
+          if(u<=0||u>=1)continue
+          const a=body.rotation.y,len=.26+u*.44,scale=(.035+u*.09)*Math.sin(Math.PI*u)
+          puff.position.set(root.position.x+Math.sin(a)*len,root.position.y+(sit?1.27:1.41)+u*.21,root.position.z+Math.cos(a)*len)
+          puff.scale.set(scale,scale*1.35,scale);puff.updateMatrix();breath.setMatrixAt(puffCount++,puff.matrix)
+        }
+      }
       p.phase+=dt*9
       if(emote==='dance'&&!sit){
         body.rotation.z=.12*Math.sin(t*8)
@@ -214,6 +236,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       }
       label.position.y=passenger?2.19:sit?1.99:2.14
     }
+    breath.count=puffCount;breath.instanceMatrix.needsUpdate=true
   }
   function rebase(delta){
     for(const [id,p] of peers){

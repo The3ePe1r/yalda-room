@@ -560,11 +560,12 @@ function campScene(land,camp,offset,solid){
 
 // Camera-following snowfall uses absolute coordinates so rebasing does not
 // restart the storm. All particles have bounded, deterministic lifetimes.
-export function snowflakePose(i,t,px,pz,offset,out){
+export function windStrength(t){return Math.max(0,Math.min(1,.48+.30*Math.sin(t/12)+.19*Math.sin(t/3.7+.8)))}
+export function snowflakePose(i,t,px,pz,offset,out,wind=0){
   const wrap=(v,m)=>v-Math.floor(v/m)*m
   const seed=wrap(i*.61803398875,1),phase=i*2.399963
   const speed=.36+seed*.8
-  const drift=.19*t+.32*Math.sin(t*.72+phase)+.12*Math.sin(t*1.6+phase)
+  const drift=.19*t+.32*Math.sin(t*.72+phase)+.12*Math.sin(t*1.6+phase)+wind*1.5*Math.sin(t*.4+phase*.06)
   const x=px+wrap(i*5.371+drift-px+12,24)-12
   const z=pz+wrap(i*7.837+.17*t+.28*Math.sin(t*.57+phase)-pz+12,24)-12
   const y=wrap(i*3.153-t*speed,10)
@@ -718,7 +719,8 @@ export function landscape(scene,offset,solid,vents){
     smoke.instanceMatrix.needsUpdate=true
     const offset=-land.position.x,px=pos.x+offset
     const density={off:0,light:.36,normal:1,heavy:1.45}[town?.weather]??1
-    flakes.count=Math.floor(baseFlakes*density)
+    const wind=t>0?windStrength(realNow/1000):0
+    flakes.count=Math.floor(baseFlakes*Math.min(1.45,density*(.88+.20*wind)))
     const event=town?.event
     fireworks.count=t>0&&event&&event.until>realNow&&Math.abs(px-20)<65&&pos.z>=3.35?96:0
     for(let i=0;i<fireworks.count;i++){
@@ -731,7 +733,7 @@ export function landscape(scene,offset,solid,vents){
     }
     fireworks.instanceMatrix.needsUpdate=true
     for(let i=0;i<flakes.count;i++){
-      const p=snowflakePose(i,t,px,pos.z,offset,flakePose)
+      const p=snowflakePose(i,t,px,pos.z,offset,flakePose,wind)
       flakeObject.position.set(p.x,p.y,p.z)
       flakeObject.scale.set(p.size,p.size*(i%3===0?1.65:.9),p.size)
       flakeObject.rotation.set(p.angle*.37,p.angle,p.angle*.6)

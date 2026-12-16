@@ -33,14 +33,16 @@ function note(msg){
 }
 // Temporarily disable all foley while preserving music and voice.
 const audio=createPlayer(()=>false)
+const remoteAudio=createPlayer(()=>prefs.remoteSteps&&prefs.sound&&!document.hidden)
 const music=createCampMusic()
 const squareMusic=createCampMusic()
 let squareListen=false,squareLoading=false,dismissedTownNotice=''
 function stopSquareMusic(){squareListen=false;squareMusic.stop()}
 const play=()=>{}
-for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,audio.unlock,true)
+for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,()=>{audio.unlock();remoteAudio.unlock()},true)
 document.addEventListener('gameSound',e=>play(e.detail))
-document.addEventListener('quiet',()=>{audio.stop();music.stop();stopSquareMusic()})
+document.addEventListener('remoteStep',e=>remoteAudio.play(e.detail.surface,e.detail))
+document.addEventListener('quiet',()=>{audio.stop();remoteAudio.stop();music.stop();stopSquareMusic()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){music.stop();stopSquareMusic()}})
 setInterval(()=>{if(music.current){const p=outsidePosition();if(!p||!campWalkable(p.x,p.z)||!prefs.sound)music.stop()}},500)
 dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})

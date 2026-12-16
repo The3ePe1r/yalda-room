@@ -1790,3 +1790,15 @@ test('presence websocket transport falls back while opening, reports roundtrip, 
   sockets[1].onclose();link.close()
   assert.equal(connectionQuality(1000),'poor')
 })
+
+test('remote breath, footsteps and wind keep the previous visual and audio budgets',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./people.js'),/breath\.count=puffCount/)
+  assert.match(read('./people.js'),/puffCount<80/)
+  assert.match(read('./ui.js'),/remoteAudio\.play/)
+  assert.match(read('./sounds.js'),/createStereoPanner/)
+  assert.match(read('./village.js'),/windStrength/)
+  assert.match(read('./api/live.js'),/action:'presence'/)
+  assert.match(read('./api/live.js'),/maxPayload:96\*1024/)
+})

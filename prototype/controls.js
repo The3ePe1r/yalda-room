@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {mayorMotion} from './mayor.js'
 export const touch=matchMedia('(pointer:coarse)').matches
-export const prefs={speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,quality:touch?.74:1,sound:true}
+export const prefs={speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,quality:touch?.74:1,sound:true,remoteSteps:true}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('winter-prefs')))}catch{}
 const panel=document.querySelector('#menu')
 const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')

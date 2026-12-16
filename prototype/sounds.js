@@ -159,7 +159,7 @@ export function createPlayer(enabled){
     for(const source of voices)source.stop()
     voices.clear()
   }
-  function play(name){
+  function play(name,spatial=null){
     if(!ctx||ctx.state!=='running'||!enabled())return
     if(!cache.has(name)){
       const pcm=renderCue(name),buffer=ctx.createBuffer(1,pcm.length,rate)
@@ -169,8 +169,9 @@ export function createPlayer(enabled){
     const source=ctx.createBufferSource()
     source.buffer=cache.get(name)
     source.playbackRate.value=.957+.086*Math.random()
-    source.connect(ctx.destination)
-    source.onended=()=>voices.delete(source)
+    let gain,pan
+    if(spatial){gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(.4,spatial.volume||0));source.connect(gain);if(ctx.createStereoPanner){pan=ctx.createStereoPanner();pan.pan.value=Math.max(-1,Math.min(1,spatial.pan||0));gain.connect(pan);pan.connect(ctx.destination)}else gain.connect(ctx.destination)}else source.connect(ctx.destination)
+    source.onended=()=>{voices.delete(source);source.disconnect();gain?.disconnect();pan?.disconnect()}
     if(voices.size>=8){
       const oldest=voices.values().next().value
       oldest.stop();voices.delete(oldest)
