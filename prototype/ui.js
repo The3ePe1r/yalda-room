@@ -4,7 +4,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {CAMPS} from './city.js'
@@ -685,6 +685,12 @@ async function visit(destination){
 }
 $('#squareRoute').onclick=()=>visit('square')
 $('#homeRoute').onclick=()=>visit('home')
+$('#insideHomeRoute').onclick=async()=>{
+  if(!state||busy)return note('چند لحظه بعد دوباره امتحان کن.')
+  if(state.home!==state.actor){await leaveVisit();if(!state||state.home!==state.actor)return}
+  if(!restoreOwnInterior()){ $('#routeNote').textContent='اول فعالیت فعلی رو تمام کن.';return }
+  $('#routes').open=false;$('#routeNote').textContent='';$('#start').click();note('به داخل خانهٔ خودت برگشتی.')
+}
 $('#goRoute').onclick=()=>visit($('#routePlate').value.trim().replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/[^0-9]/g,''))
 
 /* SVG icons from https://github.com/lucide-icons/lucide/tree/0.468.0/icons

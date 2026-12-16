@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -587,6 +587,19 @@ export function outsideDoor(host){
   stream(true)
   return true
 }
+export function restoreOwnInterior(){
+  const spawn=ownInteriorSpawn(layout,offset)
+  if(!spawn||table.busy||tea.busy||delivery.placing)return false
+  taxi.abort();delete camera.userData.seat;pendingCampSeat=null
+  camera.position.set(spawn.x,spawn.y,spawn.z)
+  camera.rotation.set(-.164,0,0,'YXZ')
+  // The furnished room is persistent, independent of streamed exterior shells.
+  interior.visible=true;roomDecor.visible=true
+  door.rotation.y=doorOpen?-Math.PI/2:0
+  stream(true);painted=false
+  document.dispatchEvent(new Event('campSeatChanged'))
+  return true
+}
 export function ownDoorAccess(){
   return ownDoorNearby(layout,camera.position.x,camera.position.z,offset)&&!table.busy&&!tea.busy&&!delivery.placing&&!seated()
 }
@@ -656,16 +669,22 @@ export function mayorTeleport(x,z){
 }
 export function update(data){
   painted=false
+  const wasOpen=doorOpen
   doorOpen=!!data.doorOpen
   setMayorState(data)
+  const previousRoom=layout?.homeAt
   neighborhood(data)
+  if(wasOpen&&!doorOpen&&previousRoom===layout.homeAt&&!seated()){
+    const retreat=retreatFromClosedDoor(camera.position.x,camera.position.z)
+    if(retreat)camera.position.set(retreat.x,1.59,retreat.z)
+  }
   delivery.update(data.home===data.actor?data:{...data,inbox:[],mine:null,hidePrivate:true})
 }
 export function setDoorOpen(open){doorOpen=!!open;return doorOpen}
 export function toggle(which){
   if(which==='window')return windowOpen=!windowOpen
   // Opening is always safe; only prevent closing on the player's body.
-  if(doorOpen&&Math.abs(camera.position.z-3)<.27 && Math.abs(camera.position.x)<1)return null
+  if(doorOpen&&retreatFromClosedDoor(camera.position.x,camera.position.z))return null
   return doorOpen=!doorOpen
 }
 const advance=controls(canvas,camera,delivery,hit,free)

@@ -1491,3 +1491,19 @@ test('owner doorway access works for new and distant plates without admitting ot
     assert.equal(doorwayPassage(.8,3,true),false)
   }
 })
+
+
+test('safe interior recovery is owner-only and avoids doorway clipping',async()=>{
+  const {street,ownInteriorSpawn,retreatFromClosedDoor}=await import('./street.js')
+  const homes={101:'سپهر',117:'آوا',160:'کیان'}
+  for(const actor of [101,117,160]){
+    const layout=street({live:true,actor,home:actor,homes,themes:{}})
+    assert.deepEqual(ownInteriorSpawn(layout,layout.homeAt*10),{x:0,y:1.59,z:2.1})
+    const guest=street({live:true,actor,home:actor===101?117:101,homes,themes:{}})
+    assert.equal(ownInteriorSpawn(guest,guest.homeAt*10),null)
+  }
+  assert.deepEqual(retreatFromClosedDoor(.4,2.9),{x:0,z:2.48})
+  assert.deepEqual(retreatFromClosedDoor(-.4,3.2),{x:0,z:3.72})
+  assert.equal(retreatFromClosedDoor(2,3),null)
+  assert.equal(retreatFromClosedDoor(0,2.1),null)
+})

@@ -36,6 +36,16 @@ export function ownDoorNearby(layout,x,z,offset){
   return !!layout&&layout.homeAt===layout.origin&&Number.isFinite(layout.origin)&&Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x+offset-layout.origin*10)<=1.25&&z>=1.8&&z<=4.8
 }
 export function doorwayPassage(x,z,open){return Math.abs(x)<=.68&&Math.abs(z-3)<=.35&&open===true}
+// The entry aisle is clear of the korsi and all other indoor furniture.
+export function ownInteriorSpawn(layout,offset){
+  if(!layout||layout.homeAt!==layout.origin||!Number.isFinite(layout.origin)||!Number.isFinite(offset))return null
+  return {x:layout.origin*10-offset,y:1.59,z:2.1}
+}
+// A door may close on a player during a server update (lease expiry).
+export function retreatFromClosedDoor(x,z){
+  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>1.05||z<2.66||z>3.34)return null
+  return {x:0,z:z<3?2.48:3.72}
+}
 // Shared, bounded snowball trajectory in world coordinates. The server
 // supplies the origin and the eligible outdoor players, never the client.
 export function snowballPath(x,z,yaw,pitch,players=[]){
