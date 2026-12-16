@@ -1993,3 +1993,30 @@ test('home editor trigger is independent of hidden gift footer and has desktop s
   assert.match(html,/<dt><kbd>Z<\/kbd><\/dt><dd>شخصی‌سازی/)
   assert.doesNotMatch(controls,/KeyC:'#homeEdit'/)
 })
+
+test('expanded furniture catalog stays compatible with existing layouts and placement constraints',async()=>{
+  const {FURNITURE,SLOTS,validateItems,readLayout}=await import('./home-layout.js')
+  assert.equal(Object.keys(FURNITURE).length,18)
+  for(const [kind,f] of Object.entries(FURNITURE)){
+    const slot=SLOTS.find(s=>s.zone===f.zone)
+    const item={id:'item',kind,slot:slot.id,rotation:0}
+    const items=f.zone==='surface'?[{id:'support',kind:'table',slot:slot.base,rotation:0},item]:[item]
+    assert.deepEqual(validateItems(items),items,kind)
+    assert.equal(validateItems([{...item,slot:'outside'}]),null)
+    assert.deepEqual(readLayout({version:1,revision:7,items}).items,items)
+  }
+})
+test('3D home studio shares furniture geometry, has responsive visual selection and retains server validation',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const e=read('./home-editor.js'),h=read('./index.html'),d=read('./home-decor.js'),css=read('./style.css')
+  assert.match(h,/<canvas id="homeScene"/);assert.match(h,/id="homeCatalog"/)
+  assert.match(e,/new T\.WebGLRenderer/);assert.match(e,/new T\.OrthographicCamera/)
+  assert.match(e,/ray\.intersectObjects\(decor\.children,true\)/)
+  assert.match(e,/renderHomeDecor\(decor,items,true\)/)
+  assert.match(e,/createFurnitureModel\(preview,kind\)/)
+  assert.match(e,/validateItems\(\[\.\.\.draft,p\]\)/)
+  assert.match(d,/export function createFurnitureModel/)
+  assert.match(css,/#homeScene\{position:absolute/)
+  assert.match(e,/studio\?\.close\(\);preview\(null\)/)
+})

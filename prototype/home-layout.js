@@ -7,7 +7,17 @@ export const FURNITURE=Object.freeze({
   pomegranate:{label:'انار یلدایی',category:'تزئینات یلدایی',zone:'surface',w:.26,d:.26,color:'#d63c47'},
   plant:{label:'گلدان سبز',category:'گلدان',zone:'floor',w:.44,d:.44,color:'#69a77b'},
   frame:{label:'قاب ماه و کوه',category:'تزئین دیواری',zone:'wall',w:.62,d:.38,color:'#ad8ed8'},
-  lantern:{label:'فانوس رومیزی',category:'دکوری کوچک',zone:'surface',w:.24,d:.24,color:'#eab45f'}
+  lantern:{label:'فانوس رومیزی',category:'دکوری کوچک',zone:'surface',w:.24,d:.24,color:'#eab45f'},
+  indigoRug:{label:'گلیم فیروزه‌ای',category:'فرش',zone:'rug',w:1.25,d:.65,color:'#288d91'},
+  stool:{label:'چهارپایهٔ سنتی',category:'صندلی',zone:'floor',w:.48,d:.48,color:'#a34848'},
+  basket:{label:'سبد حصیری',category:'دکوری کوچک',zone:'floor',w:.47,d:.47,color:'#c29759'},
+  tallVase:{label:'کوزهٔ نقش‌دار',category:'گلدان',zone:'floor',w:.43,d:.43,color:'#429aa3'},
+  copperLamp:{label:'چراغ مسی',category:'چراغ',zone:'floor',w:.44,d:.44,color:'#dc9956'},
+  redChair:{label:'صندلی اناری',category:'صندلی',zone:'floor',w:.58,d:.58,color:'#b7314b'},
+  candle:{label:'شمع شب یلدا',category:'تزئینات یلدایی',zone:'surface',w:.23,d:.23,color:'#f9d79c'},
+  teaSet:{label:'سینی چای',category:'دکوری کوچک',zone:'surface',w:.39,d:.32,color:'#dca15b'},
+  tapestry:{label:'دیوارکوب ترمه',category:'تزئین دیواری',zone:'wall',w:.62,d:.38,color:'#b73158'},
+  wallClock:{label:'ساعت چوبی',category:'تزئین دیواری',zone:'wall',w:.42,d:.38,color:'#c69b6b'}
 })
 // Protected original korsi, sofas, stove, cat, gift shelves and central doorway.
 // Coordinates are in the active room's local frame, never world coordinates.
