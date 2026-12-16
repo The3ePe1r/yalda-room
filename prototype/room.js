@@ -207,7 +207,7 @@ function neighborhood(data){
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
     for(const cup of COMMUNITY_TEA)tea.addCampCup(cup.x-offset,cup.y,cup.z,cup.side)
-    const hallSign=group(COMMUNITY.x-offset,3.45,15.55);exteriorMarkers.push(hallSign)
+    const hallSign=group(COMMUNITY.x-offset,3.56,14.99);exteriorMarkers.push(hallSign)
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
     for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور · انتخاب طبقه',marker).userData.action='communityLift'}
     const notice=group(57.76-offset,2.78,17.4);exteriorMarkers.push(notice);notice.rotation.y=-Math.PI/2;sign(0,0,0,'تابلوی اعلانات',notice).userData.action='communityNotice'

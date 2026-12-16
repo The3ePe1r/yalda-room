@@ -10,18 +10,18 @@ export function pomegranateFacade(b){
   const front=face(0,-1,15.84),rear=face(0,1,29.10),sides=[face(1,-1,-17.04),face(1,1,17.04)]
   const masonry=(draw,u,y,w,h)=>{
     draw(u,y+h/2,.035,w,h,.08,mortar)
-    const rows=Math.floor(h/.32),cols=Math.ceil(w/.92)
+    const rows=Math.floor(h/.32),cols=Math.ceil(w/1.26)
     for(let j=0;j<rows;j++)for(let k=0;k<cols+1;k++){
       const left=Math.max(-w/2,-w/2+(k-(j%2)*.5)*w/cols),right=Math.min(w/2,-w/2+(k+1-(j%2)*.5)*w/cols)
       if(right-left>.04)draw(u+(left+right)/2,y+.16+j*.32,.085,right-left-.025,.295,.035,[brick,'#a9563c','#974839','#80392e'][(j*7+k*3)%4])
     }
   }
   const column=(draw,u,y,w=.62)=>{
-    draw(u,y+1.53,.14,w*.78,2.78,.20,'#ac223c')
+    draw(u,y+1.53,.14,w*.78,2.78,.20,'#66323a')
     for(const k of [-1,1])draw(u+k*w*.25,y+1.53,.26,.055,2.58,.065,shadow)
     draw(u,y+1.53,.28,.035,2.52,.025,gold)
     for(const yy of [.17,.34,2.72,2.91]){
-      draw(u,y+yy,.19,w*1.05,.13,.28,gold)
+      draw(u,y+yy,.19,w*1.05,.13,.28,wood)
       draw(u,y+yy+.035,.35,w*.96,.025,.025,gold)
     }
     for(let j=0;j<3;j++){
@@ -34,21 +34,26 @@ export function pomegranateFacade(b){
     for(let i=0;i<Math.floor(w/.65);i++)draw(u-w/2+.34+i*.65,y+.23,.34,.19,.075,.035,i%3===0?gold:i%3===1?tile:'#aa2138')
   }
   const window=(draw,u,y,w=2.5,h=2.15)=>{
-    draw(u,y+h*.45,.16,w,h*.90,.25,shadow)
-    for(let i=0;i<7;i++){
-      const t=i/7,ww=w*Math.sqrt(1-t*t)
-      draw(u,y+h*.72+(i+.5)*h*.28/7,.18,ww,h*.28/7+.012,.29,sandstone)
+    // Three recessed orsi lights with stepped lancet heads.
+    draw(u,y+h*.48,.16,w,h,.25,shadow)
+    draw(u,y+h*.48,.31,w-.14,h-.06,.09,wood)
+    draw(u,y+h*.48,.36,w-.27,h-.18,.04,navy)
+    const span=(w-.36)/3
+    for(let i=-1;i<=1;i++){
+      const xx=u+i*span,top=h*(i===0?.81:.70)
+      draw(xx,y+.12+(top-.12)/2,.40,span-.086,top-.12,.048,i?'!#ffad52':'!#ffcf76')
+      for(let j=0;j<3;j++){
+        draw(xx,y+top+.03+j*.071,.41,(span-.08)*(1-j*.29),.076,.05,j===0?'!#ffdc87':i?'!#52b5ac':'!#ef6870')
+      }
+      draw(xx,y+.42,.44,span-.08,.09,.04,i?tile:sandstone)
+      draw(xx,y+top-.26,.44,span-.08,.046,.048,shadow)
+      draw(xx,y+top*.51,.45,.037,top-.18,.04,shadow)
+      draw(xx,y+top-.26,.48,.105,.12,.038,gold)
     }
-    draw(u,y+h*.42,.31,w-.24,h*.80,.12,sandstone)
-    draw(u,y+h*.42,.39,w-.48,h*.72,.08,navy)
-    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#ffc368','!#ffc368','#e8bd79','!#ffc368'][(i+j*3)%4])
-    for(let i=0;i<4;i++)for(let j=0;j<3;j++){
-      draw(u+(i-1.5)*(w-.60)/4,y+.23+j*h*.22,.47,.035,h*.18,.035,shadow)
+    for(const k of [-1,1]){
+      draw(u+k*(w-.2)/2,y+h*.47,.45,.086,h*.95,.12,sandstone)
+      draw(u+k*(w-.2)/2,y+h*.47,.52,.022,h*.90,.04,gold)
     }
-    for(const k of [-1,1])draw(u+k*(w-.38)/2,y+h*.43,.47,.09,h*.78,.10,wood)
-    draw(u,y+h*.43,.49,.075,h*.78,.10,wood)
-    draw(u,y+h*.43,.49,w-.38,.075,.10,wood)
-    for(let i=0;i<5;i++)draw(u+(i-2)*w*.13,y+h*.82,.36,w*.105,.12,.08,i%2?tile:gold)
     draw(u,y-.055,.25,w+.30,.12,.48,wood)
     draw(u,y+.025,.25,w+.32,.045,.49,'#dce7ff')
     draw(u,y+h+.045,.22,w+.35,.09,.43,wood)
@@ -83,17 +88,36 @@ export function pomegranateFacade(b){
     front(side*3.75,2.2,.55,.30,.55,.24,shadow)
     front(side*3.75,2.2,.70,.19,.33,.06,'!#ffc775')
   }
-  // Pixel mosaic: pomegranate crown, fruit and individual seeds.
+  // Recessed portal and illuminated fruit in the spandrel.
+  front(0,4.62,.21,5.48,3.98,.22,navy)
+  front(0,4.58,.35,5.20,3.9,.12,tile)
+  front(0,4.56,.45,4.86,3.84,.12,shadow)
   for(const side of [-1,1]){
-    const u=side*3.1
-    front(u,5.08,.40,.65,.82,.08,navy)
-    for(let j=0;j<5;j++)for(let i=0;i<5;i++){
-      if((i===0||i===4)&&(j===0||j===4))continue
-      front(u+(i-2)*.095,4.99+j*.095,.46,.087,.087,.035,(i+j)%3===0?'#e49548':'#aa2138')
+    for(let i=0;i<15;i++){
+      const x=(i+.5)*.165,top=6.38-.24*x-.19*x*x
+      front(side*x,(top+3.78)/2,.56,.166,top-3.78,.13,'#174655')
+      front(side*x,top,.64,.18,.17,.12,gold)
+      front(side*x,top-.14,.645,.166,.11,.08,i%2?'!#73c3b4':tile)
     }
-    for(let i=0;i<3;i++)front(u+(i-1)*.12,5.47,.46,.075,.10,.035,tile)
+    for(const dx of [2.52,3.32]){
+      front(side*dx,3.28,.51,.23,6.45,.75,wood)
+      front(side*dx,3.28,.905,.074,6.3,.04,gold)
+      for(const y of [.34,2.57,3.88,6.37])front(side*dx,y,.56,.31,.16,.82,shadow)
+    }
+    for(let i=0;i<12;i++){
+      front(side*2.92,3.22+i*.26,.58,.35,.245,.14,i%2?navy:tile)
+      front(side*2.92,3.22+i*.26,.67,.12,.12,.05,i%2?gold:'#77c6ac')
+    }
+    for(let i=0;i<4;i++){
+      front(side*(1.22+i*.315),4.34,.68,.19,1.04-.18*i,.1,i%2?'!#eea054':'!#ffcd78')
+    }
   }
-  window(front,0,3.93,4.2,2.45)
+  const fruit=['..r.r.r..','..rrrrr..','.rrrrrrr.','rrggrrrrr','rgrrrrrrr','rrrdrdrdr','rrdrdrdrr','.rrdrdrr.','..rrrrr..']
+  fruit.forEach((row,j)=>[...row].forEach((v,i)=>{
+    if(v!=='.')front((i-4)*.187,5.76-j*.187,.73,.19,.19,.16,{r:'!#d8334d',g:'!#ffba79',d:'!#ff7850'}[v])
+  }))
+  front(0,3.04,.71,6.86,.19,1.01,wood)
+  front(0,3.16,.71,6.94,.075,1.07,'#dce7ff')
   cornice(front,0,6.40,6.5)
   for(let i=0;i<15;i++)front((i-7)*.35,2.91,.20,.29,.19,.25,i%2?tile:gold)
 }
@@ -105,7 +129,7 @@ export function communityBuilding(land){
   build(root,b=>{
     b(0,.02,14.1,38,.16,4.35,stone)
     for(let i=-18;i<=18;i++)for(let j=0;j<5;j++)b(i*.96,.108,12.42+j*.78,.9,.025,.73,(i+j)%2?'#927e83':'#a29192')
-    b(0,.11,22.55,34.3,.20,13.15,dark)
+    b(0,.065,22.55,34.3,.12,13.15,dark)
     // Snow-capped side garden screens close the sightline into unfinished
     // scenery. They sit beyond the sidewalk, leaving the main entry open.
     for(const s of COMMUNITY_SIDE_SCREENS){
@@ -155,6 +179,28 @@ export function communityBuilding(land){
     arch(b,0,3.24,15.82,5.5,1.05,wood)
     b(0,4.98,16,6.82,3.12,.28,teal)
     pomegranateFacade(b)
+    // Crown and paired lanterns above the public entry.
+    for(let i=0;i<6;i++){
+      const w=7.65-i*1.1,y=7.93+i*.205
+      b(0,y,15.87,w,.235,.63,i%2?blue:'#174655')
+      b(0,y+.112,15.86,w+.08,.06,.74,snow)
+    }
+    for(const side of [-1,1]){
+      for(const dx of [3.74,16.55]){
+        const xx=side*dx
+        b(xx,7.44,15.8,.66,1.22,.67,wood)
+        b(xx,8.29,15.8,.44,.58,.45,'!#ffc571')
+        for(const a of [-1,1])b(xx+.23*a,8.29,15.56,.05,.6,.05,dark)
+        b(xx,8.61,15.8,.78,.13,.78,dark)
+        b(xx,8.71,15.8,.83,.09,.83,snow)
+        b(xx,8.84,15.8,.34,.19,.34,gold)
+      }
+      for(let j=0;j<3;j++){
+        const xx=side*(5.65+j*4.38)
+        b(xx,7.4,15.78,3.63,.67,.14,'#5b2336')
+        for(let k=-4;k<=4;k++)b(xx+k*.38,7.4,15.68,k%2?.13:.22,.23,.09,k%2?gold:blue,.785)
+      }
+    }
     b(0,6.84,22.5,35,.16,13.65,snow)
     for(const s of [-1,1]){
       b(s*16.95,7.4,22.5,.35,1.14,13.3,teal)
@@ -166,6 +212,28 @@ export function communityBuilding(land){
     // The central hall is a circulation spine rather than a furniture showroom.
     for(const floor of [0,1]){
       const y=communityFloorHeight(floor)
+      // Handwoven corridor runner and coffered oak ceiling.
+      b(0,y+.189,22.46,2.81,.024,12.42,'#642039')
+      b(0,y+.205,22.46,2.35,.014,12.33,'#ac3443')
+      for(const side of [-1,1]){
+        for(const dx of [1.12,1.34])b(side*dx,y+.22,22.46,.044,.014,12.31,cream)
+        b(side*1.63,y+3.02,22.46,.16,.2,12.48,wood)
+        for(let j=0;j<5;j++){
+          const zz=17.64+j*2.4
+          b(side*1.46,y+3.08,zz,2.86,.065,2.27,'#794138')
+          b(side*1.46,y+3.03,zz,2.48,.052,1.91,'#462038')
+          b(side*1.46,y+3.05,zz-1.17,2.89,.2,.125,wood)
+          b(side*1.46,y+2.94,zz-1.17,2.85,.035,.075,gold)
+          for(const k of [-1,1]){
+            b(side*(2.73+k*.13),y+2.85,zz-1.17,.23,.29+k*.2,.21,wood)
+          }
+        }
+      }
+      for(let i=0;i<8;i++){
+        const z=17.07+i*1.53
+        for(const [j,col] of [gold,blue,'#5c2335',cream].entries())b(0,y+.222+.012*j,z,.99-.25*j,.01,.99-.25*j,col,0,.785)
+        for(const side of [-1,1])b(side*.91,y+.226,z,.2,.012,.2,gold,0,.785)
+      }
       for(let i=0;i<12;i++)for(let j=0;j<25;j++)b(-2.75+i*.5,y+.15,16.3+j*.5,.495,.045,.495,(i+j)%2?'#b3a18e':'#8d827d')
       for(let j=0;j<25;j++){b(-2.94,y+.18,16.3+j*.5,.13,.035,.49,teal);b(2.94,y+.18,16.3+j*.5,.13,.035,.49,teal)}
       for(let j=0;j<6;j++){const z=17.5+j*1.94;lamp(b,0,y+2.72,z,.26);b(0,y+3.04,z,.8,.09,.68,wood)}
@@ -176,6 +244,21 @@ export function communityBuilding(land){
       const y=communityFloorHeight(w.floor),len=w.to-w.from,c=(w.to+w.from)/2,vertical=w.axis==='x',xx=vertical?x(w.at):x(c),zz=vertical?c:w.at
       const panel=(yy,h,th,col)=>b(xx,y+yy,zz,vertical?th:len,h,vertical?len:th,col)
       panel(1.65,3.28,.22,'#cab69f');panel(.44,.85,.28,'#4d4b52');panel(.91,.11,.30,gold);panel(3.09,.20,.30,wood)
+      // Recessed textile panels between doorways, clear of the notice board.
+      if(vertical&&len>3){
+        const side=Math.sign(xx),face=xx-side*.13
+        for(const z of [c-.89,c+.89]){
+          b(face,y+1.94,z,.08,1.79,1.43,wood)
+          b(face-side*.052,y+1.94,z,.034,1.64,1.29,'#144759')
+          for(let j=-2;j<=2;j++){
+            const size=j===0?.68:.21
+            b(face-side*.088,y+1.94+j*.28,z,.027,size,size,j===0?gold:cream,0,0,.785)
+          }
+          b(face-side*.105,y+1.94,z,.022,.49,.49,teal,0,0,.785)
+          b(face-side*.12,y+1.94,z,.02,.22,.22,cream,0,0,.785)
+        }
+        lamp(b,xx-side*.35,y+2.32,c,.58)
+      }
       const n=Math.floor(len/.64)
       for(let j=0;j<n;j++){const u=w.from+.32+j*.64;b(vertical?xx:x(u),y+.43,vertical?u:zz,vertical?.30:.035,.69,vertical?.035:.30,'#7e6b62')}
     }
@@ -193,6 +276,10 @@ export function communityBuilding(land){
         b(cx+s*(rw/2-.27),y+.234,cz,.09,.014,rd-.34,trim)
         b(cx,y+.234,cz+s*(rd/2-.27),rw-.34,.014,.09,trim)
         for(let j=0;j<13;j++){const xx=cx+(j-6)*(rw-.8)/13;b(xx,y+.25,cz+s*(rd/2-.48),.12,.009,.12,pale,0,.785)}
+      }
+      for(const dx of [-2,0,2])for(const [i,col] of [trim,deep,pale,accent].entries()){
+        const size=1.44-i*.32
+        b(cx+dx,y+.239+i*.006,cz,size,.005,size,col,0,.785)
       }
       for(const xx of [-3,0,3])for(const zz of [-1.45,1.45]){lamp(b,cx+xx,y+2.70,cz+zz,.25);b(cx+xx,y+3.05,cz+zz,.64,.11,.68,wood)}
       for(const zz of [-2.05,0,2.05])b(cx,y+3.15,cz+zz,w,.19,.16,'#73504a')
@@ -303,6 +390,16 @@ export function communityBuilding(land){
         for(let j=-5;j<=5;j++){b(xx+j*.48,9.72,zz+s*1.1,.20,.14,2.1,wood);b(xx+j*.48,9.83,zz+s*1.99,.23,.09,.38,snow)}
         for(let j=-4;j<=4;j++){const h=9.39+.015*j*j;b(xx+j*.56,h,zz+s*2.05,.57,.033,.033,dark);b(xx+j*.56,h-.10,zz+s*2.05,.12,.17,.12,j%2?'!#ed939b':'!#ffd28c')}
       }
+      for(let i=0;i<5;i++){
+        const w=5.92-i*.93,d=4.83-i*.76,h=9.83+i*.17
+        b(xx,h,zz,w,.18,d,i%2?blue:'#276069')
+        b(xx,h+.1,zz,w+.07,.065,d+.07,snow)
+      }
+      for(const s of [-1,1])for(const a of [-1,1]){
+        b(xx+s*2.35,9.12,zz+a*2.12,.15,1.02,.16,wood,-s*.77)
+        b(xx+s*2.71,9.12,zz+a*1.79,.16,1.02,.15,wood,0,0,a*.77)
+      }
+      b(xx,10.72,zz,.24,.31,.24,gold)
       lamp(b,xx,9.10,zz,.34)
     }
     for(const p of COMMUNITY_ROOF_POSTS){const xx=x(p.x);b(xx,8.24,p.z,.26,2.56,.26,wood);b(xx,7.11,p.z,.42,.25,.42,dark);b(xx,9.48,p.z,.44,.17,.44,gold)}
@@ -343,7 +440,16 @@ export function communityBuilding(land){
       b(0,.09,0,2.8,.18,1.8,teal);b(0,1.52,.82,2.8,2.85,.15,wood)
       for(const s of [-1,1])b(s*1.27,1.49,0,.17,2.85,1.8,gold)
       b(0,2.87,0,2.86,.17,1.89,teal);b(0,1.55,.70,1.91,2.53,.12,'#493950')
-      b(0,2.2,.60,.64,.3,.09,'!#80d8bb')
+      for(const s of [-1,1]){
+        b(s*.48,1.38,.615,.91,2.23,.046,'#74444a')
+        b(s*.48,1.39,.58,.712,1.92,.025,'#452e40')
+        b(s*.48,1.38,.556,.35,.35,.04,gold,.785)
+        b(s*.48,1.38,.529,.24,.24,.02,blue,.785)
+        b(s*.89,1.39,.56,.035,2.14,.026,gold)
+        b(s*1.262,1.49,-.928,.21,2.83,.07,wood)
+        b(s*1.262,1.49,-.972,.043,2.21,.04,'!#ffcd79')
+      }
+      b(0,2.2,.50,.64,.3,.09,'!#80d8bb')
       b(1.46,1.48,-.65,.46,.62,.16,dark)
       b(1.46,1.60,-.75,.34,.25,.055,'!#76dfac')
       b(1.46,1.29,-.75,.24,.22,.055,'!#eec57f')

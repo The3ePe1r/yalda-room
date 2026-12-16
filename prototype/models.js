@@ -49,7 +49,19 @@ function compileSurface(shader,isAsphalt=false){
       float falloff=(1.-smoothstep(4.,25.,r2))/(.52+r2);
       light+=vec3(1.,.34,.075)*campLights[i].w*falloff*(.45+.55*max(0.,dot(n,normalize(fireDelta+vec3(.0001)))));
     }
+    // Amber pools at the Anar entrance and the two camp gates.
     vec3 hall=p-vec3(plaza+35.,0.,0.);
+    if(abs(hall.x)<18. && hall.z>11.8 && hall.z<15.86){
+      vec3 gate=vec3(3.75-abs(hall.x),2.23-hall.y,15.10-hall.z);
+      light+=vec3(1.,.51,.18)*1.45/(.68+dot(gate,gate));
+      light+=vec3(.16,.18,.27)*max(0.,-n.z);
+    }
+    vec3 camp=p-vec3(plaza-60.,0.,28.);
+    if(abs(camp.x)<14. && abs(camp.z)<13.){
+      vec3 glow=vec3(abs(camp.x)-2.4,camp.y-3.54,camp.z+7.2);
+      vec3 tea=vec3(abs(camp.x)-8.,camp.y-2.25,camp.z+2.);
+      light+=vec3(1.,.56,.23)*(2.2/(1.+dot(glow,glow))+3.15/(1.9+dot(tea,tea)));
+    }
     if(abs(hall.x)<18.2&&hall.z>15.5&&hall.z<29.4&&hall.y<9.8){
       float level=clamp(floor(hall.y/3.4),0.,2.);
       float ceiling=level*3.4+2.85;

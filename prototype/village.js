@@ -479,10 +479,19 @@ function campScene(land,camp,offset,solid){
       else b(x,.12,-.36,.27,.25,.28,snow)
     }
     // Tea tray, samovar and seasonal fruit, kept off the footpath.
-    b(.72,.22,-.48,.46,.12,.43,wood)
-    b(.72,.36,-.48,.32,.23,.29,gold)
-    b(.72,.53,-.48,.23,.14,.23,gold)
-    b(.9,.39,-.48,.13,.06,.06,gold)
+    // Copper samovar with a curved belly, dark handles and enamel teapot.
+    b(.72,.195,-.48,.46,.085,.43,wood)
+    for(const [y,w,h,c] of [[.257,.31,.05,dark],[.313,.205,.065,gold],[.38,.29,.085,'#b4653c'],[.46,.332,.09,gold],[.528,.27,.051,'#e9ad67'],[.573,.178,.043,dark],[.61,.27,.035,gold],[.661,.143,.078,blue],[.708,.104,.024,cream]]){
+      for(const a of [0,.785])b(.72,y,-.48,w,h,w*.66,c,0,a)
+    }
+    for(const s of [-1,1]){
+      b(.72+s*.179,.465,-.48,.104,.032,.06,gold)
+      b(.72+s*.22,.43,-.48,.032,.094,.069,dark)
+      b(.72+s*.096,.665,-.48,.078,.029,.031,cream,s*.46)
+    }
+    b(.72,.37,-.29,.043,.043,.172,gold)
+    b(.72,.355,-.22,.04,.087,.042,cream)
+    b(.72,.43,-.24,.032,.078,.029,dark)
     b(-.72,.23,-.48,.39,.09,.34,blue)
     for(let j=0;j<3;j++)jewel(b,-.84+j*.12,.34,-.48,.105,red)
   })
@@ -1029,6 +1038,31 @@ function complexCamp(land,offset,solid){
     arch(b,0,5.05,-7.2,6.1,1.2,wood)
     b(0,5.15,-7.2,6.85,.17,.48,snow)
     for(let i=0;i<9;i++){const x=-2.56+i*.64;b(x,4.86,-7.04,.10,.14,.12,gold);jewel(b,x,4.67,-7.04,.14,i%2?red:blue)}
+    // Woven valance, paired lanterns and a carved snow-covered entrance.
+    for(let i=-8;i<=8;i++){
+      const x=i*.346,h=.21+.009*i*i
+      b(x,5.02-h/2,-7.41,.349,h,.12,i%2?'#852b47':'#b63946')
+      b(x,5.02-h,-7.44,.352,.062,.136,gold)
+      b(x,5.11-h,-7.515,.104,.104,.034,i%2?cream:blue,.785)
+    }
+    for(const s of [-1,1]){
+      const x=s*3.15
+      for(const y of [.64,1.12,3.98,4.46,5.23])b(x,y,-7.2,.436,.091,.44,gold)
+      for(let i=0;i<6;i++)b(x,1.37+i*.34,-7.377,.146,.146,.036,i%2?blue:gold,.785)
+      for(let i=0;i<4;i++)b(x,5.28+i*.105,-7.2,.94-i*.18,.115,.93-i*.18,i%2?snow:wood)
+      for(let j=0;j<3;j++){
+        const u=s*(2.61-j*.44),y=3.31+j*.36
+        b(u,(y+4.99)/2,-7.23,.023,4.99-y,.023,dark)
+        b(u,y,-7.23,.238,.38,.238,['!#ffad56','!#ef5062','!#ffdc8a'][j],0,.785)
+        for(const dy of [-.2,.2])b(u,y+dy,-7.23,.29,.066,.29,wood)
+        b(u,y-.316,-7.23,.042,.185,.042,gold)
+      }
+      for(let i=0;i<14;i++){
+        const z=-15.3+i*.55
+        b(s*1.34,.058,z,.115,.015,.52,i%2?blue:'#b45243')
+        if(i%3===0)b(s*1.34,.074,z,.14,.024,.14,gold,0,.785)
+      }
+    }
     // The main string spans two dedicated timber poles beside the fence.
     for(const x of [-12.95,12.95]){
       b(x,2.12,1.5,.25,4.24,.25,wood)
@@ -1071,7 +1105,14 @@ function complexCamp(land,offset,solid){
     // Household tea glasses and snacks are added by the room's original controllers.
     b(-8,.781,-2,1.38,.023,2.05,'#99435a')
     for(const z of [-2.94,-1.06])b(-8,.794,z,1.36,.017,.05,gold)
-    lamp(b,-10.65,.17,-4.45,.49);lamp(b,-5.35,.17,-4.45,.49)
+    for(const x of [-10.65,-5.35]){
+      b(x,.43,-4.45,.36,.46,.34,wood)
+      b(x,.69,-4.45,.42,.07,.42,gold)
+      b(x,.933,-4.45,.23,.396,.23,'!#ffd587')
+      for(const s of [-1,1])for(const k of [-1,1])b(x+s*.128,.93,-4.45+k*.128,.031,.45,.031,dark)
+      b(x,1.16,-4.45,.36,.08,.36,wood)
+      b(x,1.226,-4.45,.39,.061,.39,snow)
+    }
   })
   block(-8,-2,1.52,2.27)
   // 2. Snow-covered wooden gazebo with a genuinely walkable interior.
