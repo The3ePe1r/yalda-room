@@ -148,6 +148,7 @@ function renderCopy(source){
   return copy
 }
 const roomTemplate=renderCopy(interior),decorTemplate=renderCopy(roomDecor)
+export function homePreviewDecor(){return renderCopy(decorTemplate)}
 let guestEntered=false,publicDecor={},publicLayouts={}
 const guestDecor=group(0,0,0)
 function showShelfDecor(root,items){
@@ -908,6 +909,7 @@ renderer.setAnimationLoop(now=>{
   if(photoSession&&(paused()||document.hidden||!layout||layout.homeAt!==photoSession.homeAt||(camera.position.z>=3.35)!==photoSession.outside)){
     endGroupPhoto();document.dispatchEvent(new Event('groupPhotoEnded'))
   }
+  if(document.querySelector('#homeEditor[open]')){painted=false;return}
   if(paused()&&painted)return
   painted=paused()
   if(!paused())elapsed+=dt*1000

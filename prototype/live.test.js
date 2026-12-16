@@ -1993,3 +1993,25 @@ test('home editor trigger is independent of hidden gift footer and has desktop s
   assert.match(html,/<dt><kbd>Z<\/kbd><\/dt><dd>شخصی‌سازی/)
   assert.doesNotMatch(controls,/KeyC:'#homeEdit'/)
 })
+
+test('expanded furniture catalog stays compatible with existing layouts and secure slot validation',async()=>{
+  const {FURNITURE}=await import('./home-layout.js')
+  assert.equal(Object.keys(FURNITURE).length,18)
+  for(const kind of ['rug-teal','chair-rose','lamp-blue','plant-flower','basket','books','candle','frame-flower','clock','cushion']){
+    const zone=FURNITURE[kind].zone,slot={floor:'front-right',rug:'rug-front',surface:'top-back-right',wall:'wall-left'}[zone]
+    const item={id:'new',kind,slot,rotation:0}
+    const items=zone==='surface'?[{id:'table',kind:'table',slot:'back-right',rotation:0},item]:[item]
+    assert.ok(validateItems(items),kind)
+    assert.equal(validateItems([{...item,slot:'outside'}]),null)
+  }
+})
+test('home studio has a real Three.js cutaway, model previews, direct selection and responsive fallback',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const h=read('./index.html'),p=read('./home-preview.js'),e=read('./home-editor.js'),c=read('./style.css')
+  for(const id of ['homeCanvas','homeHotspots','homeCards','homeViewTop','homePlan'])assert.ok(h.includes('id="'+id+'"'))
+  assert.match(p,/new T\.WebGLRenderer/);assert.match(p,/furnish\(room,\(\)=>\{\},true\)/)
+  assert.match(p,/renderHomeDecor\(decor,items\)/);assert.match(p,/raycaster\.ray\.intersectBox/)
+  assert.match(p,/renderer\.dispose\(\)/);assert.match(e,/if\(view\)view\.setLayout/)
+  assert.match(c,/#homeCanvas\{position:absolute/);assert.match(read('./build-live.js'),/'home-preview'/)
+})

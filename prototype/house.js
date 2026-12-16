@@ -1,8 +1,10 @@
 import {build,group,arch,lamp,jewel,vase,korsi,sofa,dark,wood,gold,cream,red,blue} from './models.js'
 import {random} from './village.js'
-export function furnish(scene,solid){
+export function furnish(scene,solid,cutaway=false){
   const rnd=random(76)
-  build(scene,b=>{
+  build(scene,raw=>{
+    // Preview only: remove the roof and upper outer walls while preserving the original interior models.
+    const b=(...a)=>{const [x,y,z,w,h,d]=a;if(cutaway&&(y>=3.25||((Math.abs(x)>4.12||z>2.65||z< -2.60)&&y>.55&&h>.065)))return;raw(...a)}
     for(let i=0;i<24;i++)b(0,-.052,-2.875+i*.25,9,.11,.249,i%3?'#71393a':'#64323c')
     b(0,3.55,0,9.3,.22,6.42,dark)
     for(let i=-5;i<=5;i++){
@@ -91,7 +93,7 @@ export function furnish(scene,solid){
   solid(0,0,2.38,1.67)
   for(const s of [-1,1]){
     // Hand-laid landscape panel above each divan, facing inwards.
-    build(group(scene,s*4.235,2.067,.1,-s*Math.PI/2),b=>{
+    if(!cutaway)build(group(scene,s*4.235,2.067,.1,-s*Math.PI/2),b=>{
       b(0,0,0,2.34,1.3,.096,dark)
       b(0,0,.052,2.23,1.19,.027,gold)
       b(0,0,.079,2.17,1.12,.031,'#0c294d')
@@ -144,7 +146,7 @@ export function furnish(scene,solid){
       b(0,.27,.12,2,.52,.21,wood)
       for(let i=-4;i<=4;i++)jewel(b,i*.21,.28,.234,.145,blue)
     })
-    build(group(scene,s*2.71,0,2.74,Math.PI),b=>{
+    if(!cutaway)build(group(scene,s*2.71,0,2.74,Math.PI),b=>{
       b(0,1.9,0,1.64,1.6,.16,dark)
       for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)
         b(i*.162,1.9+j*.16,.1,.16,.158,.068,[gold,red,blue,cream,dark][(Math.abs(i)+Math.abs(j))%5])

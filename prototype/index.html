@@ -200,7 +200,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     <details id="helpMenu"><summary>راهنمای کوچه</summary>
       <p>کمپ شب‌نشینی: در امتداد کوچه به سمت چپ میدان برو و از تابلوی کمپ وارد شو؛ یا با M تاکسی بگیر. کنار چایخانه، آلاچیق و آتش مرکزی بنشین، با E رادیو، چای و خوراکی‌های روی میز را امتحان کن و در زمین برف‌بازی با F بازی کن. تاکسی در خیابان اصلی توقف می‌کند.</p>
       <p>در کوچه و میدان، بازیکن‌های نزدیک نام، پلاک و حرکتت رو می‌بینن. برای خارج شدن از دید بقیه وارد خانهٔ خودت شو.</p>
-      <p>برای شخصی‌سازی، داخل خانهٔ خودت دکمهٔ «چیدمان خانه» را بزن یا در کامپیوتر از کلید Z استفاده کن.</p>
+      <p>برای شخصی‌سازی، داخل خانهٔ خودت دکمهٔ «چیدمان خانه» یا کلید Z را بزن. وسیله را از فروشگاه چیدمان انتخاب کن، جای سبز روی نمای سه‌بعدی را لمس کن و ذخیره بزن. برای جابه‌جایی، وسیلهٔ چیده‌شده و سپس جای جدیدش را انتخاب کن.</p>
       <p>با شست چپ راه برو و با کشیدن روی تصویر نگاه کن. برای تعامل به خود وسیله بزن.</p>
       <p>کنترل‌های کامپیوتر — موس هنگام باز شدن پنجره‌ها خودکار آزاد می‌شود. بعد از بستن پنجره، نگاه با موس برمی‌گردد؛ اگر مرورگر اجازه نداد یک بار روی صحنه کلیک کن.</p>
       <dl id="keyboardGuide" class="key-guide">
@@ -233,7 +233,16 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     </details>
   </article>
 </main>
-<dialog id="homeEditor" aria-labelledby="homeEditTitle"><div class="home-editor"><h2 id="homeEditTitle">چیدمان خانهٔ من</h2><fieldset><label for="homeFurniture">انتخاب دسته و وسیله</label><select id="homeFurniture"></select><div class="home-editor-body"><section><h3>جایگاه‌های مجاز</h3><svg id="homePlan" viewBox="0 0 240 162" role="img" aria-label="نقشهٔ پیش‌نمایش کف خانه؛ ورودی در پایین است"></svg><div id="homeSlots"></div></section><section><h3>وسایل چیده‌شده</h3><div id="homeItems"></div><div class="home-edit-actions"><button id="homeDeselect" type="button">انتخاب وسیلهٔ جدید</button><button id="homeRotate" type="button">چرخش</button><button id="homeRemove" type="button">جمع کردن</button><button id="homeUndo" type="button">واگرد</button><button id="homeRedo" type="button">بازانجام</button><button id="homeReset" type="button">بازنشانی</button></div></section></div><div class="home-edit-actions"><button id="homeSave" type="button" class="primary">ذخیره</button><button id="homeCancel" type="button">لغو</button></div></fieldset><p id="homeEditStatus" role="status" aria-live="polite"></p></div></dialog>
+<dialog id="homeEditor" aria-labelledby="homeEditTitle"><div class="home-editor">
+  <div class="home-editor-heading"><div><small>استودیوی خانهٔ من</small><h2 id="homeEditTitle">چیدمان سه‌بعدی</h2></div><div class="home-edit-actions"><button id="homeUndo" type="button" title="واگرد" aria-label="واگرد">↶</button><button id="homeRedo" type="button" title="بازانجام" aria-label="بازانجام">↷</button><button id="homeCancel" type="button" aria-label="خروج از چیدمان">خروج</button><button id="homeSave" type="button" class="primary">ذخیره</button></div></div>
+  <fieldset><div class="home-editor-body"><section class="home-stage"><div class="home-stage-top"><strong>نمای خانه</strong><small id="homeSelection">یک وسیله انتخاب کن</small></div>
+    <div id="homeViewport"><canvas id="homeCanvas" aria-label="پیش‌نمایش سه‌بعدی خانه"></canvas><div id="homeHotspots"></div><svg id="homePlan" viewBox="0 0 240 162" role="img" aria-label="نقشهٔ جایگزین خانه" hidden></svg></div>
+    <div class="home-view-actions"><button id="homeViewLeft" type="button" aria-label="چرخش نما به چپ">↶ نما</button><button id="homeViewRight" type="button" aria-label="چرخش نما به راست">نما ↷</button><button id="homeViewTop" type="button">نمای بالا</button><button id="homeZoomOut" type="button" aria-label="کوچک‌نمایی">−</button><button id="homeZoomIn" type="button" aria-label="بزرگ‌نمایی">+</button></div>
+    <div id="homeInstruction" class="home-instruction">۱. وسیله‌ای انتخاب کن. ۲. جای سبز روی خانه را بزن.</div>
+    <div class="home-edit-actions home-selected-actions"><button id="homeRotate" type="button">چرخش وسیله</button><button id="homeRemove" type="button">جمع کردن</button><button id="homeDeselect" type="button">افزودن وسیله</button><button id="homeReset" type="button">نسخهٔ ذخیره‌شده</button></div>
+  </section><section class="home-catalog"><div class="home-catalog-head"><h3>وسایل خانه</h3><small id="homeCount"></small></div><div id="homeCategories" aria-label="دسته‌بندی وسایل"></div><select id="homeFurniture" hidden aria-label="وسیله"></select><div id="homeCards"></div>
+    <details class="home-alternative"><summary>فهرست وسایل چیده‌شده و جایگاه‌ها</summary><div id="homeItems"></div><div id="homeSlots"></div></details>
+  </section></div></fieldset><p id="homeEditStatus" role="status" aria-live="polite"></p></div></dialog>
 <dialog id="gameDialog" aria-labelledby="gameDialogTitle"><form id="gameForm"><div class="dialog-heading"><img width="40" height="40" src="/logo.svg" alt=""><h2 id="gameDialogTitle"></h2></div><section id="gameDialogContent"></section><p role="alert"></p><div class="dialog-actions"><button class="primary" id="submit" type="submit">ثبت</button><button type="button" id="close" autofocus>برگشت</button></div></form></dialog>
 <dialog id="chatPanel" aria-labelledby="chatTitle" dir="rtl">
   <div class="chat-shell">
