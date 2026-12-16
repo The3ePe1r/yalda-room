@@ -1,5 +1,6 @@
 import {ticker} from './tehran.js'
 import {crowd,photoAvatar} from './people.js'
+import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
 import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
 import {details,paint,teaTime} from './winter.js'
@@ -192,33 +193,6 @@ function neighborhood(data){
     campSign.rotation.y=Math.PI
     campEntranceSign(campSign)
     for(const x of [-2.46,2.46])solid(CAMP_AREA.x+x-offset,13.1,.49,.49)
-    // Public-facing municipal pavilion, not a residential lot or private room.
-    const office=group(31.7-offset,0,11.55);exteriorMarkers.push(office)
-    office.userData.action='mayorOffice'
-    build(office,b=>{
-      b(0,.12,0,3.55,.24,1.42,'#ba9b7d')
-      b(0,1.37,.52,3.32,2.42,.22,'#45615b')
-      for(const x of [-1.52,1.52]){
-        b(x,1.4,-.48,.23,2.5,.23,wood)
-        b(x,1.4,.50,.23,2.5,.23,wood)
-        b(x,.28,-.48,.36,.32,.36,dark)
-        b(x,2.51,-.48,.37,.14,.37,gold)
-        b(x,1.98,-.58,.17,.33,.15,'!#ffc978')
-      }
-      b(0,.70,-.31,2.91,.85,.39,wood)
-      b(0,1.16,-.33,3.13,.14,.55,'#af784d')
-      b(0,2.65,0,3.70,.22,1.68,wood)
-      b(0,2.80,0,3.80,.12,1.76,'#dce7ff')
-      b(0,2.34,-.65,3.17,.48,.12,'#273b3b')
-      for(const x of [-1.28,1.28])jewel(b,x,2.34,-.74,.15,gold)
-      b(0,1.46,.37,1.10,.66,.085,'#293a3e')
-      for(const x of [-.47,.47])b(x,1.46,.31,.055,.65,.06,gold)
-      for(const x of [-.98,.98])b(x,1.27,-.28,.19,.09,.16,red)
-    })
-    const plaque=sign(0,2.34,-.74,'شهرداری',office)
-    plaque.rotation.y=Math.PI
-    plaque.scale.set(1.40,.89,1)
-    solid(31.7-offset,11.55,3.35,1.25)
     for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
       const marker=group(x-offset,2.7,19.61)
       exteriorMarkers.push(marker)
@@ -826,27 +800,74 @@ function tickFootprints(){
   footprintMarks.forEach((m,i)=>{footprintObject.position.set(m.x-offset,.105,m.z);footprintObject.rotation.set(-Math.PI/2,0,-m.yaw);footprintObject.updateMatrix();footprintMesh.setMatrixAt(i,footprintObject.matrix)})
   footprintMesh.count=footprintMarks.length;footprintMesh.instanceMatrix.needsUpdate=true
 }
-let photoJob=null
-export function captureGroupPhoto(person){
-  if(photoJob||paused()||document.hidden||delivery.placing)return Promise.reject(Error('ثبت عکس در این حالت ممکن نیست.'))
+const photoCamera=new T.PerspectiveCamera(60,1,.04,80)
+let photoSession=null,photoJob=null
+function photoAnchor(){
+  const p=camera.position,seat=seated(),ground=seat?0:Math.max(0,p.y-1.59)
+  return {x:p.x,y:ground+(seat?1.03:1.24),z:p.z,ground}
+}
+function photoAllowed(anchor,p){
+  const outside=anchor.z>=3.35
+  if(p.y<.35||p.y>(outside?11:2.79))return false
+  if(outside){if(p.z<3.45||!outdoorWalkable(p.x+offset,p.z))return false}
+  else if(Math.abs(p.x)>4.02||p.z< -2.05||p.z>3.1)return false
+  // Do not orbit through walls/furniture. An obstacle already containing the
+  // subject (e.g. a seat) is ignored so the camera can move away from it.
+  return !obstacles.some(([x,z,w,d])=>Math.abs(p.x-x)<w+.08&&Math.abs(p.z-z)<d+.08&&!(Math.abs(anchor.x-x)<w&&Math.abs(anchor.z-z)<d))
+}
+export function beginGroupPhoto(person){
+  if(photoSession||!layout||paused()||document.hidden||delivery.placing||camera.userData.taxiRide||table.busy||tea.busy)return null
+  const anchor=photoAnchor(),allowed=p=>photoAllowed(anchor,p)
+  const orbit=initialPhotoOrbit(anchor,camera.rotation.y,allowed)
+  if(photoCameraPose(anchor,orbit,allowed).distance<.75)return null
+  const avatar=photoAvatar(scene,person)
+  photoSession={avatar,orbit,homeAt:layout.homeAt,outside:anchor.z>=3.35}
+  return {...orbit}
+}
+export function changeGroupPhoto(change){
+  if(!photoSession)return null
+  photoSession.orbit=photoOrbit(photoSession.orbit,change)
+  return {...photoSession.orbit}
+}
+export function endGroupPhoto(){
+  if(photoJob){clearTimeout(photoJob.timer);photoJob.reject(Error('عکس لغو شد.'));photoJob=null}
+  if(photoSession){discard(photoSession.avatar.root);photoSession=null}
+}
+export function captureGroupPhoto(){
+  if(!photoSession||photoJob||paused()||document.hidden)return Promise.reject(Error('دوربین آماده نیست.'))
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{if(photoJob?.resolve===resolve){photoJob=null;reject(Error('ثبت عکس انجام نشد.'))}},3000)
-    photoJob={person,resolve,reject,timer}
+    photoJob={resolve,reject,timer}
   })
 }
-function renderPhoto(job){
-  clearTimeout(job.timer);const position=camera.position.clone(),rotation=camera.rotation.clone()
-  let avatar=null,selfIncluded=false
+function renderGroupPhoto(){
+  const session=photoSession,anchor=photoAnchor(),avatar=session.avatar
+  avatar.root.position.set(anchor.x,anchor.ground,anchor.z)
+  avatar.body.rotation.y=camera.rotation.y+Math.PI
+  const sit=seated();avatar.body.position.y=sit?-.15:0
+  for(const {limb,arm} of avatar.limbs)limb.rotation.x=sit?(arm?-.31:-1.35):0
+  const pose=photoCameraPose(anchor,session.orbit,p=>photoAllowed(anchor,p))
+  photoCamera.aspect=camera.aspect;photoCamera.updateProjectionMatrix()
+  photoCamera.position.set(pose.x,pose.y,pose.z)
+  photoCamera.lookAt(anchor.x,anchor.y,anchor.z)
+  photoCamera.updateMatrixWorld()
+  const snowVisible=snowHand.visible
+  snowHand.visible=false
   try{
-    // Never move the real player or expose a private interior to the camera.
-    const yaw=rotation.y,x=position.x+Math.sin(yaw)*2.8,z=position.z+Math.cos(yaw)*2.8
-    if(position.z>=3.35&&position.y<2.1&&!seated()&&!camera.userData.taxiRide&&z>=3.35&&outdoorWalkable(x+offset,z)&&free(x,z)){
-      avatar=photoAvatar(scene,job.person);avatar.root.position.set(position.x,0,position.z);avatar.body.rotation.y=yaw
-      camera.position.set(x,position.y+.65,z);camera.rotation.set(-.12,yaw,0,'YXZ');camera.updateMatrixWorld();selfIncluded=true
+    drawWorld(prefs.quality,photoCamera)
+    if(photoJob){
+      const job=photoJob;photoJob=null;clearTimeout(job.timer)
+      // Copy the rendered framebuffer during the same frame; WebGL may clear
+      // its drawing buffer after compositing. The UI never enters this canvas.
+      try{
+        const snapshot=document.createElement('canvas');snapshot.width=canvas.width;snapshot.height=canvas.height
+        const context=snapshot.getContext('2d')
+        if(!context)throw Error('ساخت تصویر ممکن نشد.')
+        context.drawImage(canvas,0,0)
+        snapshot.toBlob(blob=>blob?job.resolve({blob,selfIncluded:true}):job.reject(Error('ساخت فایل عکس ناموفق بود.')),'image/png')
+      }catch(e){job.reject(e)}
     }
-    drawWorld(prefs.quality)
-    canvas.toBlob(blob=>blob?job.resolve({blob,selfIncluded}):job.reject(Error('ساخت فایل عکس ناموفق بود.')),'image/png')
-  }catch(e){job.reject(e)}finally{camera.position.copy(position);camera.rotation.copy(rotation);camera.updateMatrixWorld();if(avatar)discard(avatar.root)}
+  }finally{snowHand.visible=snowVisible}
 }
 let last=0
 let elapsed=0,painted=false
@@ -854,6 +875,9 @@ window.addEventListener("resize",()=>painted=false)
 renderer.setAnimationLoop(now=>{
   const dt=Math.max(0,Math.min(.12,(now-last)/1000)),still=!prefs.motion
   last=now
+  if(photoSession&&(paused()||document.hidden||!layout||layout.homeAt!==photoSession.homeAt||(camera.position.z>=3.35)!==photoSession.outside)){
+    endGroupPhoto();document.dispatchEvent(new Event('groupPhotoEnded'))
+  }
   if(paused()&&painted)return
   painted=paused()
   if(!paused())elapsed+=dt*1000
@@ -885,7 +909,9 @@ renderer.setAnimationLoop(now=>{
   if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
   weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow)
   clock.value=still?0:ms*.001
-  if(photoJob){const job=photoJob;photoJob=null;renderPhoto(job)}
-  else drawWorld(prefs.quality)
-  if(!tea.busy&&!table.busy)delivery.overlay(renderer)
+  if(photoSession)renderGroupPhoto()
+  else{
+    drawWorld(prefs.quality)
+    if(!tea.busy&&!table.busy)delivery.overlay(renderer)
+  }
 })

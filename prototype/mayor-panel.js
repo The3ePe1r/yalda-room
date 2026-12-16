@@ -40,7 +40,7 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
   </section>
   <section data-page="map" hidden><h3>نقشهٔ زندهٔ فضای عمومی</h3><p class="mayor-muted">فقط بازیکن‌های حاضر در فضای عمومی. هر چهار ثانیه تازه می‌شه. موقعیت داخل خانه‌ها نمایش داده نمی‌شه.</p>
     <div id="mpMap" class="mayor-map"></div><label class="mayor-field">بازیکن حاضر<select id="mpMapPlayer"></select></label><button type="button" id="mpGoPlayer">رفتن نزدیک بازیکن</button>
-    <div class="mayor-actions"><button type="button" data-go="20,8">میدان</button><button type="button" data-go="-40,20.8">کمپ</button><button type="button" data-go="31.7,9.1">شهرداری</button></div>
+    <div class="mayor-actions"><button type="button" data-go="20,8">میدان</button><button type="button" data-go="-40,20.8">کمپ</button></div>
     <div class="mayor-coordinates"><label class="mayor-field">X<input id="mpX" inputmode="decimal" type="number" step=".1" value="20"></label><label class="mayor-field">Z<input id="mpZ" inputmode="decimal" type="number" step=".1" value="8"></label></div><button type="button" id="mpGoCoord">تلپورت به مختصات عمومی</button>
   </section><section data-page="audit" hidden><h3>گزارش عملیات شهرداری</h3><p class="mayor-muted">۸۰ عملیات اخیر، ثبت‌شده سمت سرور.</p><div id="mpAudit"></div></section>
   </div><div class="mayor-footer"><p id="mpStatus" role="status">در حال دریافت اطلاعات…</p><button id="mpRefresh" type="button">ذخیره و به‌روزرسانی</button></div></div>`

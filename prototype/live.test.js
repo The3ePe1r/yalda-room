@@ -1849,9 +1849,10 @@ test('paired gesture UI and group photo capture are wired without changing playe
   const {readFileSync}=await import('node:fs')
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
   assert.match(read('./ui.js'),/pairAccept.*replyPair\(true\)/)
-  assert.match(read('./ui.js'),/captureGroupPhoto\(state\)/)
-  assert.match(read('./room.js'),/canvas\.toBlob/)
-  assert.match(read('./room.js'),/finally\{camera\.position\.copy\(position\)/)
+  assert.match(read('./ui.js'),/captureGroupPhoto\(\)/)
+  assert.match(read('./room.js'),/snapshot\.toBlob/)
+  assert.match(read('./room.js'),/drawWorld\(prefs\.quality,photoCamera\)/)
+  assert.doesNotMatch(read('./room.js'),/const office=group|mayorOffice/)
   assert.match(read('./people.js'),/p\.pair\.kind==='hug'/)
 })
 
@@ -1863,4 +1864,20 @@ test('snow footprints are bounded, world-locked and expire without a server writ
   assert.match(r,/m\.x-offset/)
   assert.match(r,/Math\.abs\(z-roadCenter\(x\)\)<2\.15/)
   assert.match(r,/tickFootprints\(\)/)
+})
+
+test('group photo orbit is bounded, reversible and never crosses camera-only obstacles',async()=>{
+  const {photoOrbit,photoCameraPose,initialPhotoOrbit}=await import('./photo-orbit.js')
+  const anchor={x:20,y:1.24,z:8}
+  const before=JSON.stringify(anchor)
+  const base=photoOrbit({yaw:0,pitch:.1,distance:4})
+  const pose=photoCameraPose(anchor,base,()=>true)
+  assert.ok(pose.z>11.8);assert.equal(pose.distance,4)
+  const turned=photoOrbit(base,{yaw:Math.PI,pitch:9,distance:100})
+  assert.equal(turned.distance,6.5);assert.equal(turned.pitch,.85)
+  assert.ok(photoCameraPose(anchor,turned,()=>true).z<8)
+  const allowed=p=>p.z<9
+  assert.ok(photoCameraPose(anchor,base,allowed).z<9)
+  assert.ok(photoCameraPose(anchor,initialPhotoOrbit(anchor,Math.PI,allowed),allowed).distance>=2.6)
+  assert.equal(JSON.stringify(anchor),before)
 })

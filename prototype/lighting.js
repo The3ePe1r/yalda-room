@@ -217,8 +217,8 @@ export function finish(renderer,scene,camera){
     }`
   })
   screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material))
-  return quality=>{
-    if(quality<.7){renderer.render(scene,camera);return}
+  return (quality,view=camera)=>{
+    if(quality<.7){renderer.render(scene,view);return}
     {
       const outside=camera.position.z>=3.35
       if(outside){
@@ -238,7 +238,7 @@ export function finish(renderer,scene,camera){
     renderer.getDrawingBufferSize(size)
     target.setSize(size.x,size.y)
     renderer.setRenderTarget(target)
-    renderer.render(scene,camera)
+    renderer.render(scene,view)
     shadeStrength.value=0
     renderer.setRenderTarget(null)
     renderer.render(screen,eye)

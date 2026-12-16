@@ -9,6 +9,7 @@ const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')
 export function paused(){return (portrait.matches&&!document.querySelector('#chatPanel[open]'))||!panel.hidden}
 // A fast dialog close can precede the browser's pointerlockchange event.
 let releasing=false
+const photoActive=()=>!!document.querySelector('#photoMode:not([hidden])')
 // Each action has its own physical keyboard code (works with Persian layouts).
 export const shortcutButtons=Object.freeze({
   Space:'#jump',KeyT:'#chat',KeyV:'#voice',KeyB:'#emote',KeyF:'#snowball',
@@ -21,7 +22,7 @@ export function unlockForUI(){
   document.exitPointerLock()
 }
 export function lock(){
-  if(!touch && !paused() && !releasing && !document.querySelector('dialog[open]')){
+  if(!touch && !paused() && !releasing && !photoActive() && !document.querySelector('dialog[open]')){
     try{document.querySelector('canvas').requestPointerLock()?.catch(()=>{})}catch{}
   }
 }
@@ -127,7 +128,7 @@ export function controls(canvas,camera,delivery,hit,free){
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(document.documentElement.dataset.micPermission!=='pending')pause()}})
   let air=0
   function jump(){
-    if(air||modal()||paused()||delivery.placing||camera.userData.seat||camera.userData.taxiRide)return
+    if(air||photoActive()||modal()||paused()||delivery.placing||camera.userData.seat||camera.userData.taxiRide)return
     air=.66
     document.dispatchEvent(new Event('leap'))
   }
@@ -143,7 +144,7 @@ export function controls(canvas,camera,delivery,hit,free){
   // Physical pointers already jumped on pointerdown.
   jumpButton.onclick=e=>{if(e.detail===0)jump()}
   window.onkeydown=e=>{
-    if(modal()||paused())return
+    if(photoActive()||modal()||paused())return
     if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('photo')
     if(delivery.placing){
       const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.code]
@@ -177,7 +178,7 @@ export function controls(canvas,camera,delivery,hit,free){
     camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-y,-1.34,1.35)
   }
   document.onmousemove=e=>{
-    if(document.pointerLockElement===canvas&&!paused()&&!modal()&&!delivery.placing)
+    if(document.pointerLockElement===canvas&&!photoActive()&&!paused()&&!modal()&&!delivery.placing)
       look(e.movementX*.00235*prefs.speed,e.movementY*.00235*prefs.speed)
   }
   const pad=stick.parentElement
@@ -189,7 +190,7 @@ export function controls(canvas,camera,delivery,hit,free){
     stick.style.transform='translate('+dx*38+'px,'+dz*38+'px)'
   }
   pad.onpointerdown=e=>{
-    if(walking!=null||e.button!==0||paused()||modal()||delivery.placing)return
+    if(walking!=null||e.button!==0||photoActive()||paused()||modal()||delivery.placing)return
     e.preventDefault()
     walking=e.pointerId
     pad.setPointerCapture(walking)
@@ -202,13 +203,13 @@ export function controls(canvas,camera,delivery,hit,free){
   }
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=releaseWalk
   canvas.onpointerdown=e=>{
-    if(paused()||modal()||pointer||e.button!==0)return
+    if(photoActive()||paused()||modal()||pointer||e.button!==0)return
     if(document.pointerLockElement===canvas)return hit(innerWidth/2,innerHeight/2)
     canvas.setPointerCapture(e.pointerId)
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,d:0}
   }
   canvas.onpointermove=e=>{
-    if(document.pointerLockElement||paused())return
+    if(photoActive()||document.pointerLockElement||paused())return
     if(!pointer||delivery.placing){
       canvas.style.cursor=delivery.aim(e.clientX,e.clientY)?'pointer':'grab'
       return
@@ -235,7 +236,7 @@ export function controls(canvas,camera,delivery,hit,free){
   }
   const pressed=k=>Number(keys.has(k))
   return dt=>{
-    if(paused()||modal()||delivery.placing){clear();return}
+    if(photoActive()||paused()||modal()||delivery.placing){clear();return}
     const p=camera.position
     look((pressed('ArrowRight')-pressed('ArrowLeft'))*dt*2,(pressed('ArrowDown')-pressed('ArrowUp'))*dt)
     const v=new T.Vector3(dx+pressed('KeyD')-pressed('KeyA'),0,dz+pressed('KeyS')-pressed('KeyW'))
