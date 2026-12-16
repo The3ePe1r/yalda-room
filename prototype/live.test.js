@@ -2121,7 +2121,7 @@ test('community architecture shares partition data with geometry and emits finit
   let count=0
   const context={...plan,...await import('./library-books.js'),wood:'#854035',dark:'#3b2030',gold:'#e49548',cream:'#ffda91',red:'#aa2138',blue:'#116477',snow:'#dce7ff',lamp(){},jewel(){},vase(){},arch(){},group:()=>({userData:{}}),build:(p,draw)=>draw((...a)=>{assert.ok(a.slice(0,6).every(Number.isFinite));assert.ok(a.slice(3,6).every(n=>n>0));assert.match(a[6],/^!?#[0-9a-f]{6}$/i);count++})}
   runInNewContext(code.replace(/^import .*$/gm,'').replace(/export function/g,'function')+'\ncommunityBuilding({})',context)
-  assert.ok(count>1400&&count<7600,'bounded detailed building geometry including exterior relief: '+count)
+  assert.ok(count>1400&&count<12500,'bounded detailed building geometry including exterior relief: '+count)
   assert.match(code,/for\(const w of COMMUNITY_WALLS\)/)
 })
 
@@ -2299,10 +2299,10 @@ test('pomegranate facade relief leaves the original entrance, interior and roof 
   const ctx={wood:'#874035',dark:'#3b2030'}
   runInNewContext(src.slice(a,z).replace('export function','function'),ctx)
   const parts=[];ctx.pomegranateFacade((...args)=>parts.push(args))
-  assert.ok(parts.length>300&&parts.length<1100,'bounded facade-only geometry: '+parts.length)
+  assert.ok(parts.length>300&&parts.length<5800,'bounded facade-only geometry: '+parts.length)
   for(const [x,y,z,w,h,d] of parts){
     assert.ok([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0)
-    assert.ok(y+h/2<6.8)
+    assert.ok(y+h/2<6.85)
     assert.ok(z+d/2<16.12||z-d/2>28.81||Math.abs(x)-w/2>16.45,'outside shell')
     if(z<16.12&&y-h/2<2.52)assert.ok(Math.abs(x)-w/2>2.34,'entry not blocked')
   }

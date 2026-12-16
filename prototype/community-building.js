@@ -5,105 +5,73 @@ const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#8243
 // Shallow exterior relief only: no new objects enter the existing door corridor,
 // interior, or roof deck. Local X is relative to COMMUNITY.x.
 export function pomegranateFacade(b){
-  const glaze='#245b67',tile='#318e89',lapis='#263c66',sand='#d7b490',base='#765357',bronze='#c59055'
-  // Each facade uses the same stepped arch vocabulary, rotated into its own plane.
-  const face=(axis,side,plane)=>(u,y,n,w,h,d,c,roll=0)=>{
-    if(axis==='front')b(u,y,plane+side*n,w,h,d,c,side<0?roll:-roll)
-    else b(plane+side*n,y,u,d,h,w,c,0,0,side*roll)
-  }
-  const front=face('front',-1,15.87),rear=face('front',1,29.095)
-  const sides=[-1,1].map(side=>face('side',side,side*17.02))
-  const band=(draw,u,y,w)=>{
-    draw(u,y,.015,w,.24,.055,lapis)
-    draw(u,y+.115,.048,w,.038,.045,bronze)
-    draw(u,y-.115,.048,w,.038,.045,bronze)
-    const n=Math.max(1,Math.floor(w/2.1))
-    for(let i=0;i<n;i++){
-      const xx=u-w/2+(i+.5)*w/n
-      draw(xx,y,.052,.15,.15,.038,tile,.785)
+  const sandstone='#d7ad79',shadow='#67424a',brick='#ad6854',mortar='#76504b',tile='#147d80',navy='#263b62',gold='#e4b66c'
+  const face=(axis,side,plane)=>(u,y,n,w,h,d,c)=>axis===0?b(u,y,plane+side*n,w,h,d,c):b(plane+side*n,y,u,d,h,w,c)
+  const front=face(0,-1,15.84),rear=face(0,1,29.10),sides=[face(1,-1,-17.04),face(1,1,17.04)]
+  const masonry=(draw,u,y,w,h)=>{
+    draw(u,y+h/2,.035,w,h,.08,mortar)
+    const rows=Math.floor(h/.24),cols=Math.ceil(w/.70)
+    for(let j=0;j<rows;j++)for(let k=0;k<cols+1;k++){
+      const left=Math.max(-w/2,-w/2+(k-(j%2)*.5)*w/cols),right=Math.min(w/2,-w/2+(k+1-(j%2)*.5)*w/cols)
+      if(right-left>.04)draw(u+(left+right)/2,y+.12+j*.24,.085,right-left-.025,.215,.055,[brick,'#bb795e','#985545','#c38a69'][(j*7+k*3)%4])
     }
   }
-  const window=(draw,u,y,w,h,lit=true)=>{
-    // Four stacked horizontal tiers form a stepped arch with a single silhouette.
-    // The thin relief remains within the existing wall's non-walkable strip.
-    const archLayer=(width,bottom,height,depth,n,color)=>{
-      const tiers=[[.57,1],[.18,.88],[.15,.66],[.10,.36]]
-      let yy=bottom
-      for(const [fraction,span] of tiers){
-        const hh=height*fraction
-        draw(u,yy+hh/2,n,width*span,hh,depth,color)
-        yy+=hh
-      }
+  const column=(draw,u,y,w=.62)=>{
+    draw(u,y+1.53,.20,w,2.64,.32,shadow)
+    for(let i=0;i<3;i++)draw(u+(i-1)*w*.27,y+1.53,.39,w*.22,2.48,.10,sandstone)
+    for(const [yy,ww,dd] of [[.13,1.48,.48],[.30,1.22,.39],[.45,1.04,.34],[2.65,1.06,.36],[2.79,1.28,.45],[2.94,1.52,.52]])draw(u,y+yy,.20,w*ww,.14,dd,sandstone)
+    draw(u,y+2.79,.46,w*.55,.08,.07,tile)
+  }
+  const cornice=(draw,u,y,w)=>{
+    for(const [dy,h,n,d,c] of [[0,.14,.12,.23,shadow],[.12,.10,.20,.36,sandstone],[.23,.12,.27,.46,navy],[.34,.10,.30,.52,sandstone]])draw(u,y+dy,n,w,h,d,c)
+    for(let i=0;i<Math.floor(w/.65);i++)draw(u-w/2+.34+i*.65,y+.23,.53,.26,.075,.035,i%2?gold:tile)
+  }
+  const window=(draw,u,y,w=2.5,h=2.15)=>{
+    draw(u,y+h*.45,.16,w,h*.90,.25,shadow)
+    for(let i=0;i<7;i++){
+      const t=i/7,ww=w*Math.sqrt(1-t*t)
+      draw(u,y+h*.72+(i+.5)*h*.28/7,.18,ww,h*.28/7+.012,.29,sandstone)
     }
-    archLayer(w,y,h,.075,.035,sand)
-    if(lit)archLayer(w-.19,y+.08,h-.18,.050,.085,tile)
-    archLayer(w-.43,y+.20,h-.42,.035,.126,lit?'!#dba367':'#416775')
-    draw(u,y+.20+(h-.42)*.50,.151,.055,(h-.42),.023,wood)
-    draw(u,y+.20+(h-.42)*.35,.151,w-.43,.052,.023,wood)
-    draw(u,y-.07,.084,w+.20,.13,.13,sand)
-    if(lit)draw(u,y+h+.075,.082,.14,.14,.065,bronze,.785)
+    draw(u,y+h*.42,.31,w-.24,h*.80,.12,sandstone)
+    draw(u,y+h*.42,.39,w-.48,h*.72,.08,navy)
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#e6a759','#bd7747','#e8bd79','#568c98'][(i+j*3)%4])
+    for(const k of [-1,1])draw(u+k*(w-.38)/2,y+h*.43,.47,.09,h*.78,.10,wood)
+    draw(u,y+h*.43,.49,.075,h*.78,.10,wood)
+    draw(u,y+h*.43,.49,w-.38,.075,.10,wood)
+    for(let i=0;i<5;i++)draw(u+(i-2)*w*.13,y+h*.82,.36,w*.105,.12,.08,i%2?tile:gold)
+    draw(u,y-.055,.25,w+.30,.12,.48,sandstone)
+    draw(u,y-.15,.17,w+.12,.07,.30,shadow)
   }
-  const pier=(draw,u,y)=>{
-    draw(u,y+1.50,.028,.34,2.77,.075,base)
-    draw(u,y+1.50,.074,.22,2.66,.038,sand)
-    draw(u,y+2.83,.081,.49,.18,.09,sand)
-    draw(u,y+.19,.081,.49,.18,.09,sand)
-  }
-  for(const floor of [0,1]){
-    const y=floor*3.4
+  for(const f of [0,1]){
+    const y=f*3.4
     for(const side of [-1,1]){
-      for(const u of [5.65,10.05,14.4])window(front,side*u,y+.79,2.46,2.09)
-      for(const u of [3.65,7.85,12.25,16.55])pier(front,side*u,y)
-      band(front,side*10.15,y+3.16,13.3)
-      band(front,side*10.15,y+.42,13.3)
-      for(const u of [7.85,12.25])for(let j=0;j<5;j++){
-        front(side*u,y+.65+j*.48,.105,.38,.035,.025,bronze)
-      }
-      for(const u of [5.65,10.05,14.4]){
-        front(side*u,y+.65,.12,2.65,.08,.18,base)
-        front(side*u,y+.59,.08,2.78,.045,.12,bronze)
-      }
-      // Small flush lanterns provide warm accents without freestanding obstacles.
-      if(floor===0)for(const u of [7.85,12.25]){
-        const xx=side*u
-        front(xx,2.24,.115,.22,.46,.085,dark)
-        front(xx,2.24,.166,.14,.29,.035,'!#ffc775')
-        for(const yy of [2.05,2.43])front(xx,yy,.18,.27,.055,.095,bronze)
-      }
+      masonry(front,side*10.0,y+.38,13.2,2.53)
+      for(const u of [5.65,10.05,14.4])window(front,side*u,y+.65)
+      for(const u of [3.65,7.85,12.25,16.55])column(front,side*u,y)
+      cornice(front,side*10.0,y+3.0,13.2)
+      front(side*10,y+.22,.15,13.2,.30,.26,sandstone)
     }
     for(const draw of sides){
-      for(const z of [18.2,22.5,26.8])window(draw,z,y+.80,2.36,2.08,false)
-      for(const z of [16.4,20.35,24.65,28.6])pier(draw,z,y)
-      band(draw,22.5,y+3.15,12.75)
-      band(draw,22.5,y+.43,12.75)
+      masonry(draw,22.5,y+.38,12.6,2.53)
+      for(const u of [18.5,22.5,26.5])window(draw,u,y+.65,2.35)
+      for(const u of [16.4,20.5,24.5,28.6])column(draw,u,y)
+      cornice(draw,22.5,y+3.0,12.6)
     }
-    for(const u of [-14,-9.4,-4.7,0,4.7,9.4,14])window(rear,u,y+.82,2.58,2.02,false)
-    for(const u of [-16.55,-11.7,-7.05,-2.35,2.35,7.05,11.7,16.55])pier(rear,u,y)
-    band(rear,0,y+3.15,33.7)
-    band(rear,0,y+.43,33.7)
+    masonry(rear,0,y+.38,33.4,2.53)
+    for(const u of [-14,-9.4,-4.7,0,4.7,9.4,14])window(rear,u,y+.65,2.5)
+    for(const u of [-16.5,-11.7,-7,-2.35,2.35,7,11.7,16.5])column(rear,u,y)
+    cornice(rear,0,y+3.0,33.4)
   }
-  // Grand central portal: jambs remain beyond the 2.34m entry half-width.
   for(const side of [-1,1]){
-    const u=side*2.91
-    front(u,1.52,.07,.86,2.92,.22,base)
-    front(u,1.52,.18,.52,2.92,.13,glaze)
-    front(u,1.52,.25,.32,2.74,.045,tile)
-    for(let j=0;j<7;j++){
-      front(u,.42+j*.36,.28,.18,.18,.03,lapis,.785)
-      front(u,.42+j*.36,.30,.075,.075,.018,bronze,.785)
-    }
-    for(const yy of [.17,2.97])front(u,yy,.12,.76,.22,.16,sand)
-    front(side*3.08,4.90,.04,.48,2.84,.12,lapis)
-    for(let j=0;j<7;j++)front(side*3.08,3.8+j*.36,.11,.19,.19,.045,tile,.785)
+    column(front,side*2.99,0,.78)
+    column(front,side*2.99,3.4,.78)
+    for(let j=0;j<9;j++)front(side*2.99,.60+j*.24,.51,.22,.15,.07,j%2?gold:tile)
+    front(side*3.75,2.2,.55,.30,.55,.24,shadow)
+    front(side*3.75,2.2,.70,.19,.33,.06,'!#ffc775')
   }
-  // Above the existing sign: a broad ceremonial upper bay and pomegranate mosaic.
-  window(front,0,3.93,4.42,2.40)
-  band(front,0,6.57,6.55)
-  for(const side of [-1,1]){
-    front(side*2.65,5.08,.12,.54,.67,.085,lapis)
-    front(side*2.65,5.08,.17,.35,.35,.035,'#a9324b',.785)
-    front(side*2.65,5.34,.19,.20,.09,.035,bronze)
-  }
+  window(front,0,3.93,4.2,2.45)
+  cornice(front,0,6.40,6.5)
+  for(let i=0;i<15;i++)front((i-7)*.35,2.91,.20,.29,.19,.25,i%2?tile:gold)
 }
 export function communityBuilding(land){
   const root=group(land,COMMUNITY.x,0,0)
