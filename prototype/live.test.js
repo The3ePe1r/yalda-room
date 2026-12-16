@@ -2150,3 +2150,31 @@ test('community interactions wire real tea glasses, floor-specific seating and v
  assert.match(read('./index.html'),/id="communityLiftButton"/)
  assert.match(read('./ui.js'),/liftButton\.onclick=\(\)=>use\('communityLift'\)/)
 })
+
+test('Anar shell and stage curtain cannot be crossed; a presenter can reach behind the lectern',async()=>{
+  const {COMMUNITY_STAGE,COMMUNITY_SOLIDS,communityWalkable,communityGround}=await import('./community.js')
+  for(let f=0;f<3;f++){
+    for(let z=16.7;z<28.8;z+=.1){
+      assert.equal(communityWalkable(71.62,z,f,true),false)
+      assert.equal(communityWalkable(38.35,z,f,true),false)
+    }
+    for(let x=38.6;x<71.4;x+=.1)assert.equal(communityWalkable(x,28.65,f,true),false)
+  }
+  const desk=COMMUNITY_SOLIDS.find(s=>s.kind==='lectern')
+  assert.ok(COMMUNITY_STAGE.curtainX-(desk.x+desk.w/2)>1.8)
+  assert.equal(communityWalkable(desk.x,desk.z,0),false)
+  // Approach the podium from the aisle and then pass along its far side.
+  const route=[[66.9,24.9],[70.25,24.9],[70.25,26.4],[69.75,26.4]]
+  for(let i=1;i<route.length;i++){
+    const [a,b]=route[i-1],[c,d]=route[i]
+    for(let t=0;t<=1;t+=.02)assert.ok(communityWalkable(a+(c-a)*t,b+(d-b)*t,0),'presenter aisle')
+  }
+  assert.equal(communityGround(70.25,25.65,0),.6)
+  assert.equal(communityWalkable(71.33,25.65,0),false)
+})
+test('side screens close the two scenery gaps without blocking the forecourt entrance',async()=>{
+  const {COMMUNITY_SIDE_SCREENS,communityWalkable}=await import('./community.js')
+  assert.equal(COMMUNITY_SIDE_SCREENS.length,2)
+  for(const screen of COMMUNITY_SIDE_SCREENS)for(let x=screen.x-screen.w/2;x<=screen.x+screen.w/2;x+=.1)assert.equal(communityWalkable(x,screen.z,0,true),false)
+  for(let z=12;z<=17;z+=.1)assert.ok(communityWalkable(55,z,0))
+})

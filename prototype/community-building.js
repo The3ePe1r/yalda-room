@@ -1,4 +1,4 @@
-import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,communityFloorHeight} from './community.js'
+import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,COMMUNITY_SIDE_SCREENS,communityFloorHeight} from './community.js'
 import {build,group,lamp,jewel,vase,arch,wood,dark,gold,cream,red,blue,snow} from './models.js'
 const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#82434d'
 export function communityBuilding(land){
@@ -10,6 +10,34 @@ export function communityBuilding(land){
     b(0,.02,14.1,38,.16,4.35,stone)
     for(let i=-18;i<=18;i++)for(let j=0;j<5;j++)b(i*.96,.108,12.42+j*.78,.9,.025,.73,(i+j)%2?'#927e83':'#a29192')
     b(0,.11,22.55,34.3,.20,13.15,dark)
+    // Snow-capped side garden screens close the sightline into unfinished
+    // scenery. They sit beyond the sidewalk, leaving the main entry open.
+    for(const s of COMMUNITY_SIDE_SCREENS){
+      const xx=x(s.x)
+      b(xx,.34,s.z,s.w,.68,s.d+ .12,stone)
+      b(xx,1.85,s.z,s.w,2.38,s.d,brick)
+      b(xx,3.12,s.z,s.w+.12,.19,s.d+.17,teal)
+      b(xx,3.27,s.z,s.w+.24,.13,s.d+.24,snow)
+      b(xx,1.90,s.z-.26,s.w-.53,1.87,.06,'#664b52')
+      b(xx,1.90,s.z-.31,s.w-.78,1.62,.045,teal)
+      for(const q of [-1,1]){
+        const u=xx+q*(s.w/2-.20)
+        b(u,1.61,s.z,.36,3.22,s.d+.24,ivory)
+        b(u,3.29,s.z,.52,.16,.72,wood);b(u,3.40,s.z,.61,.09,.79,snow)
+        b(u,1.0,s.z-.38,.32,.12,.06,gold)
+        lamp(b,u,2.48,s.z-.48,.32)
+      }
+      for(let j=-2;j<=2;j++)for(let h=0;h<3;h++)jewel(b,xx+j*.40,1.40+h*.48,s.z-.35,.19,(j+h)%2?gold:brick)
+      // Dense little winter evergreens behind the decorative screen.
+      for(const q of [-.72,.70]){
+        b(xx+q,.78,s.z+.87,.24,1.56,.24,wood)
+        for(let j=0;j<8;j++){
+          const width=1.04-j*.093,yy=.74+j*.39
+          b(xx+q,yy,s.z+.87,width,.40,width,j%2?'#315f58':'#3e7365',0,.785)
+          b(xx+q,yy+.19,s.z+.87,width+.04,.09,width+.04,snow,0,.785)
+        }
+      }
+    }
     for(const wx of [-15,-10,-5,5,10,15]){
       b(wx,1.62,15.73,.56,3.05,.64,ivory);b(wx,.24,15.73,.86,.35,.86,stone);b(wx,3.16,15.73,.84,.28,.86,gold)
       lamp(b,wx,2.52,15.16,.35)
@@ -114,7 +142,7 @@ export function communityBuilding(land){
       const c=(dx,dy,dz,w,h,d,col,roll=0,yaw=0,pitch=0)=>b(xx+dx,y+dy,s.z+dz,w,h,d,col,roll,yaw,pitch)
       const legs=(w,d,h)=>{for(const u of [-1,1])for(const v of [-1,1]){c(u*(w/2-.13),h/2,v*(d/2-.13),.12,h,.12,wood);c(u*(w/2-.13),.065,v*(d/2-.13),.16,.13,.16,gold)}}
       const table=(h=.76,col=wood)=>{legs(s.w,s.d,h-.08);c(0,h,0,s.w,.16,s.d,col);c(0,h+.086,0,s.w-.13,.012,s.d-.12,t);c(0,h+.10,0,s.w-.22,.015,s.d-.22,col)}
-      if(s.kind==='chair')continue
+      if(['chair','stagePost','stageCurtain'].includes(s.kind))continue
       if(s.kind==='salonTable'||s.kind==='teaTable'||s.kind==='council'){
         table(.72);c(0,.825,0,s.w*.57,.025,s.d-.24,a)
         for(let i=-1;i<=1;i++){
@@ -155,7 +183,7 @@ export function communityBuilding(land){
       }else if(s.kind==='lectern'){
         // Freestanding podium on top of the walkable platform.
         c(0,.60+.35,0,.66,.70,.60,deep);c(0,.60+.79,0,.85,.13,.74,wood)
-        c(0,.60+.87,0,.71,.055,.62,gold);c(-.12,.60+1.06,.18,.035,.36,.035,dark);c(-.15,.60+1.25,.18,.13,.075,.075,'#30343c')
+        c(0,.60+.87,0,.71,.055,.62,gold);c(-.24,.60+1.06,0,.035,.36,.035,dark);c(-.30,.60+1.25,0,.17,.075,.075,'#30343c')
       }else if(s.kind==='largePlant'){
         vase(b,xx,y,s.z,.43,'#42706c')
         c(0,.86,0,.17,.44,.16,'#6c4837')
@@ -175,8 +203,8 @@ export function communityBuilding(land){
     b(x((stage.minX+stage.maxX)/2),.48,sz,sw,.60,sd,'#68433f')
     b(x((stage.minX+stage.maxX)/2),.795,sz,sw,.035,sd,'#b18b65')
     for(let i=0;i<3;i++){const w=(stage.minX-stage.stepX)/3,h=.2*(i+1);b(x(stage.stepX+(i+.5)*w),.18+h/2,sz,w,h,sd,'#906b52');b(x(stage.stepX+i*w+.035),.18+h+.012,sz,.07,.025,sd,gold)}
-    for(let i=0;i<20;i++){const z=stage.minZ+(i+.5)*sd/20;b(x(stage.maxX-.14),1.87,z,.16,2.10,sd/20+.012,i%2?'#733b51':'#9d4b60')}
-    b(x(stage.maxX-.20),2.99,sz,.29,.18,sd+.09,gold)
+    for(let i=0;i<20;i++){const z=stage.minZ+(i+.5)*sd/20;b(x(stage.curtainX),1.87,z,.16,2.10,sd/20+.012,i%2?'#733b51':'#9d4b60')}
+    b(x(stage.curtainX),2.99,sz,.29,.18,sd+.09,gold)
     for(const z of [stage.minZ+.26,stage.maxZ-.26]){b(x(stage.minX+.28),1.89,z,.33,2.17,.28,wood);b(x(stage.minX+.28),2.95,z,.50,.17,.46,gold);lamp(b,x(stage.minX+.28),2.58,z,.15)}
     // Council and mayor wall features, distinct from each other.
     for(const dx of [-1,0,1]){b(x(65.5+dx*1.22),5.36,16.28,1.03,.91,.12,wood);b(x(65.5+dx*1.22),5.36,16.37,.85,.73,.045,'#c7b293');jewel(b,x(65.5+dx*1.22),5.37,16.41,.42,'#814e70')}

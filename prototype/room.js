@@ -769,7 +769,7 @@ function guestExitDoor(){
 function free(x,z,mayorMove=false){
   const powers=mayorMove?camera.userData.mayorPowers:null
   const worldX=x+offset
-  if(communityLevel>0||z>12.24&&communityArea(worldX,z))return communityWalkable(worldX,z,communityLevel,!!camera.userData.mayorPowers)
+  if(communityLevel>0||z>12.24&&(communityArea(worldX,z)||communityInterior(camera.position.x+offset,camera.position.z)))return communityWalkable(worldX,z,communityLevel,!!camera.userData.mayorPowers)
   if(powers&&camera.position.z>=3.35){
     if((powers.fly||powers.noclip)&&z<3.35)return false
     if((powers.noclip||powers.fly&&camera.position.y>3)&&layout&&x>=woods[0].root.position.x+.5&&x<=woods[1].root.position.x-.5&&outdoorWalkable(x+offset,z))return true
@@ -849,7 +849,8 @@ function photoAnchor(){
 function photoAllowed(anchor,p){
   const outside=anchor.z>=3.35
   if(p.y<.35||p.y>(outside?11:2.79))return false
-  if(outside){if(p.z<3.45||!outdoorWalkable(p.x+offset,p.z))return false}
+  if(outside){if(p.z<3.45||!outdoorWalkable(p.x+offset,p.z))return false
+    if(communityInterior(anchor.x+offset,anchor.z)&&!communityWalkable(p.x+offset,p.z,communityLevel,!!camera.userData.mayorPowers))return false}
   else if(Math.abs(p.x)>4.02||p.z< -2.05||p.z>3.1)return false
   // Do not orbit through walls/furniture. An obstacle already containing the
   // subject (e.g. a seat) is ignored so the camera can move away from it.

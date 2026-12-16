@@ -46,7 +46,24 @@ chair('mayor',1,69,26.25,Math.PI/2,'mayor')
 for(const [i,z] of [25.25,27.25].entries())chair('visitor-'+i,1,64.55,z,-Math.PI/2,'visitor')
 for(const [i,x] of [43.1,44.9,65.1,66.9].entries())chair('roof-'+i,2,x,23.7,0,'roof')
 export const COMMUNITY_SEATS=Object.freeze(seats)
-export const COMMUNITY_STAGE=Object.freeze({minX:68.45,maxX:71.3,minZ:23.05,maxZ:28.25,stepX:67.15,height:.6})
+// The stage backdrop is flush to the inside of the structural wall, not a
+// freestanding curtain that can be walked through. Keep the lectern aisle open.
+export const COMMUNITY_STAGE=Object.freeze({minX:68.45,maxX:71.7,minZ:23.05,maxZ:28.25,stepX:67.15,height:.6,curtainX:71.54})
+export const COMMUNITY_SIDE_SCREENS=Object.freeze([
+  Object.freeze({x:36.65,z:15.12,w:3.10,d:.48}),
+  Object.freeze({x:73.4,z:15.12,w:3.00,d:.48})
+])
+export const COMMUNITY_SHELL=Object.freeze({left:38.55,right:71.45,front:16.53,back:28.46,entryHalf:2.34})
+export function communityShellClear(x,z,floor){
+  const s=COMMUNITY_SHELL
+  if(floor===0&&z<15.64)return true
+  if(x<s.left||x>s.right||z>s.back)return false
+  if(z<s.front)return floor===0&&Math.abs(x-COMMUNITY.x)<=s.entryHalf
+  return true
+}
+export function communityScreenBlocked(x,z){
+  return COMMUNITY_SIDE_SCREENS.some(s=>Math.abs(x-s.x)<s.w/2+.24&&Math.abs(z-s.z)<s.d/2+.24)
+}
 export function communityGround(x,z,floor){
   const base=communityFloorHeight(floor),s=COMMUNITY_STAGE
   if(floor!==0||z<s.minZ||z>s.maxZ||x<s.stepX||x>s.maxX)return base
@@ -59,21 +76,24 @@ export const COMMUNITY_SOLIDS=Object.freeze([
   ...seats.map(s=>item(s.floor,'chair',s.x,s.z,.74,.74)),
   item(0,'fireplace',39.25,19.5,1.22,2.4),item(0,'teabar',70.9,19.45,.95,4.5),
   item(0,'display',40.1,25.6,1.6,2.0),item(0,'display',45.8,27.9,3.0,.72),item(0,'display',48.2,25.8,1.5,1.4),
-  item(0,'lectern',70.4,25.65,.72,.72),item(0,'reception',53.1,17.65,1.45,1.4),
+  item(0,'lectern',69.08,25.65,.86,.76),item(0,'reception',53.1,17.65,1.45,1.4),
+  item(0,'stagePost',68.73,23.31,.50,.46),item(0,'stagePost',68.73,27.99,.50,.46),item(0,'stageCurtain',71.54,25.65,.30,5.42),
   item(1,'bookshelf',39.1,19.3,.72,4.7),item(1,'bookshelf',45.0,21.75,5.2,.62),item(1,'bookshelf',46.0,16.95,4.7,.65),
   item(1,'reading',45.5,19.5,2.1,1.1),item(1,'reading',41.7,24.6,2.4,1.15),item(1,'reading',47.8,27.4,2.4,1.15),
   item(1,'council',65.5,19.5,4.9,1.55),item(1,'councilCabinet',60.0,17.0,2.2,.72),
   item(1,'mayorDesk',67.05,26.25,1.45,3.35),item(1,'cabinet',70.9,24.25,.85,2.1),item(1,'mayorCredenza',60.15,27.9,2.6,.70),
   ...[40,70].flatMap(x=>[18,27].map(z=>item(2,'planter',x,z,.95,.95))),
   item(2,'telescope',55,18.4,.95,1.05),item(2,'planter',55,28.3,1.2,.8),
-  ...[0,1].flatMap(floor=>[[39.5,17.1],[50.3,27.65],[60,17.15],[70.65,28.0],[53.0,23.0],[57.0,23.0]].map(([x,z])=>item(floor,'largePlant',x,z,.94,.94))).filter(s=>!(s.floor===1&&s.x===60&&s.z===17.15))
+  ...[0,1].flatMap(floor=>[[39.5,17.1],[50.3,27.65],[60,17.15],[70.65,28.0],[53.0,23.0],[57.0,23.0]].map(([x,z])=>item(floor,'largePlant',x,z,.94,.94))).filter(s=>!(s.floor===1&&s.x===60&&s.z===17.15)&&!(s.floor===0&&s.x===70.65&&s.z===28.0)),
+  item(0,'largePlant',59.15,23.25,.94,.94)
 ])
 export function communityWalkable(x,z,floor=0,mayor=false){
   if(!communityArea(x,z)||!Number.isInteger(floor)||floor<0||floor>2)return false
-  if(floor===0&&z<16.12)return z<15.68||Math.abs(x-55)<1.65
+  if(communityScreenBlocked(x,z)||!communityShellClear(x,z,floor))return false
+  if(floor===0&&z<16.12)return true
   if(!communityFloorAllowed(x,z,floor,mayor))return false
   if(Math.abs(x-55)<1.42&&z>27.48&&z<27.99)return false
   if(floor===2&&Math.abs(x-55)>13.3&&z>16.45&&z<19.75)return false
-  for(const w of COMMUNITY_WALLS)if(w.floor===floor){const perpendicular=w.axis==='x'?x:z,parallel=w.axis==='x'?z:x;if(Math.abs(perpendicular-w.at)<.29&&parallel>w.from-.18&&parallel<w.to+.18)return false}
+  for(const w of COMMUNITY_WALLS)if(w.floor===floor){const perpendicular=w.axis==='x'?x:z,parallel=w.axis==='x'?z:x;if(Math.abs(perpendicular-w.at)<.40&&parallel>w.from-.18&&parallel<w.to+.18)return false}
   return !COMMUNITY_SOLIDS.some(s=>s.floor===floor&&Math.abs(x-s.x)<s.w/2+.18&&Math.abs(z-s.z)<s.d/2+.18)
 }
