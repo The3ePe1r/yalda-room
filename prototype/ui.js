@@ -125,7 +125,7 @@ function patchInbox(id,patch){
   if(!state||state.home!==state.actor)return false
   const item=state.inbox.find(r=>r.id===id)
   if(!item)return false
-  Object.assign(item,patch)
+  state.inbox=state.inbox.map(r=>r.id===id?{...r,...patch}:r)
   delivery.update(state);inventory();return true
 }
 async function openGift(item){
