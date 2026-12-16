@@ -146,6 +146,8 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       if(fresh)p.body.rotation.y=p.angle
       p.seated=info.seated
       p.actor=info.actor;p.taxi=info.taxi??null
+      if(info.pair&&p.pair?.id!==info.pair.id){p.pair=info.pair;p.pairUntil=now+Math.max(0,info.pair.remaining)}
+      else if(!info.pair){p.pair=null;p.pairUntil=0}
       p.elevation=info.mayor&&Number.isFinite(info.elevation)?Math.max(0,Math.min(5.41,info.elevation)):0
       const shot=info.snowballs?.at(-1)
       if(shot&&p.snowId!==shot.id){p.snowId=shot.id;if(!fresh)p.throwTime=.65}
@@ -175,7 +177,9 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       label.visible=dist<15
       label.position.y=p.seated?1.99:2.14
       label.material.opacity=dist>12?Math.max(0,(15-dist)/3):1
-      body.rotation.y=passenger?passenger.yaw:remoteYaw(body.rotation.y,p.angle,dt)
+      const partner=peers.get(p.pair?.with),paired=!passenger&&p.pair&&now<p.pairUntil
+      const pairAngle=paired&&partner?Math.atan2(partner.root.position.x-root.position.x,partner.root.position.z-root.position.z):p.angle
+      body.rotation.y=passenger?passenger.yaw:remoteYaw(body.rotation.y,pairAngle,dt)
       p.emoteTime=Math.max(0,(p.emoteTime||0)-dt)
       const emote=p.emoteTime>0&&!passenger?p.emote:null
       p.throwTime=Math.max(0,(p.throwTime||0)-dt)
@@ -216,6 +220,11 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
         limb.rotation.x=sit?(arm?-.31:-1.35):s*(arm?1:-1)*.52*walk*Math.sin(p.phase)
         limb.rotation.z=0
         limb.rotation.y=0
+        if(paired&&arm&&(p.pair.kind==='hug'||s===1)){
+          limb.rotation.x=p.pair.kind==='hug'?-1.08:-1.22+.16*Math.sin(now*.012)
+          limb.rotation.z=p.pair.kind==='hug'?-s*.38:-.12
+          continue
+        }
         if(p.throwTime>0&&arm&&s===1){limb.rotation.x=-1.9*Math.sin(Math.PI*p.throwTime/.65);limb.rotation.z=.25;continue}
         if(extra&&arm){
           const pose=s===1?extra.right:extra.left

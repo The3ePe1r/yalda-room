@@ -263,6 +263,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       // Derived exclusively from authenticated account and persisted settings.
       player={actor:player.actor,name:player.name, ...(isMayor(player)?{mayor:true,powers:normalizePowers(player.townSettings?.powers)}:{})}
       const account=accountsWorld.find(p=>p.hash===hash)
+      player.pairAllowed=new Set(accountsWorld.filter(p=>p.personal&&!prohibitedName(p.name)&&!playerBlock(p,Date.now())&&(input.home==null||p.actor===input.home||p.visitingHome===input.home)).map(p=>p.actor))
       if(input.home!=null){
         const host=Number.isSafeInteger(input.home)&&accountsWorld.find(p=>p.actor===input.home)
         const allowed=host&&(input.home===player.actor||account.visitingHome===input.home)
@@ -275,7 +276,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const world=file?await new Response(file.stream).json():[]
       const now=Date.now()
       const nearby=player&&updatePresence(world,player,input,now)
-      const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,taxis:nearby.taxis,...(nearby.chatAck?{chatAck:nearby.chatAck}:{}),...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
+      const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,taxis:nearby.taxis,...(nearby.chatAck?{chatAck:nearby.chatAck}:{}),...(nearby.pairAck?{pairAck:nearby.pairAck}:{}),...(nearby.selfPair?{selfPair:nearby.selfPair}:{}),...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
         change(world,hash,input.action,input,now>=release,now)
       if(!result)return res.status(input.action==='mayorStatus'||input.action==='mayorCommand'?403:409).json({})
       if(result.data.code==='TOWN_BLOCKED')return res.status(403).json(result.data)

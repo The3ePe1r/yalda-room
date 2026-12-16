@@ -1802,3 +1802,27 @@ test('remote breath, footsteps and wind keep the previous visual and audio budge
   assert.match(read('./api/live.js'),/action:'presence'/)
   assert.match(read('./api/live.js'),/maxPayload:96\*1024/)
 })
+
+test('two-player gestures require an actual nearby visible invitation and recipient consent',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  const a={actor:101,name:'A'},b={actor:102,name:'B'},c={actor:103,name:'C'}
+  const pos={x:20,z:8,yaw:0},id=crypto.randomUUID()
+  let rows=updatePresence([],b,{...pos,x:21},1000).rows
+  rows=updatePresence(rows,c,{...pos,x:21.5},1100).rows
+  let response=updatePresence(rows,a,{...pos,pairInvite:{id,to:102,kind:'hug'}},1200)
+  assert.equal(response.pairAck.ok,true);rows=response.rows
+  assert.equal(updatePresence(rows,c,pos,1300).players.find(p=>p.actor===101).pairInvite,undefined)
+  const forged=updatePresence(rows,c,{...pos,pairReply:{id,from:101,accept:true}},1400)
+  assert.equal(forged.pairAck.ok,false)
+  const view=updatePresence(rows,b,{...pos,x:21},1500)
+  assert.equal(view.players.find(p=>p.actor===101).pairInvite.id,id)
+  assert.equal(view.selfPair,undefined)
+  const accepted=updatePresence(view.rows,b,{...pos,x:21,pairReply:{id,from:101,accept:true}},1600)
+  assert.equal(accepted.pairAck.accepted,true)
+  assert.equal(accepted.rows.find(p=>p.actor===101).pair.with,102)
+  assert.equal(accepted.selfPair.with,101)
+  assert.equal(accepted.players.find(p=>p.actor===101).pair.kind,'hug')
+  assert.equal(updatePresence(accepted.rows,b,{...pos,x:35},1700).selfPair,undefined)
+  const far=updatePresence(rows,b,{...pos,x:35,pairReply:{id,from:101,accept:true}},1700)
+  assert.equal(far.pairAck.ok,false)
+})

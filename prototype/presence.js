@@ -1,5 +1,6 @@
 import {snowballPath,outdoorWalkable,EMOTES} from './street.js'
 import {claimCampSeat,validateTaxi} from './city.js'
+import {updatePair,pairNearby} from './pair-actions.js'
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
   const {actor,name}=player
@@ -9,7 +10,7 @@ export function updatePresence(rows,player,input,now){
   const validOutside=outdoorWalkable(x,z)
   if(!leave&&(![x,z,yaw].every(Number.isFinite)||(indoors?!validInside:!validOutside)))return
   const active=rows.filter(p=>now-p.at<12000)
-  const others=active.filter(p=>p.actor!==actor)
+  const others=active.filter(p=>p.actor!==actor).map(p=>({...p}))
   if(leave)return {rows:others,save:others.length!==rows.length,players:[],taxis:[]}
   const powers=player.mayor===true?player.powers:null
   const hidden=!indoors&&powers?.invisible===true
@@ -28,6 +29,7 @@ export function updatePresence(rows,player,input,now){
   // Events survive a missed poll. Sender identity and timestamps are server-owned.
   // Messages must not follow a player between the street and private homes.
   const sameRoom=p=>p?.home===self.home
+  const pair=updatePair(self,old,others,input,now,player.pairAllowed)
   self.messages=(old&&sameRoom(old)&&!hidden&&!old.invisible?old.messages||[]:[]).filter(m=>now-m.at<15000)
   const text=typeof input.chat==='string'?input.chat.trim().slice(0,140):''
   // New clients send an id so a retry can acknowledge the original event.
@@ -72,14 +74,14 @@ export function updatePresence(rows,player,input,now){
     JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
     JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
-  const save=changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
+  const save=pair.changed||changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
   const players=visibleOthers.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<48)
-    .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,voiceMic,...p})=>{
+    .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,voiceMic,pairInvite,pair:gesture,...p})=>{
       const audible=canTalk({voice,voiceMic})&&distance(p)<18&&voice
-      return {...p,snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
+      return {...p,...(pairInvite?.to===actor&&now-pairInvite.at<10000&&pairNearby(self,p)?{pairInvite}:{}),...(gesture&&now-gesture.at<2800?{pair:{...gesture,remaining:2800-(now-gesture.at)}}:{}),snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
     })
   const taxis=indoors?[]:visibleOthers.filter(p=>p.home==null&&p.taxi&&now-p.taxi.at<12000&&Math.hypot(p.taxi.x-self.x,p.taxi.z-self.z)<62)
     .sort((a,b)=>Math.hypot(a.taxi.x-self.x,a.taxi.z-self.z)-Math.hypot(b.taxi.x-self.x,b.taxi.z-self.z)).slice(0,24).map(p=>({...p.taxi,actor:p.actor}))
-  return {rows:[...others,self],save,players,taxis,campSeat:self.campSeat??null,...(chatAck?{chatAck}:{})}
+  return {rows:[...others,self],save,players,taxis,campSeat:self.campSeat??null,...(chatAck?{chatAck}:{}),...(pair.ack?{pairAck:pair.ack}:{}),...(self.pair?{selfPair:{...self.pair,remaining:2800-(now-self.pair.at)}}:{})}
 }
