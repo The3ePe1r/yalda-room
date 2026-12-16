@@ -2,6 +2,104 @@ import {shelfVolumes} from './library-books.js'
 import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,COMMUNITY_SIDE_SCREENS,COMMUNITY_ROOF_TABLES,COMMUNITY_ROOF_POSTS,communityFloorHeight} from './community.js'
 import {build,group,lamp,jewel,vase,arch,wood,dark,gold,cream,red,blue,snow} from './models.js'
 const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#82434d'
+// Shallow exterior relief only: no new objects enter the existing door corridor,
+// interior, or roof deck. Local X is relative to COMMUNITY.x.
+export function pomegranateFacade(b){
+  const glaze='#245b67',tile='#318e89',lapis='#263c66',sand='#d7b490',base='#765357',bronze='#c59055'
+  // Each facade uses the same stepped arch vocabulary, rotated into its own plane.
+  const face=(axis,side,plane)=>(u,y,n,w,h,d,c,roll=0)=>{
+    if(axis==='front')b(u,y,plane+side*n,w,h,d,c,side<0?roll:-roll)
+    else b(plane+side*n,y,u,d,h,w,c,0,0,side*roll)
+  }
+  const front=face('front',-1,15.87),rear=face('front',1,29.095)
+  const sides=[-1,1].map(side=>face('side',side,side*17.02))
+  const band=(draw,u,y,w)=>{
+    draw(u,y,.015,w,.24,.055,lapis)
+    draw(u,y+.115,.048,w,.038,.045,bronze)
+    draw(u,y-.115,.048,w,.038,.045,bronze)
+    for(let i=0;i<Math.floor(w/.56);i++){
+      const xx=u-w/2+.28+i*.56
+      draw(xx,y,.052,.13,.13,.038,tile,.785)
+      draw(xx,y,.077,.055,.055,.018,sand,.785)
+    }
+  }
+  const window=(draw,u,y,w,h,lit=true)=>{
+    const spring=h*.54
+    // Layered stepped pointed arch: limestone, turquoise mosaic, dark recess, warm glass.
+    const archLayer=(width,bottom,height,depth,n,color)=>{
+      const count=15,dx=width/count
+      for(let j=0;j<count;j++){
+        const a=Math.abs((j+.5-count/2)/(count/2)),top=bottom+height*(.57+.43*Math.sqrt(1-a))
+        draw(u+(j+.5-count/2)*dx,(bottom+top)/2,n,dx+.005,top-bottom,depth,color)
+      }
+    }
+    archLayer(w,y,h,.075,.035,sand)
+    archLayer(w-.15,y+.075,h-.15,.055,.082,lapis)
+    archLayer(w-.32,y+.16,h-.34,.045,.120,tile)
+    archLayer(w-.47,y+.24,h-.48,.033,.151,dark)
+    archLayer(w-.60,y+.30,h-.62,.026,.172,lit?'!#dba367':'#416775')
+    // Timber lattice follows the arch profile rather than filling the rectangular corners.
+    for(const q of [-1,0,1]){
+      const xx=u+q*(w-.60)/3,ratio=Math.abs(q*2/3)
+      const hh=(h-.62)*(.57+.43*Math.sqrt(1-ratio))
+      draw(xx,y+.30+hh/2,.196,.055,hh,.031,wood)
+    }
+    for(const yy of [.31,.59])draw(u,y+.30+(h-.62)*yy,.198,w-.60,.052,.032,wood)
+    for(const q of [-1,1])draw(u+q*(w/2-.055),y+spring*.5,.087,.07,spring,.045,bronze)
+    draw(u,y-.07,.084,w+.20,.13,.13,sand)
+    draw(u,y-.14,.052,w+.31,.055,.075,base)
+    draw(u,y+h+.075,.082,.14,.14,.065,bronze,.785)
+  }
+  const pier=(draw,u,y)=>{
+    draw(u,y+1.50,.028,.34,2.77,.075,base)
+    draw(u,y+1.50,.074,.22,2.66,.038,sand)
+    draw(u,y+1.50,.098,.052,2.49,.018,bronze)
+    for(const yy of [.19,2.83]){
+      draw(u,y+yy,.081,.49,.18,.09,sand)
+      draw(u,y+yy+.11,.085,.38,.07,.07,glaze)
+    }
+  }
+  for(const floor of [0,1]){
+    const y=floor*3.4
+    for(const side of [-1,1]){
+      for(const u of [5.65,10.05,14.4])window(front,side*u,y+.79,2.46,2.09)
+      for(const u of [3.65,7.85,12.25,16.55])pier(front,side*u,y)
+      band(front,side*10.15,y+3.16,13.3)
+      band(front,side*10.15,y+.42,13.3)
+    }
+    for(const draw of sides){
+      for(const z of [18.2,22.5,26.8])window(draw,z,y+.80,2.36,2.08,false)
+      for(const z of [16.4,20.35,24.65,28.6])pier(draw,z,y)
+      band(draw,22.5,y+3.15,12.75)
+      band(draw,22.5,y+.43,12.75)
+    }
+    for(const u of [-14,-9.4,-4.7,0,4.7,9.4,14])window(rear,u,y+.82,2.58,2.02,false)
+    for(const u of [-16.55,-11.7,-7.05,-2.35,2.35,7.05,11.7,16.55])pier(rear,u,y)
+    band(rear,0,y+3.15,33.7)
+    band(rear,0,y+.43,33.7)
+  }
+  // Grand central portal: jambs remain beyond the 2.34m entry half-width.
+  for(const side of [-1,1]){
+    const u=side*2.91
+    front(u,1.52,.07,.52,2.92,.13,glaze)
+    front(u,1.52,.145,.32,2.74,.045,tile)
+    for(let j=0;j<7;j++){
+      front(u,.42+j*.36,.176,.18,.18,.03,lapis,.785)
+      front(u,.42+j*.36,.195,.075,.075,.018,bronze,.785)
+    }
+    for(const yy of [.17,2.97])front(u,yy,.12,.76,.22,.16,sand)
+    front(side*3.08,4.90,.04,.48,2.84,.12,lapis)
+    for(let j=0;j<7;j++)front(side*3.08,3.8+j*.36,.11,.19,.19,.045,tile,.785)
+  }
+  // Above the existing sign: a broad ceremonial upper bay and pomegranate mosaic.
+  window(front,0,3.93,4.42,2.40)
+  band(front,0,6.57,6.55)
+  for(const side of [-1,1]){
+    front(side*2.65,5.08,.12,.54,.67,.085,lapis)
+    front(side*2.65,5.08,.17,.35,.35,.035,'#a9324b',.785)
+    front(side*2.65,5.34,.19,.20,.09,.035,bronze)
+  }
+}
 export function communityBuilding(land){
   const root=group(land,COMMUNITY.x,0,0)
   const x=w=>w-COMMUNITY.x
@@ -39,10 +137,6 @@ export function communityBuilding(land){
         }
       }
     }
-    for(const wx of [-15,-10,-5,5,10,15]){
-      b(wx,1.62,15.73,.56,3.05,.64,ivory);b(wx,.24,15.73,.86,.35,.86,stone);b(wx,3.16,15.73,.84,.28,.86,gold)
-      lamp(b,wx,2.52,15.16,.35)
-    }
     for(const f of [0,1]){
       const y=f*3.4
       for(const sx of [-1,1]){
@@ -50,14 +144,7 @@ export function communityBuilding(land){
         b(sx*16.78,y+.46,22.5,.12,.78,12.8,teal)
         b(sx*10.2,y+1.7,16,13.55,3.4,.24,brick)
         b(sx*10.2,y+.4,15.86,13.55,.8,.10,stone)
-        for(const dx of [5.2,9.9,14.5]){
-          const xx=sx*dx
-          b(xx,y+1.92,15.85,2.45,1.72,.16,dark)
-          b(xx,y+1.92,15.75,2.22,1.48,.06,'!#edb874')
-          for(const q of [-.73,0,.73])b(xx+q,y+1.92,15.69,.08,1.52,.1,wood)
-          b(xx,y+1.93,15.65,2.28,.09,.12,wood);b(xx,y+1.04,15.64,2.7,.18,.34,ivory)
-          for(const q of [-.55,.55])jewel(b,xx+q,y+2.78,15.64,.18,teal)
-        }
+
       }
       b(0,y+1.7,28.97,34,3.4,.25,ivory)
       b(0,y+.45,28.82,33.7,.9,.11,teal)
@@ -70,8 +157,7 @@ export function communityBuilding(land){
     b(0,2.96,16,6.82,.88,.30,ivory)
     arch(b,0,3.24,15.82,5.5,1.05,wood)
     b(0,4.98,16,6.82,3.12,.28,teal)
-    b(0,5.13,15.8,4.78,2.20,.1,dark)
-    for(let i=-2;i<=2;i++){b(i*.9,5.13,15.72,.73,1.95,.05,'!#edb874');b(i*.9,5.13,15.66,.06,1.95,.08,wood)}
+    pomegranateFacade(b)
     b(0,6.84,22.5,35,.16,13.65,snow)
     for(const s of [-1,1]){
       b(s*16.95,7.4,22.5,.35,1.14,13.3,teal)

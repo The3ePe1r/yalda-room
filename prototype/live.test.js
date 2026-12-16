@@ -2286,3 +2286,26 @@ test('home sofa leases allow two guests, isolate houses, reject invalid claims a
   assert.equal(updatePresence(left.rows,d,packet(seats[0]),1600).campSeat,seats[0].id)
   assert.equal(updatePresence(independent.rows,d,packet(seats[0]),14000).campSeat,seats[0].id)
 })
+
+
+test('pomegranate facade relief leaves the original entrance, interior and roof clear',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const {communityWalkable,COMMUNITY_SEATS}=await import('./community.js')
+  const src=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
+  const a=src.indexOf('export function pomegranateFacade(b){'),z=src.indexOf('export function communityBuilding(land){',a)
+  assert.ok(a>=0&&z>a)
+  const ctx={wood:'#874035',dark:'#3b2030'}
+  runInNewContext(src.slice(a,z).replace('export function','function'),ctx)
+  const parts=[];ctx.pomegranateFacade((...args)=>parts.push(args))
+  assert.ok(parts.length>300)
+  for(const [x,y,z,w,h,d] of parts){
+    assert.ok([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0)
+    assert.ok(y+h/2<6.8)
+    assert.ok(z+d/2<16.12||z-d/2>28.81||Math.abs(x)-w/2>16.45,'outside shell')
+    if(z<16.12&&y-h/2<2.52)assert.ok(Math.abs(x)-w/2>2.34,'entry not blocked')
+  }
+  for(let z=12;z<=25;z+=.2)assert.ok(communityWalkable(55,z,0))
+  assert.equal(COMMUNITY_SEATS.filter(s=>s.floor===2).length,20)
+  assert.match(src,/pomegranateFacade\(b\)/)
+})
