@@ -11,7 +11,7 @@ export function paused(){return (portrait.matches&&!document.querySelector('#cha
 let releasing=false
 const photoActive=()=>!!document.querySelector('#photoMode:not([hidden])')
 // Each action has its own physical keyboard code (works with Persian layouts).
-export const shortcutButtons=Object.freeze({
+export const shortcutButtons=Object.freeze({KeyO:'#homeEdit',
   Space:'#jump',KeyT:'#chat',KeyV:'#voice',KeyB:'#emote',KeyF:'#snowball',
   KeyI:'#bag',KeyM:'#taxiPhoneButton',KeyK:'#taxiBoard',KeyJ:'#taxiExit',KeyX:'#taxiCancel'
 })

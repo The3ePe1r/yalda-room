@@ -1981,3 +1981,13 @@ test('layout HTTP save requires recent owner presence; concurrent revision canno
   assert.equal(saved.body.layout.revision,2)
   assert.deepEqual((await run({action:'state'})).body.homeLayout.items,[item])
 })
+
+test('home editor trigger is independent of hidden gift footer and has desktop shortcut',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const html=read('./index.html'),css=read('./style.css'),controls=read('./controls.js')
+  assert.match(html,/<\/footer>\s*<button id="homeEdit"/)
+  assert.doesNotMatch(html,/<footer>[^]*?id="homeEdit"[^]*?<\/footer>/)
+  assert.match(css,/#homeEdit\{position:fixed/)
+  assert.match(controls,/KeyO:'#homeEdit'/)
+})
