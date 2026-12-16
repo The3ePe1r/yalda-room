@@ -1,5 +1,5 @@
 import {TRACKS,createCampMusic} from './camp-music.js'
-import {campWalkable} from './street.js'
+import {campWalkable,EMOTES} from './street.js'
 import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
@@ -996,11 +996,11 @@ if(hosted){
   }
   snowButton.onpointerdown=e=>{if(e.button===0){e.preventDefault();snowAction()}}
   snowButton.onclick=e=>{if(e.detail===0)snowAction()}
-  const emotes={wave:'👋 دست تکون دادن',dance:'♫ رقصیدن',laugh:'😄 خندیدن',bow:'سلام کردن',sit:'نشستن'}
+  const emotes=EMOTES
   const emoteLocation=()=>{const pos=state&&presencePosition(state.home);return pos?(pos.home??'street'):null}
   $('#emote').onclick=()=>{
     if(dialog.open||delivery.placing||emoteLocation()==null)return
-    show('حرکات نمایشی','<div class="emote-grid">'+Object.entries(emotes).map(([id,label])=>'<button type="button" data-emote="'+id+'">'+label+'</button>').join('')+'</div>','',null,'emotes')
+    show('حرکات نمایشی','<div class="emote-grid">'+Object.entries(emotes).map(([id,label])=>{const i=label.indexOf(' ');return '<button type="button" data-emote="'+id+'"><span class="emote-icon" aria-hidden="true">'+label.slice(0,i)+'</span><span>'+label.slice(i+1)+'</span></button>'}).join('')+'</div>','',null,'emotes')
     for(const button of dialog.querySelectorAll('[data-emote]'))button.onclick=()=>{
       dialog.close()
       const loc=emoteLocation()

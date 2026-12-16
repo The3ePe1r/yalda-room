@@ -91,3 +91,32 @@ export function roadSamples(left,right){
 export function scenerySlots(center){
   return Array.from({length:19},(_,i)=>center+i-9).filter(at=>Math.abs(at)>7)
 }
+
+
+// Shared catalog: UI, presence validation and avatar animation agree on IDs.
+export const EMOTES=Object.freeze({
+  wave:'👋 دست تکون دادن',dance:'♫ رقصیدن',laugh:'😄 خندیدن',bow:'🙇 سلام کردن',sit:'🪑 نشستن',
+  clap:'👏 دست زدن',cheer:'🙌 تشویق',heart:'🫶 قلب',salute:'🫡 احترام نظامی',
+  shrug:'🤷 نمی‌دونم',facepalm:'🤦 ای بابا!',cry:'😢 گریه',angry:'😠 عصبانیت',
+  shiver:'🥶 لرزیدن',think:'🤔 فکر کردن',dab:'😎 دَب',party:'🎉 شادی و جشن'
+})
+export function extraEmotePose(kind,t,sit=false){
+  const sin=Math.sin
+  const arm=(x=0,z=0,y=0)=>({x,z,y})
+  const pose=(left,right,bodyX=0,bodyZ=0,lift=0,headX=0,headZ=0,leg=0)=>({left,right,bodyX,bodyZ,lift:sit?0:lift,headX,headZ,leg:sit?0:leg})
+  switch(kind){
+    case 'clap': {const a=.48+.39*sin(t*11);return pose(arm(-1.45,a,-.46),arm(-1.45,-a,.46))}
+    case 'cheer':return pose(arm(-.4,-2.65),arm(-.4,2.65),-.08,0,.13*Math.abs(sin(t*6)))
+    case 'heart':return pose(arm(-2.35,.52,-.55),arm(-2.35,-.52,.55),0,.06*sin(t*3),0,-.08)
+    case 'salute':return pose(arm(),arm(-2.48,1.08,.65),-.05,0,0,-.06)
+    case 'shrug':return pose(arm(-.85,-1.22-.15*sin(t*4)),arm(-.85,1.22+.15*sin(t*4)),0,.07*sin(t*3),0,0,.12)
+    case 'facepalm':return pose(arm(),arm(-2.18,.34,.45),.16,0,0,.28)
+    case 'cry':return pose(arm(-1.95,.28,-.24),arm(-1.95,-.28,.24),.24+.06*sin(t*12),.04*sin(t*10),0,.21)
+    case 'angry':return pose(arm(-.8-.4*sin(t*8),-.48),arm(-.8+.4*sin(t*8),.48),.2,0,0,-.15,0,.3*Math.abs(sin(t*8)))
+    case 'shiver':return pose(arm(-1.2,.3,-.45),arm(-1.2,-.3,.45),.12,.06*sin(t*22),.018*Math.abs(sin(t*22)),0,.035*sin(t*22))
+    case 'think':return pose(arm(-.65,.25),arm(-1.9,.12,.35),0,0,0,.12,-.19)
+    case 'dab':return pose(arm(-.25,-2.1),arm(-1.8,1.3,.7),.17,-.22,0,.15,-.23)
+    case 'party':return pose(arm(-.65+.7*sin(t*7),-1.8-.65*sin(t*7)),arm(-.65-.7*sin(t*7),1.8-.65*sin(t*7)),0,.2*sin(t*5),.22*Math.abs(sin(t*7)),0,.12*sin(t*5),.45*sin(t*7))
+    default:return null
+  }
+}

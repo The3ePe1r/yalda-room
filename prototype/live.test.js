@@ -1518,3 +1518,23 @@ test('interaction UI applies confirmed gifts locally and queues door changes wit
   assert.ok(source.includes('desiredDoor=open'))
   assert.ok(source.includes('delivery.update(state);inventory()'))
 })
+
+
+test('expanded emote catalog is validated and replicated with distinct avatar poses',async()=>{
+  const {EMOTES,extraEmotePose}=await import('./street.js')
+  const {updatePresence}=await import('./presence.js')
+  assert.equal(Object.keys(EMOTES).length,17)
+  const distinct=new Set()
+  for(const kind of Object.keys(EMOTES)){
+    const a=updatePresence([],{actor:1,name:'A'},{x:0,z:6,yaw:0,emote:kind},10000)
+    assert.equal(a.rows[0].emote.kind,kind)
+    const b=updatePresence(a.rows,{actor:2,name:'B'},{x:0,z:6,yaw:0},11000)
+    assert.equal(b.players[0].emote.kind,kind)
+    const poses=[.3,1.1,2.7].map(t=>extraEmotePose(kind,t))
+    if(poses[0]){distinct.add(JSON.stringify(poses));assert.equal(extraEmotePose(kind,1,true).lift,0);assert.equal(extraEmotePose(kind,1,true).leg,0)}
+  }
+  assert.equal(distinct.size,12)
+  const hidden=updatePresence([],{actor:1,name:'A',mayor:true,powers:{invisible:true}},{x:0,z:6,yaw:0,emote:'heart'},10000)
+  assert.equal(hidden.rows[0].emote,undefined)
+  for(const kind of ['__proto__','constructor','invalid'])assert.equal(updatePresence([],{actor:1,name:'A'},{x:0,z:6,yaw:0,emote:kind},10000).rows[0].emote,undefined)
+})

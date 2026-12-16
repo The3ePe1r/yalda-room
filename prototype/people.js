@@ -1,4 +1,5 @@
 import {taxiPassengerPose} from './city.js'
+import {extraEmotePose} from './street.js'
 import * as T from './three.module.js'
 import {build,group,cream,gold,dark} from './models.js'
 
@@ -82,7 +83,7 @@ function neighbor(scene,person){
   const label=nameTag(person)
   root.add(label)
   root.traverse(o=>o.raycast=()=>{})
-  return {root,body,label,name:person.name,mayor:!!person.mayor,limbs,goal:new T.Vector3(),phase:0}
+  return {root,body,head,label,name:person.name,mayor:!!person.mayor,limbs,goal:new T.Vector3(),phase:0}
 }
 
 export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0){
@@ -123,7 +124,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
   }
   function tick(dt,still){
     for(const p of peers.values()){
-      const {root,goal,body,limbs,label}=p
+      const {root,goal,body,head,limbs,label}=p
       const passenger=p.taxi&&taxiPassengerPose(p.taxi,taxiPose(p.actor,p.taxi.id))
       const gap=root.position.distanceTo(goal)
       if(passenger)root.position.set(passenger.x-currentOffset(),0,passenger.z)
@@ -139,13 +140,16 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       label.material.opacity=dist>12?Math.max(0,(15-dist)/3):1
       body.rotation.y=passenger?passenger.yaw:p.angle
       p.emoteTime=Math.max(0,(p.emoteTime||0)-dt)
-      const emote=p.emoteTime>0?p.emote:null
+      const emote=p.emoteTime>0&&!passenger?p.emote:null
       p.throwTime=Math.max(0,(p.throwTime||0)-dt)
       const t=6.5-p.emoteTime
       const sit=passenger?passenger.seat:p.seated||(emote==='sit'&&gap<.18&&!p.air)
       body.position.y=passenger?-.32*passenger.inside:sit?-.15:0
       body.rotation.x=0
       body.rotation.z=0
+      head.rotation.set(0,0,0)
+      const extra=extraEmotePose(emote,still?1:t,sit)
+      if(extra){body.rotation.x=extra.bodyX;body.rotation.z=extra.bodyZ;body.position.y+=extra.lift;head.rotation.x=extra.headX;head.rotation.z=extra.headZ}
       const walk=still||sit?0:passenger?.inside>0?.45:Math.min(1,gap*3)
       p.phase+=dt*9
       if(emote==='dance'&&!sit){
@@ -157,8 +161,13 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       for(const {limb,arm,s} of limbs){
         limb.rotation.x=sit?(arm?-.31:-1.35):s*(arm?1:-1)*.52*walk*Math.sin(p.phase)
         limb.rotation.z=0
+        limb.rotation.y=0
         if(p.throwTime>0&&arm&&s===1){limb.rotation.x=-1.9*Math.sin(Math.PI*p.throwTime/.65);limb.rotation.z=.25;continue}
-        if(emote==='wave'&&arm&&s===1){
+        if(extra&&arm){
+          const pose=s===1?extra.right:extra.left
+          limb.rotation.set(pose.x,pose.y,pose.z)
+        }else if(extra&&!arm&&!sit){limb.rotation.x+=s*extra.leg}
+        else if(emote==='wave'&&arm&&s===1){
           limb.rotation.x=-.35
           limb.rotation.z=s*(2.35+.28*Math.sin(t*10))
         }else if(emote==='dance'&&arm&&!sit){

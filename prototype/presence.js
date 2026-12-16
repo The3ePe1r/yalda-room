@@ -1,4 +1,4 @@
-import {snowballPath,outdoorWalkable} from './street.js'
+import {snowballPath,outdoorWalkable,EMOTES} from './street.js'
 import {claimCampSeat,validateTaxi} from './city.js'
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
@@ -44,10 +44,9 @@ export function updatePresence(rows,player,input,now){
   }
   self.jump=input.jump&&!self.seated&&now-(old?.jump??-Infinity)>650?now:old?.jump
   // Emotes are short, server-timed events scoped to the current location.
-  const emotes=['wave','dance','laugh','bow','sit']
-  const previous=old?.home===self.home?old?.emote:null
+  const previous=!hidden&&old?.home===self.home&&!old?.invisible?old?.emote:null
   if(previous&&now-previous.at<6500)self.emote=previous
-  if(emotes.includes(input.emote)&&now-(previous?.at??-Infinity)>=1000)
+  if(!hidden&&typeof input.emote==='string'&&Object.hasOwn(EMOTES,input.emote)&&now-(previous?.at??-Infinity)>=1000)
     self.emote={kind:input.emote,at:now}
   self.snowballs=indoors?[]:(old?.home==null?old?.snowballs||[]:[]).filter(s=>now-s.at<7000)
   const shot=input.snowball
