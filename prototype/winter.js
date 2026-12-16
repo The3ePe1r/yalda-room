@@ -84,21 +84,20 @@ export function courtyard(p){
         if(i%4===0)lamp(b,i*.35,y-.39,s*4,.17)
         else b(i*.35,y-.14,s*4,.19,.26,.055,i%2?red:blue)
       }
-      // A single continuous bench, two independently selectable halves.
-      for(const seat of SQUARE_BENCH_SEATS.filter(q=>Math.sign(q.x-20)===s)){
-        const bench=group(p,seat.x-20,0,seat.z-14)
-        bench.userData.action='campSeat:'+seat.id
-        build(bench,board=>{
-          for(let j=-2;j<=2;j++)board(0,.52,j*.18,1.025,.12,.17,wood)
-          for(const z of [-.454,.454]){
-            board(0,.448,z,1.025,.072,.061,blue)
-            for(let j=-3;j<=3;j++)board(.149*j,.453,z*1.07,.041,.041,.018,gold,.785)
-          }
-          for(const x of [-.39,.39])board(x,.28,0,.11,.53,.88,dark)
-          const outer=Math.sign(seat.x-(20+s*6))
-          board(outer*.43,.591,0,.13,.035,.92,snow)
-        })
-      }
+      // One original-style wooden bench: continuous boards and two logical seats.
+      const slots=SQUARE_BENCH_SEATS.filter(q=>Math.sign(q.x-20)===s)
+      const bench=group(p,s*6,0,0)
+      bench.userData.action='campSeat:'+slots[0].id
+      bench.userData.seatIds=slots.map(q=>q.id)
+      build(bench,board=>{
+        for(let j=-2;j<=2;j++)board(0,.52,j*.18,2.065,.12,.17,wood)
+        for(const z of [-.454,.454]){
+          board(0,.448,z,2.065,.072,.061,blue)
+          for(let j=-6;j<=6;j++)board(.149*j,.453,z*1.07,.041,.041,.018,gold,.785)
+        }
+        for(const x of [-.83,.83])board(x,.28,0,.11,.53,.88,dark)
+        for(const x of [-.95,.95])board(x,.591,0,.13,.035,.92,snow)
+      })
       vase(b,s*5.2,.07,2,.4)
     }
   })

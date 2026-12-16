@@ -69,12 +69,23 @@ export const COMPLEX=Object.freeze({...CAMP_AREA,seats:Object.freeze([...ring,..
 export const CAMPS=Object.freeze([COMPLEX])
 // Public seating uses the same server-authoritative seat leases as the camp.
 export const SQUARE_BENCH_SEATS=Object.freeze([-1,1].flatMap((side,i)=>[-1,1].map((k,j)=>seat('square-bench',i*2+j,20+side*6+k*.52,14,20+side*6+k*.52,13,'bench'))))
-export const PUBLIC_TABLES=Object.freeze([
- {id:'square-ruby',x:16.05,z:11.85,w:1.18,d:1.32,color:'#963b51'},
- {id:'square-jade',x:23.95,z:11.85,w:1.18,d:1.32,color:'#317c75'}
-].map(Object.freeze))
-export const PUBLIC_TABLE_SEATS=Object.freeze(PUBLIC_TABLES.flatMap(t=>[-1,1].flatMap((side,i)=>[-1,1].map((k,j)=>seat(t.id,i*2+j,t.x+side*1.22,t.z+k*.48,t.x,t.z+k*.48,'chair')))))
-export const CAMP_SEATS=Object.freeze([...SQUARE_FIRES.flatMap(c=>c.seats),...COMPLEX.seats,...SQUARE_BENCH_SEATS,...PUBLIC_TABLE_SEATS])
+export const CAMP_SEATS=Object.freeze([...SQUARE_FIRES.flatMap(c=>c.seats),...COMPLEX.seats,...SQUARE_BENCH_SEATS])
+// Home seat coordinates are local to the currently visited house.
+export function homeSofaSeats(home){
+  if(!Number.isSafeInteger(home)||home<=0)return []
+  return [-1,1].flatMap(side=>[-1,1].map((half,i)=>({
+    id:'home-sofa-'+home+'-'+(side<0?'left':'right')+'-'+i,
+    home,zone:'home',x:side*3.4,z:.1+half*.55,yaw:side*Math.PI/2,kind:'sofa'
+  })))
+}
+export function homeSofaSeat(id,home){
+  return homeSofaSeats(home).find(s=>s.id===id)
+}
+export function claimHomeSofaSeat(id,home,x,z,others,old){
+  const s=homeSofaSeat(id,home)
+  if(!s||![x,z].every(Number.isFinite)||Math.hypot(x-s.x,z-s.z)>(old?.campSeat===id&&old.home===home?2.6:2.2))return null
+  return others.some(p=>p.home===home&&p.campSeat===id)?null:s
+}
 export function campSeat(id){return CAMP_SEATS.find(s=>s.id===id)||COMMUNITY_SEATS.find(s=>s.id===id)}
 // Called inside the existing compare-and-swap presence write. A lease is
 // inherited from the active presence row and disappears on leave/expiry.

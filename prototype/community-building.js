@@ -80,13 +80,6 @@ export function communityBuilding(land){
       b(0,8.02,s<0?16:29,34.3,.12,.58,snow)
       for(let i=0;i<8;i++)jewel(b,-14+i*4,7.45,s<0?15.78:29.22,.28,gold)
     }
-    // Two square corner towers, stepped snowy caps and lantern crown.
-    for(const sx of [-1,1]){
-      const xx=sx*15.1
-      b(xx,8.37,18.1,3.5,1.65,3.3,brick)
-      for(let i=0;i<5;i++){b(xx,9.21+i*.22,18.1,3.85-i*.53,.28,3.65-i*.49,teal);b(xx,9.39+i*.22,18.1,3.91-i*.53,.09,3.71-i*.49,snow)}
-      b(xx,10.5,18.1,.20,.76,.20,gold);jewel(b,xx,10.91,18.1,.34,red)
-    }
     // The central hall is a circulation spine rather than a furniture showroom.
     for(const floor of [0,1]){
       const y=communityFloorHeight(floor)

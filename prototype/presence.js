@@ -1,6 +1,6 @@
 import {snowballPath,outdoorWalkable,EMOTES} from './street.js'
 import {communityInterior,communityFloorAllowed} from './community.js'
-import {claimCampSeat,validateTaxi} from './city.js'
+import {claimCampSeat,claimHomeSofaSeat,validateTaxi} from './city.js'
 import {updatePair,pairNearby} from './pair-actions.js'
 // A short-lived snapshot, completely separate from letters and house records.
 export function updatePresence(rows,player,input,now){
@@ -26,8 +26,8 @@ export function updatePresence(rows,player,input,now){
   const old=active.find(p=>p.actor===actor)
   const taxi=!inHall&&validateTaxi(input.taxi,self,old,now)
   if(taxi){self.taxi=taxi;if(powers?.taxi)self.taxi.mayor=true;delete self.elevation}
-  const reserved=!hidden&&!indoors&&!taxi&&claimCampSeat(input.campSeat,x,z,others,old,inHall?floor:undefined)
-  if(reserved){self.campSeat=reserved.id;self.x=round(reserved.x);self.z=round(reserved.z);self.seated=true;delete self.elevation}
+  const reserved=!hidden&&!taxi&&(indoors?claimHomeSofaSeat(input.campSeat,home,x,z,others,old):claimCampSeat(input.campSeat,x,z,others,old,inHall?floor:undefined))
+  if(reserved){self.campSeat=reserved.id;self.x=round(reserved.x);self.z=round(reserved.z);self.seated=true;if(indoors)self.yaw=round(reserved.yaw);delete self.elevation}
   else if(input.campSeat!=null)self.seated=false
   // Events survive a missed poll. Sender identity and timestamps are server-owned.
   // Messages must not follow a player between the street and private homes.

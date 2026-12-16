@@ -598,7 +598,7 @@ async function use(kind){
   }
   if(type==='communityMayor'){if(state.mayor===true&&state.actor===101)civicPanel.open();else note('این دفتر مخصوص شهردار است.');return}
   if(type==='campSeat'){
-    const isNew=id.startsWith('yalda-')||id.startsWith('community-')
+    const isNew=id.startsWith('yalda-')||id.startsWith('community-')||id.startsWith('home-sofa-')
     if((hosted||isNew)&&requestCampSeat(id)){
       if(isNew)return note('برای بلند شدن حرکت کن.')
       return note('در حال رزرو جای نشستن…')
@@ -1314,7 +1314,7 @@ if(hosted){
       if(!location){clearStreet();return}
       if(packet.campSeat){
         const wasSeated=location.seated,ok=confirmCampSeat(packet.campSeat,data.campSeat)
-        if(packet.campSeat.startsWith('yalda-')||packet.campSeat.startsWith('community-')){
+        if(packet.campSeat.startsWith('yalda-')||packet.campSeat.startsWith('community-')||packet.campSeat.startsWith('home-sofa-')){
           if(data.campSeat!==packet.campSeat)note('این صندلی پر شده؛ یه جای دیگه رو امتحان کن.')
         }else if(!wasSeated)note(ok?'کنار آتش خوش بگذره! برای بلند شدن حرکت کن.':'این جایگاه آزاد نیست یا از آن دور شدی.')
       }

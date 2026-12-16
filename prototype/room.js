@@ -14,7 +14,7 @@ import {readLayout,floorBounds} from './home-layout.js'
 import {renderHomeDecor} from './home-decor.js'
 import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
-import {campSeat,CAMPS,taxiPreview} from './city.js'
+import {campSeat,homeSofaSeat,homeSofaSeats,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas})
@@ -299,6 +299,7 @@ export function outsidePosition(){
 }
 let pendingCampSeat=null
 export function requestCampSeat(id){
+  if(id.startsWith('home-sofa-'))return requestHomeSeat(id)
   const seat=campSeat(id),pos=outsidePosition()
   if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||(seat.zone==='community'?(seat.floor!==communityLevel||camera.position.y>communityFloorHeight(seat.floor)+1.8):camera.position.y>1.8)||camera.userData.mayorPowers?.invisible||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
   // New camp chairs respond immediately; the exclusive presence lease is
@@ -313,6 +314,18 @@ export function requestCampSeat(id){
   }
   pendingCampSeat=id
   if(seat.zone)document.dispatchEvent(new Event('campSeatChanged'))
+  return true
+}
+function requestHomeSeat(id){
+  const seat=homeSofaSeat(id,layout?.home),p=camera.position
+  if(!seat||p.z>=3.35||p.y>1.63||seated()||table.busy||tea.busy||delivery.placing||Math.hypot(p.x-seat.x,p.z-seat.z)>2.2)return false
+  if(snowPeers.some(peer=>peer.home===seat.home&&peer.campSeat===id))return false
+  const origin=p.clone(),target=new T.Vector3(seat.x,1.24,seat.z)
+  camera.userData.seat={origin,target,campSeat:id,optimistic:true}
+  p.copy(target)
+  camera.rotation.set(-.18,seat.yaw,0,'YXZ')
+  pendingCampSeat=id
+  document.dispatchEvent(new Event('campSeatChanged'))
   return true
 }
 export function confirmCampSeat(requested,granted){
@@ -339,17 +352,18 @@ export function presencePosition(home){
   const active=camera.userData.seat
   if(active?.campSeat&&active.leaving&&pendingCampSeat===active.campSeat)pendingCampSeat=null
   const candidate=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat
-  const seat=campSeat(candidate)
-  if(pendingCampSeat&&(!seat||z<3.35||Math.hypot(x+offset-seat.x,z-seat.z)>2.2))pendingCampSeat=null
+  const indoors=z<3.35
+  const seat=indoors?homeSofaSeat(candidate,Number(home)):campSeat(candidate)
+  if(pendingCampSeat&&(!seat||Math.hypot(x+(indoors?0:offset)-seat.x,z-seat.z)>2.2))pendingCampSeat=null
   const requested=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat
   const position={x,z,yaw:camera.rotation.y,seated:seated()&&!(active?.campSeat&&active.leaving)}
-  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset,...(communityInterior(x+offset,z)?{communityFloor:communityLevel}:{}),...(requested?{campSeat:requested}:{}),taxi:taxi.snapshot()}
+  return indoors?{...position,home:Number(home),...(requested&&homeSofaSeat(requested,Number(home))?{campSeat:requested}:{})}:{...position,x:x+offset,...(communityInterior(x+offset,z)?{communityFloor:communityLevel}:{}),...(requested?{campSeat:requested}:{}),taxi:taxi.snapshot()}
 }
 let snowPeers=[]
 export function showNeighbors(players,taxis=[]){snowPeers=players;otherTaxis.update(taxis);people.update(players,offset)}
 export function cancelUnconfirmedCampSeat(){
   const active=camera.userData.seat
-  if(active?.optimistic&&(active.campSeat?.startsWith('yalda-')||active.campSeat?.startsWith('community-'))){
+  if(active?.optimistic&&active.campSeat){
     active.leaving=true
     pendingCampSeat=null
   }
@@ -716,7 +730,12 @@ function hit(x,y,expected){
     if(!h.object.visible || h.object.parent.visible===false || h.object.parent.parent?.visible===false)continue
     for(let o=h.object;o;o=o.parent){
       if(o.userData.action){
-        const action=o.userData.action
+        let action=o.userData.action
+        if(o.userData.seatIds){
+          const slots=o.userData.seatIds.map(campSeat).filter(s=>s&&!snowPeers.some(p=>p.campSeat===s.id))
+          slots.sort((a,b)=>Math.abs(a.x-h.point.x-offset)-Math.abs(b.x-h.point.x-offset))
+          if(slots.length)action='campSeat:'+slots[0].id
+        }
         if(expected&&action.split(':')[0]!==expected&&!(expected==='door'&&action.startsWith('entry:')))return
         if(['hafez','anar','orange','nuts','seeds','melon','cake','stove'].includes(action) && h.distance>3.5)return
         if(['hafez','anar','orange','nuts','seeds','melon','cake'].includes(action) && (tea.busy||!table.take(o)))return
@@ -731,11 +750,18 @@ function hit(x,y,expected){
         if(action==='sit'){
           if(camera.position.y>1.63 || camera.userData.seat || h.distance>3.7)return
           const target=o.getWorldPosition(new T.Vector3())
-          const outside=target.z>4
-          target.y=outside?1.39:1.24
-          target.x+=.12*o.userData.facing
-          camera.userData.seat={origin:camera.position.clone(),target}
-          camera.rotation.set(outside?-.09:-.18,-o.userData.facing*Math.PI/2,0,'YXZ')
+          if(target.z<3.35){
+            if(camera.position.z>=3.35)return
+            const slots=homeSofaSeats(layout?.home).filter(s=>Math.sign(s.x)===Math.sign(target.x)&&!snowPeers.some(p=>p.home===s.home&&p.campSeat===s.id))
+            slots.sort((a,b)=>Math.abs(a.z-h.point.z)-Math.abs(b.z-h.point.z))
+            if(slots.length)action='campSeat:'+slots[0].id
+            else return
+          }else{
+            target.y=1.39
+            target.x+=.12*o.userData.facing
+            camera.userData.seat={origin:camera.position.clone(),target}
+            camera.rotation.set(-.09,-o.userData.facing*Math.PI/2,0,'YXZ')
+          }
         }
         if(action==='sugar' && (h.distance>3.4||table.busy||!tea.sweeten(o)))return
         if(action==='tea' && (h.distance>3.4||table.busy||!tea.drink(o)))return

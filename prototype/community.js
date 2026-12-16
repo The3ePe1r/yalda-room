@@ -106,7 +106,6 @@ export function communityWalkable(x,z,floor=0,mayor=false){
   if(floor===0&&z<16.12)return true
   if(!communityFloorAllowed(x,z,floor,mayor))return false
   if(Math.abs(x-55)<1.42&&z>27.48&&z<27.99)return false
-  if(floor===2&&Math.abs(x-55)>13.3&&z>16.45&&z<19.75)return false
   for(const w of COMMUNITY_WALLS)if(w.floor===floor){const perpendicular=w.axis==='x'?x:z,parallel=w.axis==='x'?z:x;if(Math.abs(perpendicular-w.at)<.40&&parallel>w.from-.18&&parallel<w.to+.18)return false}
   return !COMMUNITY_SOLIDS.some(s=>s.floor===floor&&Math.abs(x-s.x)<s.w/2+.18&&Math.abs(z-s.z)<s.d/2+.18)
 }

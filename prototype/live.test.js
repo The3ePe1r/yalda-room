@@ -2225,17 +2225,63 @@ test('roof pavilions have twenty independent seats and navigable access from the
     assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null,2),null)
   }
 })
-test('square benches support two players and both public tables seat four simultaneously',async()=>{
-  const {SQUARE_BENCH_SEATS,PUBLIC_TABLE_SEATS,PUBLIC_TABLES,claimCampSeat}=await import('./city.js')
+test('square keeps two continuous benches and removes all new public tables',async()=>{
+  const {SQUARE_BENCH_SEATS,CAMP_SEATS,claimCampSeat}=await import('./city.js')
   const {outdoorWalkable}=await import('./street.js')
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
   assert.equal(SQUARE_BENCH_SEATS.length,4)
-  assert.equal(PUBLIC_TABLE_SEATS.length,8)
-  for(const t of PUBLIC_TABLES)assert.equal(PUBLIC_TABLE_SEATS.filter(s=>s.id.startsWith('yalda-'+t.id+'-')).length,4)
-  const occupied=[]
-  for(const s of [...SQUARE_BENCH_SEATS,...PUBLIC_TABLE_SEATS]){
-    assert.ok(outdoorWalkable(s.x,s.z))
-    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null)?.id,s.id)
-    occupied.push({campSeat:s.id})
-    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null),null)
+  assert.ok(!CAMP_SEATS.some(s=>/square-(ruby|jade)/.test(s.id)))
+  assert.ok(!/PUBLIC_TABLE|publicTables\(/.test(read('./village.js')))
+  assert.ok(!/PUBLIC_TABLE/.test(read('./city.js')))
+  assert.match(read('./winter.js'),/bench.userData.seatIds=slots.map/)
+  for(const s of [-1,1]){
+    const slots=SQUARE_BENCH_SEATS.filter(q=>Math.sign(q.x-20)===s)
+    assert.equal(slots.length,2)
+    assert.ok(Math.abs(slots[0].x-slots[1].x)>=1)
+    const occupied=[]
+    for(const slot of slots){
+      assert.ok(outdoorWalkable(slot.x,slot.z))
+      assert.equal(claimCampSeat(slot.id,slot.x,slot.z,occupied,null)?.id,slot.id)
+      occupied.push({campSeat:slot.id})
+      assert.equal(claimCampSeat(slot.id,slot.x,slot.z,occupied,null),null)
+    }
   }
+})
+test('roof corner tower footprints are open while the parapet and twenty pavilion seats remain',async()=>{
+  const {communityWalkable,COMMUNITY_SEATS}=await import('./community.js')
+  const {readFileSync}=await import('node:fs')
+  const b=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
+  assert.doesNotMatch(b,/Two square corner towers/)
+  for(const x of [39.9,70.1])assert.ok(communityWalkable(x,18.1,2))
+  assert.equal(communityWalkable(38.35,18.1,2),false)
+  assert.equal(COMMUNITY_SEATS.filter(s=>s.floor===2).length,20)
+})
+test('home sofa leases allow two guests, isolate houses, reject invalid claims and release on leave',async()=>{
+  const {homeSofaSeats}=await import('./city.js')
+  const {updatePresence}=await import('./presence.js')
+  const a={actor:101,name:'A'},b={actor:102,name:'B'},c={actor:103,name:'C'},d={actor:104,name:'D'}
+  const seats=homeSofaSeats(101),other=homeSofaSeats(102)
+  assert.equal(seats.length,4)
+  assert.equal(new Set([...seats,...other].map(s=>s.id)).size,8)
+  const packet=s=>({home:s.home,x:s.x,z:s.z,yaw:0,seated:true,campSeat:s.id})
+  const first=updatePresence([],a,packet(seats[0]),1000)
+  assert.equal(first.campSeat,seats[0].id)
+  const rejected=updatePresence(first.rows,b,packet(seats[0]),1100)
+  assert.equal(rejected.campSeat,null)
+  assert.equal(rejected.rows.find(p=>p.actor===b.actor).seated,false)
+  const second=updatePresence(rejected.rows,b,packet(seats[1]),1200)
+  assert.equal(second.campSeat,seats[1].id)
+  assert.ok(Math.abs(second.rows.find(p=>p.actor===a.actor).z-second.rows.find(p=>p.actor===b.actor).z)>=1)
+  assert.equal(second.players.find(p=>p.actor===a.actor).campSeat,seats[0].id)
+  const independent=updatePresence(second.rows,c,packet(other[0]),1300)
+  assert.equal(independent.campSeat,other[0].id)
+  assert.equal(independent.players.length,0)
+  assert.equal(updatePresence(independent.rows,d,{...packet(seats[0]),home:102},1400).campSeat,null)
+  assert.equal(updatePresence(independent.rows,d,{...packet(seats[0]),x:0},1400).campSeat,null)
+  const moved=updatePresence(independent.rows,a,{home:101,x:2,z:1,yaw:0,seated:false},1500)
+  assert.equal(updatePresence(moved.rows,d,packet(seats[0]),1600).campSeat,seats[0].id)
+  const left=updatePresence(independent.rows,a,{leave:true},1500)
+  assert.equal(updatePresence(left.rows,d,packet(seats[0]),1600).campSeat,seats[0].id)
+  assert.equal(updatePresence(independent.rows,d,packet(seats[0]),14000).campSeat,seats[0].id)
 })

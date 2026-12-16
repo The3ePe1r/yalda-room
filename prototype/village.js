@@ -2,7 +2,7 @@ import {mist} from './effects.js'
 import {communityBuilding} from './community-building.js'
 import {communityPlot} from './community.js'
 import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
-import {SQUARE_FIRES,COMPLEX,PUBLIC_TABLES,PUBLIC_TABLE_SEATS} from './city.js'
+import {SQUARE_FIRES,COMPLEX} from './city.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope,campLights} from './models.js'
@@ -579,29 +579,6 @@ export function snowflakePose(i,t,px,pz,offset,out,wind=0){
   return out
 }
 
-// Seating in the square uses the same world coordinates as server leases.
-function publicTables(land,offset,solid){
-  for(const t of PUBLIC_TABLES){
-    const g=group(land,t.x,0,t.z)
-    build(g,b=>{
-      for(const a of [-1,1])for(const d of [-1,1]){b(a*.43,.34,d*.49,.14,.68,.14,wood);b(a*.43,.07,d*.49,.21,.14,.21,dark)}
-      b(0,.73,0,t.w,.16,t.d,wood);b(0,.825,0,t.w-.13,.035,t.d-.13,t.color)
-      for(const a of [-1,1]){b(a*.46,.85,0,.04,.02,1.11,gold);for(const z of [-.42,.42]){b(a*.30,.865,z,.19,.035,.19,cream);b(a*.30,.93,z,.12,.13,.12,'#b67c50')}}
-      jewel(b,0,.91,0,.24,red)
-    })
-    solid(t.x-offset,t.z,t.w,t.d)
-  }
-  for(const s of PUBLIC_TABLE_SEATS){
-    const g=group(land,s.x,0,s.z,s.yaw);g.userData.action='campSeat:'+s.id
-    build(g,b=>{
-      for(const x of [-.26,.26])for(const z of [-.26,.26])b(x,.22,z,.10,.44,.10,wood)
-      b(0,.47,0,.72,.15,.73,dark);b(0,.56,0,.66,.095,.66,'#356f6b')
-      b(0,.88,.32,.71,.64,.12,wood);b(0,.88,.25,.61,.46,.075,'#356f6b')
-      for(const x of [-.19,0,.19])b(x,.9,.20,.075,.075,.02,gold,.785)
-    })
-    solid(s.x-offset,s.z,.74,.74)
-  }
-}
 export function landscape(scene,offset,solid,vents){
   const rnd=random(451)
   scene.background=new T.Color('#14204e')
@@ -670,7 +647,6 @@ export function landscape(scene,offset,solid,vents){
   communityBuilding(land)
   for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
   courtyard(group(land,20,0,14))
-  publicTables(land,offset,solid)
   boutique(group(land,25,0,21,Math.PI))
   const campAnimations=SQUARE_FIRES.map(camp=>campScene(land,camp,offset,solid))
   const complex=complexCamp(land,offset,solid)
@@ -680,7 +656,7 @@ export function landscape(scene,offset,solid,vents){
     cornerShop(group(land,20+s*10,0,16.56,-s*Math.PI/2),s)
     solid(20+s*9.91-offset,16.56,2.98,8)
     for(const x of [s*8.46,s*10])solid(20+x-offset,12.67,.4,.35)
-    solid(20+s*6-offset,14,2,.95)
+    solid(20+s*6-offset,14,2.07,.95)
     solid(20+s*5.2-offset,16,.85,.85)
     for(const z of [10,18])solid(20+s*7-offset,z,.23,.23)
   }
