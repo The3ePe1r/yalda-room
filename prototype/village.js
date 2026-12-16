@@ -1,6 +1,6 @@
 import {mist} from './effects.js'
 import {communityBuilding} from './community-building.js'
-import {communityPlot} from './community.js'
+import {COMMUNITY,communityPlot} from './community.js'
 import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
 import {SQUARE_FIRES,COMPLEX} from './city.js'
 import {courtyard,boutique} from './winter.js'
@@ -573,7 +573,8 @@ export function snowflakePose(i,t,px,pz,offset,out,wind=0){
   const y=wrap(i*3.153-t*speed,10)
   const localX=wrap(x+5,10)-5
   const inside=z>-3.28&&z<3.28&&Math.abs(localX)<4.8
-  out.x=x-offset;out.y=inside?-2:y;out.z=z
+  const underCommunityRoof=Math.abs(x-COMMUNITY.x)<17.55&&z>15.65&&z<29.35&&y<6.95
+  out.x=x-offset;out.y=inside||underCommunityRoof?-2:y;out.z=z
   out.size=.014+.025*seed*seed
   out.angle=t*(.35+seed*.6)+phase
   return out

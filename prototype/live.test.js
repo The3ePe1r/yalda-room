@@ -2309,3 +2309,18 @@ test('pomegranate facade relief leaves the original entrance, interior and roof 
   assert.equal(COMMUNITY_SEATS.filter(s=>s.floor===2).length,20)
   assert.match(src,/pomegranateFacade\(b\)/)
 })
+
+
+test('community facade closes both entry jamb gaps and snowfall stays above roof',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const {runInNewContext}=await import('node:vm')
+ const {COMMUNITY}=await import('./community.js')
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+ assert.match(read('./community-building.js'),/b\(sx\*9\.67,y\+1\.7,16,14\.66,3\.4,\.30,brick\)/)
+ assert.ok(9.67-14.66/2<=2.34+1e-8)
+ const src=read('./village.js'),a=src.indexOf('export function snowflakePose'),z=src.indexOf('export function landscape',a)
+ const ctx={COMMUNITY};runInNewContext(src.slice(a,z).replace('export function','function'),ctx)
+ let roof=0,hidden=0
+ for(let i=0;i<4000;i++){const p=ctx.snowflakePose(i,12,55,22,0,{},.5);if(Math.abs(p.x-55)<17.55&&p.z>15.65&&p.z<29.35){assert.ok(p.y<0||p.y>=6.95);if(p.y>=6.95)roof++;else hidden++}}
+ assert.ok(roof>0&&hidden>0)
+})

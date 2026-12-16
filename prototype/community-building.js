@@ -56,6 +56,13 @@ export function pomegranateFacade(b){
       for(const u of [3.65,7.85,12.25,16.55])pier(front,side*u,y)
       band(front,side*10.15,y+3.16,13.3)
       band(front,side*10.15,y+.42,13.3)
+      for(const u of [7.85,12.25])for(let j=0;j<5;j++){
+        front(side*u,y+.65+j*.48,.105,.38,.035,.025,bronze)
+      }
+      for(const u of [5.65,10.05,14.4]){
+        front(side*u,y+.65,.12,2.65,.08,.18,base)
+        front(side*u,y+.59,.08,2.78,.045,.12,bronze)
+      }
       // Small flush lanterns provide warm accents without freestanding obstacles.
       if(floor===0)for(const u of [7.85,12.25]){
         const xx=side*u
@@ -78,11 +85,12 @@ export function pomegranateFacade(b){
   // Grand central portal: jambs remain beyond the 2.34m entry half-width.
   for(const side of [-1,1]){
     const u=side*2.91
-    front(u,1.52,.07,.52,2.92,.13,glaze)
-    front(u,1.52,.145,.32,2.74,.045,tile)
+    front(u,1.52,.07,.86,2.92,.22,base)
+    front(u,1.52,.18,.52,2.92,.13,glaze)
+    front(u,1.52,.25,.32,2.74,.045,tile)
     for(let j=0;j<7;j++){
-      front(u,.42+j*.36,.176,.18,.18,.03,lapis,.785)
-      front(u,.42+j*.36,.195,.075,.075,.018,bronze,.785)
+      front(u,.42+j*.36,.28,.18,.18,.03,lapis,.785)
+      front(u,.42+j*.36,.30,.075,.075,.018,bronze,.785)
     }
     for(const yy of [.17,2.97])front(u,yy,.12,.76,.22,.16,sand)
     front(side*3.08,4.90,.04,.48,2.84,.12,lapis)
@@ -139,8 +147,8 @@ export function communityBuilding(land){
       for(const sx of [-1,1]){
         b(sx*16.91,y+1.7,22.5,.22,3.4,13,ivory)
         b(sx*16.78,y+.46,22.5,.12,.78,12.8,teal)
-        b(sx*10.2,y+1.7,16,13.55,3.4,.24,brick)
-        b(sx*10.2,y+.4,15.86,13.55,.8,.10,stone)
+        b(sx*9.67,y+1.7,16,14.66,3.4,.30,brick)
+        b(sx*9.67,y+.4,15.82,14.66,.8,.12,stone)
 
       }
       b(0,y+1.7,28.97,34,3.4,.25,ivory)
