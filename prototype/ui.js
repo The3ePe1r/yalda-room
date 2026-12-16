@@ -100,7 +100,7 @@ function show(title,html,button,save,panel=''){
     e.preventDefault()
     if(busy||!save||dialogSaving)return
     const data=new FormData(form)
-    busy=true;dialogSaving=true
+    busy=true;dialogSaving=true;doorRevision++
     $('#submit').disabled=true;$('#close').disabled=true
     try{
       await save(data)
@@ -109,7 +109,7 @@ function show(title,html,button,save,panel=''){
       if(revision===dialogRevision&&dialog.open)dialog.querySelector('[role=alert]').textContent=err.message
       else note(err.message)
     }finally{
-      busy=false
+      busy=false;doorRevision++
       if(revision===dialogRevision){dialogSaving=false;$('#submit').disabled=false;$('#close').disabled=false}
       void sync()
     }
