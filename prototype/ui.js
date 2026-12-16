@@ -22,7 +22,7 @@ window.visualViewport?.addEventListener('scroll',fitVisibleViewport)
 window.addEventListener('resize',fitVisibleViewport)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('#gameDialog'),form=dialog.querySelector('#gameForm'),dialogContent=form.querySelector('#gameDialogContent'),dialogTitle=form.querySelector('#gameDialogTitle')
-let state, timer, busy=false, loading=false, held=false, activeHome=null, doorSaving=false, doorRevision=0, visitChanging=false
+let state, timer, busy=false, loading=false, held=false, activeHome=null, doorSaving=false, doorRevision=0, visitChanging=false, civicRevision=0
 function note(msg){
   clearTimeout(timer)
   $('#note').textContent=msg
@@ -328,7 +328,12 @@ const civicPanel=mayorPanel({api,eligible:()=>hosted&&state?.mayor===true,telepo
   const ok=mayorTeleport(x,z)
   if(ok&&!$('#menu').hidden)$('#start').click()
   return ok
-},refreshState:sync,unlock:unlockForUI,lock,titles,notify:note,callTaxi:()=>{
+},refreshState:sync,applyState:municipal=>{
+  if(!state?.mayor||!municipal?.powers||!municipal?.town)return
+  civicRevision++
+  state={...state,mayorPowers:municipal.powers,town:municipal.town}
+  setMayorState(state);updateTownUI()
+},unlock:unlockForUI,lock,titles,notify:note,callTaxi:()=>{
   if(!$('#menu').hidden)$('#start').click()
   $('#taxiPhoneButton').click()
 }})
@@ -347,11 +352,11 @@ setInterval(updateSquareMusic,700)
 async function sync(){
   if(loading||doorSaving||visitChanging)return
   loading=true
-  const revision=doorRevision
+  const revision=doorRevision,civic=civicRevision
   try{
     const requested=activeHome
     const next=await api(hosted&&!state?'join':'state',{...(state?{home:activeHome??state.actor}:{}),...(hosted?{visible:!document.hidden}:{})})
-    if(requested!==activeHome||revision!==doorRevision||doorSaving)return
+    if(requested!==activeHome||revision!==doorRevision||doorSaving||civic!==civicRevision)return
     if(next.serverTime){syncTime(next.serverTime);delete next.serverTime}
     $('#townBlock').hidden=true;delete $('#townBlock').dataset.until
     if(next.setup){

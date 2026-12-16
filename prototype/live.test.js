@@ -1458,3 +1458,18 @@ test('invisible mayor is omitted from peers and cannot transmit chat, voice or s
   const fake=updatePresence([],b,{...pos,invisible:true,mayor:true},1200)
   assert.equal(fake.rows[0].invisible,undefined)
 })
+
+
+test('municipal command acknowledgement contains immediately usable authoritative settings',()=>{
+  const world=[]
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
+  run('owner','join',{name:'سپهر'});run('guest','join',{name:'آوا'})
+  const id=crypto.randomUUID(),powers={fly:true,speed:3,jump:2,altitude:5}
+  const result=run('owner','mayorCommand',{command:'powers',requestId:id,powers})
+  assert.equal(result.ok,true);assert.equal(result.municipal.powers.fly,true);assert.equal(result.municipal.powers.speed,3)
+  assert.deepEqual(run('owner','state').mayorPowers,result.municipal.powers)
+  assert.equal(run('guest','mayorCommand',{command:'powers',requestId:crypto.randomUUID(),powers}),undefined)
+  const weather=run('owner','mayorCommand',{command:'weather',requestId:crypto.randomUUID(),value:'heavy'})
+  assert.equal(weather.municipal.town.weather,'heavy');assert.equal(run('guest','state').town.weather,'heavy')
+  assert.equal(run('owner','mayorCommand',{command:'powers',requestId:id,powers}).duplicate,true)
+})

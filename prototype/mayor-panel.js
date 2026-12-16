@@ -1,5 +1,5 @@
 // Administrative UI. Each mutation is independently authorized by the server.
-export function mayorPanel({api,eligible,teleport,refreshState,unlock,lock,titles,notify,callTaxi}){
+export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock,lock,titles,notify,callTaxi}){
   const panel=document.querySelector('#mayorPanel'),q=s=>panel.querySelector(s)
   let info=null,busy=false,section='powers',serial=0,retry=null,refreshing=false
   panel.innerHTML=`<div class="mayor-shell"><div class="mayor-head"><div class="mayor-crown" aria-hidden="true">♛</div><div><h2 id="mayorTitle">پنل شهرداری</h2><small>سپهر · پلاک ۱۰۱ · کوچهٔ انار</small></div><button id="mayorClose" type="button" aria-label="بستن" autofocus>×</button></div>
@@ -101,17 +101,29 @@ export function mayorPanel({api,eligible,teleport,refreshState,unlock,lock,title
   async function refresh(mapOnly=false){
     if(!panel.open||!eligible()||refreshing||busy)return
     refreshing=true;const rev=serial
-    try{const data=await api('mayorStatus');if(!panel.open||serial!==rev)return;info=data;render(!mapOnly);if(!mapOnly)status('آمادهٔ مدیریت کوچه')}
+    try{const data=await api('mayorStatus');if(!panel.open||serial!==rev)return;info=data;applyState?.(data);render(!mapOnly);if(!mapOnly)status(data.mapUnavailable?'آمادهٔ مدیریت؛ نقشه فعلاً در دسترس نیست.':'آمادهٔ مدیریت کوچه')}
     catch(e){if(serial===rev)status(e.message)}finally{refreshing=false}
   }
   async function command(name,params={},confirmText=''){
-    if(!eligible()||!info||busy)return
+    if(!eligible()){status('دسترسی شهرداری تأیید نشده.');return}
+    if(busy){status('یک فرمان در حال ثبت است.');return}
+    if(!info){status('اطلاعات شهرداری آماده نیست؛ دوباره دریافت می‌کنیم…');await refresh();if(!info)return}
     if(confirmText&&!window.confirm(confirmText))return
     const key=JSON.stringify([name,params])
-    if(retry?.key!==key)retry={key,id:crypto.randomUUID()}
     busy=true;status('در حال ثبت سمت سرور…');const rev=serial
-    try{const data=await api('mayorCommand',{command:name,requestId:retry.id,...params});if(!data.ok)throw Error('درخواست پذیرفته نشد.');retry=null;await refreshState();if(serial===rev&&panel.open){info=await api('mayorStatus');render();status('با موفقیت ثبت شد ✓')}else notify('تنظیم شهرداری ثبت شد.')}
-    catch(e){if(serial===rev)status(e.message)}finally{busy=false}
+    try{
+      if(retry?.key!==key)retry={key,id:crypto.randomUUID()}
+      const data=await api('mayorCommand',{command:name,requestId:retry.id,...params})
+      if(!data.ok)throw Error('درخواست پذیرفته نشد.')
+      retry=null
+      if(data.municipal){
+        applyState?.(data.municipal)
+        if(serial===rev&&panel.open){info={...data.municipal,map:info?.map||[]};render();status('با موفقیت ثبت و اعمال شد ✓')}
+      }else if(serial===rev&&panel.open){info=await api('mayorStatus');applyState?.(info);render();status('با موفقیت ثبت شد ✓')}
+      else notify('تنظیم شهرداری ثبت شد.')
+      await refreshState()
+    }catch(e){if(serial===rev)status(e.message||'ثبت فرمان ناموفق بود؛ دوباره تلاش کن.')}
+    finally{busy=false}
   }
   const selected=()=>info?.players.find(p=>p.actor===Number(q('#mpPlayer').value))
   const requiredTarget=fn=>()=>{if(!selected()){status('اول بازیکن رو انتخاب کن.');return}fn(selected())}

@@ -87,7 +87,12 @@ export function change(world,hash,action,input,ready,now=Date.now()){
   const blocked=playerBlock(player,now)
   if(blocked)return {save:false,data:blocked}
   if(action==='mayorStatus')return isMayor(player)?{save:false,data:mayorPrivate(world,player,now)}:undefined
-  if(action==='mayorCommand')return mayorCommand(world,player,input,now,randomUUID)??undefined
+  if(action==='mayorCommand'){
+    const result=mayorCommand(world,player,input,now,randomUUID)
+    if(!result)return undefined
+    // Return the committed municipal state with the acknowledgement, without a second request.
+    return {...result,data:{...result.data,municipal:mayorPrivate(world,player,now)}}
+  }
   const expired=expireDoors(world,now)
   const rename=!!player&&prohibitedName(player.name)
   const setup=()=>({save:expired,data:{setup:true,previous:rename?'':player?.name||'',renameRequired:rename}})
@@ -269,9 +274,15 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       if(!result)return res.status(input.action==='mayorStatus'||input.action==='mayorCommand'?403:409).json({})
       if(result.data.code==='TOWN_BLOCKED')return res.status(403).json(result.data)
       if(input.action==='mayorStatus'){
-        const file=await read('street-presence-v1.json',{access:'private',useCache:false})
-        const rows=file?await new Response(file.stream).json():[]
-        result.data.map=mayorPublicMap(world,rows,now)
+        // A missing/unavailable presence feed must not disable municipal commands.
+        try{
+          const file=await read('street-presence-v1.json',{access:'private',useCache:false})
+          const rows=file?await new Response(file.stream).json():[]
+          result.data.map=mayorPublicMap(world,rows,now)
+        }catch(error){
+          console.warn('Municipal map unavailable:',error?.name||'Error')
+          result.data.map=[];result.data.mapUnavailable=true
+        }
       }
       if(player&&input.home!=null){
         const host=accountsWorld.find(p=>p.actor===input.home)
