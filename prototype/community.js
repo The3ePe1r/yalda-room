@@ -33,6 +33,14 @@ for(let floor=0;floor<2;floor++){
   wall(floor,'z',22.5,58.2,71.8)
 }
 export const COMMUNITY_WALLS=Object.freeze(walls.map(Object.freeze))
+// Each pavilion has its own table, chairs and collision footprints.
+export const COMMUNITY_ROOF_TABLES=Object.freeze([
+  {id:'ruby',x:44.7,z:20.2,w:2.55,d:1.15,capacity:6,color:'#a74759'},
+  {id:'jade',x:65.3,z:20.2,w:2.55,d:1.15,capacity:6,color:'#317b72'},
+  {id:'amber',x:44.7,z:25.65,w:1.72,d:1.18,capacity:4,color:'#a47a46'},
+  {id:'violet',x:65.3,z:25.65,w:1.72,d:1.18,capacity:4,color:'#78618e'}
+].map(Object.freeze))
+export const COMMUNITY_ROOF_POSTS=Object.freeze(COMMUNITY_ROOF_TABLES.flatMap(t=>[-1,1].flatMap(a=>[-1,1].map(b=>Object.freeze({x:t.x+a*2.7,z:t.z+b*2.12})))))
 const seats=[]
 const chair=(id,floor,x,z,yaw,style='chair')=>seats.push(Object.freeze({id:'community-'+id,zone:'community',floor,x,z,yaw,style,kind:'chair'}))
 // Camera forward is -Z rotated by yaw. Chair backs always face the opposite way.
@@ -44,7 +52,10 @@ for(const [i,x] of [63.1,64.7,66.3,67.9].entries())for(const side of [-1,1])chai
 chair('council-head',1,69.2,19.5,Math.PI/2,'council')
 chair('mayor',1,69,26.25,Math.PI/2,'mayor')
 for(const [i,z] of [25.25,27.25].entries())chair('visitor-'+i,1,64.55,z,-Math.PI/2,'visitor')
-for(const [i,x] of [43.1,44.9,65.1,66.9].entries())chair('roof-'+i,2,x,23.7,0,'roof')
+for(const t of COMMUNITY_ROOF_TABLES){
+ const xs=t.capacity===6?[-.88,0,.88]:[-.48,.48]
+ for(const side of [-1,1])for(const [i,dx] of xs.entries())chair('roof-'+t.id+'-'+side+'-'+i,2,t.x+dx,t.z+side*1.35,Math.atan2(dx,side*1.35),'roof')
+}
 export const COMMUNITY_SEATS=Object.freeze(seats)
 // The stage backdrop is flush to the inside of the structural wall, not a
 // freestanding curtain that can be walked through. Keep the lectern aisle open.
@@ -82,7 +93,9 @@ export const COMMUNITY_SOLIDS=Object.freeze([
   item(1,'reading',45.5,19.5,2.1,1.1),item(1,'reading',41.7,24.6,2.4,1.15),item(1,'reading',47.8,27.4,2.4,1.15),
   item(1,'council',65.5,19.5,4.9,1.55),item(1,'councilCabinet',60.0,17.0,2.2,.72),
   item(1,'mayorDesk',67.05,26.25,1.45,3.35),item(1,'cabinet',70.9,24.25,.85,2.1),item(1,'mayorCredenza',60.15,27.9,2.6,.70),
-  ...[40,70].flatMap(x=>[18,27].map(z=>item(2,'planter',x,z,.95,.95))),
+  ...COMMUNITY_ROOF_TABLES.map(t=>item(2,'roofTable',t.x,t.z,t.w,t.d,{color:t.color})),
+  ...COMMUNITY_ROOF_POSTS.map(p=>item(2,'roofPost',p.x,p.z,.30,.30)),
+  ...[[40.3,23],[69.7,23],[50.3,27.5],[59.7,27.5],[50.3,17.4],[59.7,17.4]].map(([x,z])=>item(2,'largePlant',x,z,.94,.94)),
   item(2,'telescope',55,18.4,.95,1.05),item(2,'planter',55,28.3,1.2,.8),
   ...[0,1].flatMap(floor=>[[39.5,17.1],[50.3,27.65],[60,17.15],[70.65,28.0],[53.0,23.0],[57.0,23.0]].map(([x,z])=>item(floor,'largePlant',x,z,.94,.94))).filter(s=>!(s.floor===1&&s.x===60&&s.z===17.15)&&!(s.floor===0&&s.x===70.65&&s.z===28.0)),
   item(0,'largePlant',59.15,23.25,.94,.94)

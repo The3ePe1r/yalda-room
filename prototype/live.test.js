@@ -680,7 +680,7 @@ test('one camp destination, old square fires and all seats have stable valid pos
   assert.equal(CAMPS.length,1)
   assert.equal(SQUARE_FIRES.length,2)
   assert.equal(COMPLEX.seats.length,26)
-  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,30)
+  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,42)
   assert.ok(Math.abs(COMPLEX.x-20)>=40)
   assert.deepEqual([...new Set(COMPLEX.seats.map(s=>s.zone))],['fire','tea','gazebo','music','snow'])
   for(const s of CAMP_SEATS)assert.ok(outdoorWalkable(s.x,s.z))
@@ -2198,4 +2198,44 @@ test('library book actions are local to the library and reader is included in bu
   assert.match(read('./ui.js'),/libraryText'\)\.textContent=book.pages\[page\]/)
   assert.match(read('./index.html'),/id="communityLibraryButton"/)
   assert.match(read('./build-live.js'),/'library-books'/)
+})
+
+test('roof pavilions have twenty independent seats and navigable access from the lift',async()=>{
+  const {COMMUNITY_ROOF_TABLES,COMMUNITY_SEATS,communityWalkable}=await import('./community.js')
+  const {claimCampSeat}=await import('./city.js')
+  const seats=COMMUNITY_SEATS.filter(s=>s.floor===2)
+  assert.equal(seats.length,20)
+  assert.deepEqual(COMMUNITY_ROOF_TABLES.map(t=>t.capacity),[6,6,4,4])
+  const queue=[[275,129]],seen=new Set(['275,129'])
+  for(let i=0;i<queue.length;i++){
+    const [x,z]=queue[i]
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const q=[x+a,z+b],key=q.join(',')
+      if(!seen.has(key)&&communityWalkable(q[0]/5,q[1]/5,2)){seen.add(key);queue.push(q)}
+    }
+  }
+  const occupied=[]
+  for(const s of seats){
+    const t=COMMUNITY_ROOF_TABLES.find(t=>s.id.startsWith('community-roof-'+t.id+'-'))
+    assert.ok(t)
+    assert.ok(Math.cos(s.yaw)*(s.z-t.z)+Math.sin(s.yaw)*(s.x-t.x)>0)
+    assert.ok(queue.some(([x,z])=>Math.hypot(x/5-s.x,z/5-s.z)<1.5),s.id+' reachable')
+    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null,2)?.id,s.id)
+    occupied.push({campSeat:s.id})
+    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null,2),null)
+  }
+})
+test('square benches support two players and both public tables seat four simultaneously',async()=>{
+  const {SQUARE_BENCH_SEATS,PUBLIC_TABLE_SEATS,PUBLIC_TABLES,claimCampSeat}=await import('./city.js')
+  const {outdoorWalkable}=await import('./street.js')
+  assert.equal(SQUARE_BENCH_SEATS.length,4)
+  assert.equal(PUBLIC_TABLE_SEATS.length,8)
+  for(const t of PUBLIC_TABLES)assert.equal(PUBLIC_TABLE_SEATS.filter(s=>s.id.startsWith('yalda-'+t.id+'-')).length,4)
+  const occupied=[]
+  for(const s of [...SQUARE_BENCH_SEATS,...PUBLIC_TABLE_SEATS]){
+    assert.ok(outdoorWalkable(s.x,s.z))
+    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null)?.id,s.id)
+    occupied.push({campSeat:s.id})
+    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null),null)
+  }
 })

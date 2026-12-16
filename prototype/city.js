@@ -67,7 +67,14 @@ const snowSeats=[-33.7,-31.9].map((x,i)=>seat('snow',i,x,38,-32,34,'logs'))
 export const COMPLEX=Object.freeze({...CAMP_AREA,seats:Object.freeze([...ring,...teaSeats,...roofSeats,...musicSeats,...snowSeats])})
 // Only one destination. The old fires remain ordinary square seating.
 export const CAMPS=Object.freeze([COMPLEX])
-export const CAMP_SEATS=Object.freeze([...SQUARE_FIRES.flatMap(c=>c.seats),...COMPLEX.seats])
+// Public seating uses the same server-authoritative seat leases as the camp.
+export const SQUARE_BENCH_SEATS=Object.freeze([-1,1].flatMap((side,i)=>[-1,1].map((k,j)=>seat('square-bench',i*2+j,20+side*6+k*.52,14,20+side*6+k*.52,13,'bench'))))
+export const PUBLIC_TABLES=Object.freeze([
+ {id:'square-ruby',x:16.05,z:11.85,w:1.18,d:1.32,color:'#963b51'},
+ {id:'square-jade',x:23.95,z:11.85,w:1.18,d:1.32,color:'#317c75'}
+].map(Object.freeze))
+export const PUBLIC_TABLE_SEATS=Object.freeze(PUBLIC_TABLES.flatMap(t=>[-1,1].flatMap((side,i)=>[-1,1].map((k,j)=>seat(t.id,i*2+j,t.x+side*1.22,t.z+k*.48,t.x,t.z+k*.48,'chair')))))
+export const CAMP_SEATS=Object.freeze([...SQUARE_FIRES.flatMap(c=>c.seats),...COMPLEX.seats,...SQUARE_BENCH_SEATS,...PUBLIC_TABLE_SEATS])
 export function campSeat(id){return CAMP_SEATS.find(s=>s.id===id)||COMMUNITY_SEATS.find(s=>s.id===id)}
 // Called inside the existing compare-and-swap presence write. A lease is
 // inherited from the active presence row and disappears on leave/expiry.

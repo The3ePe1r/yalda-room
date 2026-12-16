@@ -1,5 +1,5 @@
 import {shelfVolumes} from './library-books.js'
-import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,COMMUNITY_SIDE_SCREENS,communityFloorHeight} from './community.js'
+import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,COMMUNITY_SIDE_SCREENS,COMMUNITY_ROOF_TABLES,COMMUNITY_ROOF_POSTS,communityFloorHeight} from './community.js'
 import {build,group,lamp,jewel,vase,arch,wood,dark,gold,cream,red,blue,snow} from './models.js'
 const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#82434d'
 export function communityBuilding(land){
@@ -143,8 +143,12 @@ export function communityBuilding(land){
       const c=(dx,dy,dz,w,h,d,col,roll=0,yaw=0,pitch=0)=>b(xx+dx,y+dy,s.z+dz,w,h,d,col,roll,yaw,pitch)
       const legs=(w,d,h)=>{for(const u of [-1,1])for(const v of [-1,1]){c(u*(w/2-.13),h/2,v*(d/2-.13),.12,h,.12,wood);c(u*(w/2-.13),.065,v*(d/2-.13),.16,.13,.16,gold)}}
       const table=(h=.76,col=wood)=>{legs(s.w,s.d,h-.08);c(0,h,0,s.w,.16,s.d,col);c(0,h+.086,0,s.w-.13,.012,s.d-.12,t);c(0,h+.10,0,s.w-.22,.015,s.d-.22,col)}
-      if(['chair','stagePost','stageCurtain'].includes(s.kind))continue
-      if(s.kind==='salonTable'||s.kind==='teaTable'||s.kind==='council'){
+      if(['chair','stagePost','stageCurtain','roofPost'].includes(s.kind))continue
+      if(s.kind==='roofTable'){
+        table(.72);c(0,.825,0,s.w-.18,.028,s.d-.18,s.color)
+        for(const z of [-1,1]){c(0,.845,z*(s.d/2-.15),s.w-.25,.015,.045,gold);for(const dx of [-.38,.38]){c(dx,.85,z*.30,.23,.04,.22,cream);c(dx,.92,z*.30,.13,.14,.13,'#ae6346')}}
+        jewel(b,xx,y+.92,s.z,.23,red)
+      }else if(s.kind==='salonTable'||s.kind==='teaTable'||s.kind==='council'){
         table(.72);c(0,.825,0,s.w*.57,.025,s.d-.24,a)
         for(let i=-1;i<=1;i++){
           const dz=i*Math.min(.88,s.d*.25)
@@ -210,13 +214,24 @@ export function communityBuilding(land){
     for(const dx of [-1,0,1]){b(x(65.5+dx*1.22),5.36,16.28,1.03,.91,.12,wood);b(x(65.5+dx*1.22),5.36,16.37,.85,.73,.045,'#c7b293');jewel(b,x(65.5+dx*1.22),5.37,16.41,.42,'#814e70')}
     b(x(70.8),5.5,27.65,.12,1.48,1.36,wood);b(x(70.7),5.5,27.65,.06,1.27,1.16,'#38665d')
     for(let j=0;j<7;j++)b(x(70.65),5.04+j*.14,27.65,.035,.04,.84,j%2?gold:cream)
-    // Rooftop pergola, garlands and snowy railing.
-    for(const wx of [-12,-7,7,12])for(const z of [20,26]){b(wx,8.25,z,.23,2.9,.23,wood);b(wx,9.78,z,.42,.16,.42,gold)}
-    for(const sx of [-1,1]){
-      b(sx*9.5,9.72,23,6.5,.19,.22,wood)
-      for(let i=0;i<7;i++)b(sx*9.5,9.77,20+i,6.4,.12,.11,wood)
+    // Four winter pavilions separated by open circulation and stargazing space.
+    for(let i=0;i<22;i++)for(let j=0;j<12;j++)b(-3.2+i*.305,6.94,16.75+j*.96,.30,.045,.94,(i+j)%2?'#9d8276':'#b09a88')
+    for(const t of COMMUNITY_ROOF_TABLES){
+      const xx=x(t.x),zz=t.z
+      b(xx,6.945,zz,5.75,.055,4.55,'#664c46')
+      for(let j=0;j<11;j++)b(xx+(j-5)*.51,6.98,zz,.50,.045,4.38,j%2?'#9d7356':'#a88162')
+      b(xx,7.015,zz,4.15,.023,3.8,t.color)
+      for(const s of [-1,1]){
+        b(xx+s*2.0,7.035,zz,.07,.017,3.67,gold);b(xx,7.035,zz+s*1.83,4.0,.017,.07,gold)
+        b(xx,9.56,zz+s*2.12,5.65,.23,.28,wood);b(xx+s*2.7,9.56,zz,.28,.23,4.5,wood)
+        for(let j=-5;j<=5;j++){b(xx+j*.48,9.72,zz+s*1.1,.20,.14,2.1,wood);b(xx+j*.48,9.83,zz+s*1.99,.23,.09,.38,snow)}
+        for(let j=-4;j<=4;j++){const h=9.39+.015*j*j;b(xx+j*.56,h,zz+s*2.05,.57,.033,.033,dark);b(xx+j*.56,h-.10,zz+s*2.05,.12,.17,.12,j%2?'!#ed939b':'!#ffd28c')}
+      }
+      lamp(b,xx,9.10,zz,.34)
     }
-    for(let i=-14;i<=14;i++){const y=9.3+.003*i*i;b(i*.86,y,19,.88,.032,.032,dark);if(i%2===0)b(i*.86,y-.12,19,.13,.18,.13,'!#ffd18a')}
+    for(const p of COMMUNITY_ROOF_POSTS){const xx=x(p.x);b(xx,8.24,p.z,.26,2.56,.26,wood);b(xx,7.11,p.z,.42,.25,.42,dark);b(xx,9.48,p.z,.44,.17,.44,gold)}
+    // Patterned observation deck and low decorative border (no obstacles in lift path).
+    for(let i=-5;i<=5;i++)for(let j=0;j<3;j++)jewel(b,i*.48,6.975,20.2+j*.64,.22,(i+j)%2?gold:teal)
   })
   // Three selectable editions per shelf row, three physical copies per edition.
   for(const v of shelfVolumes(COMMUNITY_SOLIDS.filter(s=>s.kind==='bookshelf'))){
