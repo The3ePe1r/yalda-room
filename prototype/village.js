@@ -1,4 +1,6 @@
 import {mist} from './effects.js'
+import {communityBuilding} from './community-building.js'
+import {communityPlot} from './community.js'
 import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
 import {SQUARE_FIRES,COMPLEX} from './city.js'
 import {courtyard,boutique} from './winter.js'
@@ -602,7 +604,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<32;j++){
       const x=rnd()*148-74,z=(j%2?1:-1)*(37+rnd()*25),h=z<0?4+rnd()*5:8+rnd()*11
-      if(z>0&&z<52&&Math.abs(x-CAMP_AREA.x)<26)continue
+      if(z>0&&z<52&&(Math.abs(x-CAMP_AREA.x)<26||Math.abs(x-55)<29))continue
       for(let i=0;i<12;i++){
         const w=(13-i)*1.61
         b(x+i*.18,h*(i+.5)/12,z,w,h/12+.05,w,i>8?snow:'#475587',0,.78)
@@ -610,7 +612,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<90;j++){
       const x=rnd()*123-61,z=j%2?-13-rnd()*23:24+rnd()*14,h=z<0?1.3+rnd()*.85+Math.abs(z)*.04:2+rnd()*4+Math.abs(z)*.08
-      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&Math.abs(x-CAMP_AREA.x)<19)continue
+      if(z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&(Math.abs(x-CAMP_AREA.x)<19||Math.abs(x-55)<23))continue
       b(x,h/2,z,4,h,4,plaster[j%5])
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
@@ -619,7 +621,7 @@ export function landscape(scene,offset,solid,vents){
     for(let i=-7;i<=7;i++){
       const x=i*10+5
       for(const s of [-1,1]){
-        if(s===1 && x>10 && x<30)continue
+        if(s===1 && (x>10 && x<30||x>=35&&x<=75))continue
         const z=s===1?11.8:4.26
         pine(b,x,z,3+rnd()*3.4);solid(x-offset,z,1,1)
         if(i%2===0){
@@ -639,9 +641,10 @@ export function landscape(scene,offset,solid,vents){
     // The street continues into streamed lots beyond the original boundaries.
   })
   for(let i=-7;i<=7;i++){
-    if(i>=1&&i<=3||i*10===CAMP_AREA.entryX)continue
+    if(i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i))continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
+  communityBuilding(land)
   for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
   courtyard(group(land,20,0,14))
   boutique(group(land,25,0,21,Math.PI))
@@ -789,6 +792,7 @@ export function scenery(tile,slot){
   build(tile,b=>{
     b(0,-.43,3,10,.80,185,'#a8b9dc')
     for(const side of [-1,1]){
+      if(side===1&&slot>=3&&slot<=8)continue
       for(let k=0;k<2;k++){
         const x=-3+k*6+(rnd()-.5)*3,z=side*(39+rnd()*22)
         const h=side<0?5+rnd()*6:9+rnd()*11

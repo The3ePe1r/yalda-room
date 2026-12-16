@@ -2046,3 +2046,31 @@ test('theme showroom and three dimensional studio share the same palette registr
   assert.match(read('./build-live.js'),/'home-themes'/)
   assert.match(read('./server.js'),/validHomeTheme\(input\.theme\)/)
 })
+
+test('community hall occupies four decorative plots without changing any account addresses',async()=>{
+  const {COMMUNITY,communityPlot,communityWalkable,communityFloorAllowed,communityFloorHeight,COMMUNITY_SEATS,nearCommunityLift}=await import('./community.js')
+  const {lot,outdoorWalkable}=await import('./street.js')
+  assert.deepEqual(Array.from({length:9},(_,i)=>i).filter(communityPlot),[4,5,6,7])
+  assert.equal(lot(8),4);assert.equal(lot(14),7)
+  for(let z=12;z<=25;z+=.1)assert.ok(communityWalkable(55,z,0),String(z))
+  assert.equal(communityWalkable(45,16,0),false)
+  assert.ok(outdoorWalkable(55,24));assert.ok(nearCommunityLift(55,25.9))
+  assert.equal(communityFloorHeight(2),6.8)
+  assert.ok(communityFloorAllowed(45,20,2));assert.equal(communityFloorAllowed(68,26,1),false);assert.ok(communityFloorAllowed(68,26,1,true))
+  assert.equal(communityWalkable(55,15,2),false);assert.equal(communityWalkable(72,24,2),false)
+  assert.equal(COMMUNITY_SEATS.length,12)
+})
+test('community presence isolates floors, rejects non-mayor office and allows exclusive hall chairs',async()=>{
+  const {COMMUNITY_SEATS}=await import('./community.js'),{updatePresence}=await import('./presence.js')
+  const a={actor:101,name:'A',mayor:true},b={actor:102,name:'B'},c={actor:103,name:'C'}
+  const pos={x:55,z:25,yaw:0},first=updatePresence([],a,{...pos,communityFloor:1},1000)
+  const second=updatePresence(first.rows,b,{...pos,communityFloor:0},1100)
+  assert.equal(second.players.length,0)
+  assert.equal(updatePresence(second.rows,b,{x:68,z:26,yaw:0,communityFloor:1},1200),undefined)
+  assert.equal(updatePresence(second.rows,b,{...pos,communityFloor:3},1200),undefined)
+  assert.equal(updatePresence(second.rows,c,{...pos,communityFloor:1},1200).players[0].actor,101)
+  const s=COMMUNITY_SEATS[0],packet={x:s.x,z:s.z,yaw:s.yaw,communityFloor:0,campSeat:s.id}
+  const seat=updatePresence([],b,packet,1300)
+  assert.equal(seat.campSeat,s.id)
+  assert.equal(updatePresence(seat.rows,c,packet,1400).campSeat,null)
+})

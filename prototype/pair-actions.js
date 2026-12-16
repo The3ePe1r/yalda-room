@@ -1,11 +1,11 @@
 export const PAIR_KINDS=Object.freeze({handshake:'دست دادن',hug:'بغل کردن'})
 const validId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id)
 const available=p=>p&&!p.invisible&&!p.seated&&!p.taxi&&!p.elevation
-export function pairNearby(a,b){return available(a)&&available(b)&&a.actor!==b.actor&&(a.home??null)===(b.home??null)&&Math.hypot(a.x-b.x,a.z-b.z)<=2.8}
+export function pairNearby(a,b){return available(a)&&available(b)&&a.actor!==b.actor&&(a.home??null)===(b.home??null)&&a.communityFloor===b.communityFloor&&Math.hypot(a.x-b.x,a.z-b.z)<=2.8}
 export function updatePair(self,old,others,input,now,allowed){
   const find=id=>others.find(p=>p.actor===id&&(!allowed||allowed.has(id))&&pairNearby(self,p))
   let changed=false,ack
-  if(old&&available(self)&&available(old)&&old.home===self.home){
+  if(old&&available(self)&&available(old)&&old.home===self.home&&old.communityFloor===self.communityFloor){
     const pair=old.pair,offer=old.pairInvite
     if(pair&&now-pair.at<2800&&find(pair.with))self.pair=pair
     if(offer&&now-offer.at<10000&&find(offer.to))self.pairInvite=offer

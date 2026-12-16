@@ -3,6 +3,7 @@ import {remotePosition,remoteSnapshot,remoteYaw} from './remote-motion.js'
 import {extraEmotePose} from './street.js'
 import {appearance,coats,tones,validLook} from './appearance.js'
 import * as T from './three.module.js'
+import {communityFloorHeight} from './community.js'
 import {build,group,cream,gold,dark} from './models.js'
 
 // A compact camera-facing name tag, independent from the wooden house plaques.
@@ -149,6 +150,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       p.actor=info.actor;p.taxi=info.taxi??null
       if(info.pair&&p.pair?.id!==info.pair.id){p.pair=info.pair;p.pairUntil=now+Math.max(0,info.pair.remaining)}
       else if(!info.pair){p.pair=null;p.pairUntil=0}
+      p.communityFloor=info.communityFloor
       p.elevation=info.mayor&&Number.isFinite(info.elevation)?Math.max(0,Math.min(5.41,info.elevation)):0
       const shot=info.snowballs?.at(-1)
       if(shot&&p.snowId!==shot.id){p.snowId=shot.id;if(!fresh)p.throwTime=.65}
@@ -171,7 +173,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       if(passenger)root.position.set(passenger.x-offset,0,passenger.z)
       else root.position.set(x,root.position.y,pos.z)
       p.air=Math.max(0,(p.air||0)-dt)
-      root.position.y=passenger?0:p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air)
+      root.position.y=passenger?0:communityFloorHeight(p.communityFloor)+(p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air))
       const dist=root.position.distanceTo(camera.position)
       const close=Math.hypot(root.position.x-camera.position.x,root.position.z-camera.position.z)<.32
       root.visible=!close&&(p.home==null?camera.position.z>=3.35:camera.position.z<3.35)

@@ -1,3 +1,4 @@
+import {communityArea} from './community.js'
 // One public recreation complex off the original street. No housing coordinates change.
 export const CAMP_AREA=Object.freeze({id:'yalda',name:'کمپ شب‌نشینی',x:-40,z:28,entryX:-40,entryZ:12.24,minX:-54,maxX:-26,minZ:20,maxZ:40})
 export function campWalkable(x,z){
@@ -8,7 +9,7 @@ export function campWalkable(x,z){
 }
 export function outdoorWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(
-    z>=3.35&&z<=(Math.abs(x-20)<9.36?19.39:12.24)||campWalkable(x,z))
+    z>=3.35&&z<=(Math.abs(x-20)<9.36?19.39:12.24)||campWalkable(x,z)||communityArea(x,z))
 }
 // Alternate left and right from the first lot, without moving existing homes.
 export function lot(index){

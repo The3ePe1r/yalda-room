@@ -1,4 +1,5 @@
 import {ticker} from './tehran.js'
+import {COMMUNITY,COMMUNITY_FLOORS,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
 import {crowd,photoAvatar} from './people.js'
 import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
 import {clock,finish} from './lighting.js'
@@ -164,7 +165,7 @@ function showShelfDecor(root,items){
 }
 // Only indoor solids participate in the overhead shadow pass.
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.layers.enable(1)})
-let layout,center
+let layout,center,communityLevel=0
 const woods=[-1,1].map(side=>({side,root:group(0,0,0),target:null}))
 function moveWoods(dt,still){
   for(const end of woods){
@@ -186,6 +187,7 @@ function neighborhood(data){
   layout=street(data)
   // The camp stays reachable even when few accounts have registered.
   layout.left=Math.min(layout.left,-5)
+  layout.right=Math.max(layout.right,8)
   if(previousHome!==layout.homeAt)guestEntered=false
   showShelfDecor(guestDecor,layout.home!==data.actor?publicDecor[layout.home]:[])
   if(!weather){
@@ -204,6 +206,11 @@ function neighborhood(data){
       tea.addCampCup(x-.29-offset,y+.016,z-.92,-1)
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
+    const hallSign=group(COMMUNITY.x-offset,3.45,15.55);exteriorMarkers.push(hallSign)
+    hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
+    for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور',marker).userData.action='communityLift'}
+    const notice=group(55-offset,2.75,28.15);exteriorMarkers.push(notice);notice.rotation.y=Math.PI;sign(0,0,0,'تابلوی اعلانات',notice).userData.action='communityNotice'
+    const office=group(67-offset,5.98,21.82);exteriorMarkers.push(office);office.rotation.y=Math.PI;sign(0,0,0,'دفتر شهردار',office)
     const campSign=group(CAMP_AREA.x-offset,3.62,13.1);exteriorMarkers.push(campSign)
     campSign.rotation.y=Math.PI
     campEntranceSign(campSign)
@@ -251,7 +258,7 @@ function neighborhood(data){
     for(const old of built.values()){discard(old.house);if(old.inside)discard(old.inside)}
     built.clear()
     camera.position.x=rebaseX(camera.position.x,offset+delta,offset)
-    if(camera.userData.seat?.campSeat?.startsWith('yalda-')){
+    if(camera.userData.seat?.campSeat?.startsWith('yalda-')||camera.userData.seat?.campSeat?.startsWith('community-')){
       camera.userData.seat.origin.x+=delta
       camera.userData.seat.target.x+=delta
     }
@@ -334,7 +341,7 @@ export function presencePosition(home){
   if(pendingCampSeat&&(!seat||z<3.35||Math.hypot(x+offset-seat.x,z-seat.z)>2.2))pendingCampSeat=null
   const requested=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat
   const position={x,z,yaw:camera.rotation.y,seated:seated()&&!(active?.campSeat&&active.leaving)}
-  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset,...(requested?{campSeat:requested}:{}),taxi:taxi.snapshot()}
+  return z<3.35?{...position,home:Number(home)}:{...position,x:x+offset,...(communityInterior(x+offset,z)?{communityFloor:communityLevel}:{}),...(requested?{campSeat:requested}:{}),taxi:taxi.snapshot()}
 }
 let snowPeers=[]
 export function showNeighbors(players,taxis=[]){snowPeers=players;otherTaxis.update(taxis);people.update(players,offset)}
@@ -376,7 +383,7 @@ export function playSnowball(shot){
 }
 export function throwSnowball(){
   const pos=outsidePosition()
-  if(!pos||seated()||table.busy||tea.busy||delivery.placing)return null
+  if(!pos||communityInterior(pos.x,pos.z)||seated()||table.busy||tea.busy||delivery.placing)return null
   const pitch=camera.rotation.x
   const shot=snowballPath(pos.x,pos.z,pos.yaw,pitch,snowPeers)
   playSnowball(shot)
@@ -533,6 +540,7 @@ export function campActivity(action){return weather?.campActivity?.(action,camer
 function destinationX(place){
   if(!layout)return null
   if(place==='square')return 20
+  if(place==='community')return COMMUNITY.x
   if(place==='home')return layout.origin*10
   if(typeof place==='string'&&place.startsWith('camp:'))return CAMPS.find(c=>c.id===place.slice(5))?.x
   const slot=layout.plates.get(String(place))
@@ -545,7 +553,7 @@ export function taxiQuote(place){
   let reason=''
   if(taxi.active())reason='یک تاکسی هنوز در حال انجام سفر است.'
   else if(camera.position.z<3.35)reason='برای درخواست، اول از خانه بیرون بیا.'
-  else if(camera.position.z>12.24&&campWalkable(from,camera.position.z))reason='از کمپ به خیابان اصلی برگرد.'
+  else if(camera.position.z>12.24&&(campWalkable(from,camera.position.z)||communityArea(from,camera.position.z)))reason='به خیابان اصلی برگرد.'
   else if(camera.userData.mayorPowers?.fly||camera.userData.mayorPowers?.invisible)reason='برای تاکسی اول پرواز یا حالت نامرئی رو خاموش کن.'
   else if(seated()||table.busy||tea.busy||delivery.placing)reason='اول کار فعلی را تمام کن و بلند شو.'
   else if(place!=null&&!preview)reason='مقصد در دسترس نیست.'
@@ -562,13 +570,14 @@ export function taxiInfo(){return taxi.info()}
 export function travel(place){
   if(!layout||table.busy||tea.busy||delivery.placing)return false
   const slot=layout.plates.get(place)
-  if(place!=='square'&&place!=='home'&&slot==null)return false
+  if(place!=='square'&&place!=='community'&&place!=='home'&&slot==null)return false
+  communityLevel=0
   delete camera.userData.seat
   pendingCampSeat=null
   taxi.abort()
   const square=place==='square'
-  camera.position.set(square?market:place==='home'?layout.origin*10-offset:slot*10-offset,1.59,square?8:7)
-  camera.rotation.set(.05,square?Math.PI:0,0,'YXZ')
+  camera.position.set(square?market:place==='community'?COMMUNITY.x-offset:place==='home'?layout.origin*10-offset:slot*10-offset,1.59,square?8:place==='community'?12:7)
+  camera.rotation.set(.05,square||place==='community'?Math.PI:0,0,'YXZ')
   stream()
   return true
 }
@@ -584,6 +593,7 @@ export function outsideDoor(host){
 }
 export function restoreOwnInterior(){
   const spawn=ownInteriorSpawn(layout,offset)
+  communityLevel=0
   if(!spawn||table.busy||tea.busy||delivery.placing)return false
   taxi.abort();delete camera.userData.seat;pendingCampSeat=null
   camera.position.set(spawn.x,spawn.y,spawn.z)
@@ -657,6 +667,7 @@ export function mayorTeleport(x,z){
   const target=candidates.map(([dx,dz])=>[x+dx,z+dz]).find(([xx,zz])=>outdoorWalkable(xx,zz)&&free(xx-offset,zz))
   if(!target)return false
   taxi.abort();delete camera.userData.seat;pendingCampSeat=null
+  communityLevel=0
   camera.position.set(target[0]-offset,1.59,target[1])
   stream(true)
   document.dispatchEvent(new Event('campSeatChanged'))
@@ -683,7 +694,9 @@ export function toggle(which){
   if(doorOpen&&retreatFromClosedDoor(camera.position.x,camera.position.z))return null
   return doorOpen=!doorOpen
 }
-const advance=controls(canvas,camera,delivery,hit,free)
+const advance=controls(canvas,camera,delivery,hit,free,()=>communityFloorHeight(communityLevel))
+export function communityLiftAvailable(){return !!layout&&!seated()&&!table.busy&&!tea.busy&&!delivery.placing&&communityInterior(camera.position.x+offset,camera.position.z)&&nearCommunityLift(camera.position.x+offset,camera.position.z)}
+export function communityGoFloor(floor){if(!communityLiftAvailable()||!Number.isInteger(floor)||floor<0||floor>=COMMUNITY_FLOORS.length)return false;communityLevel=floor;camera.position.set(COMMUNITY.liftX-offset,1.59+communityFloorHeight(floor),COMMUNITY.liftZ);camera.rotation.set(.03,0,0,'YXZ');return true}
 const ray=new T.Raycaster()
 function hit(x,y,expected){
   if(camera.userData.taxiRide)return
@@ -749,6 +762,8 @@ function guestExitDoor(){
 }
 function free(x,z,mayorMove=false){
   const powers=mayorMove?camera.userData.mayorPowers:null
+  const worldX=x+offset
+  if(communityLevel>0||z>12.24&&communityArea(worldX,z))return communityWalkable(worldX,z,communityLevel,!!camera.userData.mayorPowers)
   if(powers&&camera.position.z>=3.35){
     if((powers.fly||powers.noclip)&&z<3.35)return false
     if((powers.noclip||powers.fly&&camera.position.y>3)&&layout&&x>=woods[0].root.position.x+.5&&x<=woods[1].root.position.x-.5&&outdoorWalkable(x+offset,z))return true
@@ -761,7 +776,6 @@ function free(x,z,mayorMove=false){
     }
   }
   if(z< -2.26 || (z<3.32 && Math.abs(x)>4.09))return false
-  const worldX=x+offset
   const post=Math.round(worldX/10)
   if(post!==2&&(post-2)%3===0&&Math.abs(worldX-post*10-2.2)<.26&&Math.abs(z-4.52)<.26)return false
   if(layout&&(x<woods[0].root.position.x+.5||x>woods[1].root.position.x-.5))return false
@@ -915,6 +929,7 @@ renderer.setAnimationLoop(now=>{
   if(!paused())elapsed+=dt*1000
   const ms=elapsed
   moveWoods(dt,still)
+  camera.userData.communityInside=communityArea(camera.position.x+offset,camera.position.z)&&camera.position.z>12.24
   advance(dt)
   if(!paused()&&!document.hidden)taxi.tick(dt,still)
   if(layout&&layout.homeAt!==layout.origin){

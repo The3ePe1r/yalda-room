@@ -1,4 +1,5 @@
 import {snowballPath,outdoorWalkable,EMOTES} from './street.js'
+import {communityInterior,communityFloorAllowed,nearCommunityLift} from './community.js'
 import {claimCampSeat,validateTaxi} from './city.js'
 import {updatePair,pairNearby} from './pair-actions.js'
 // A short-lived snapshot, completely separate from letters and house records.
@@ -7,7 +8,8 @@ export function updatePresence(rows,player,input,now){
   const {x,z,yaw,seated,leave,home}=input
   const indoors=home!=null
   const validInside=Number.isSafeInteger(home)&&home>0&&Math.abs(x)<=4.5&&z>=-2.3&&z<3.35
-  const validOutside=outdoorWalkable(x,z)
+  const inHall=!indoors&&communityInterior(x,z),floor=input.communityFloor??0
+  const validOutside=outdoorWalkable(x,z)&&(!inHall||communityFloorAllowed(x,z,floor,player.mayor===true))&&(inHall||input.communityFloor==null)
   if(!leave&&(![x,z,yaw].every(Number.isFinite)||(indoors?!validInside:!validOutside)))return
   const active=rows.filter(p=>now-p.at<12000)
   const others=active.filter(p=>p.actor!==actor).map(p=>({...p}))
@@ -18,17 +20,18 @@ export function updatePresence(rows,player,input,now){
   const round=v=>Math.round(v*20)/20
   const self={actor,name,x:round(x),z:round(z),yaw:round(yaw%(2*Math.PI)),seated:!!seated,at:now}
   if(indoors)self.home=home
+  if(inHall)self.communityFloor=floor
   if(hidden)self.invisible=true
-  if(!indoors&&powers?.fly&&!seated)self.elevation=Math.max(0,Math.min(5.41,powers.altitude-1.59))
+  if(!indoors&&!inHall&&powers?.fly&&!seated)self.elevation=Math.max(0,Math.min(5.41,powers.altitude-1.59))
   const old=active.find(p=>p.actor===actor)
-  const taxi=validateTaxi(input.taxi,self,old,now)
+  const taxi=!inHall&&validateTaxi(input.taxi,self,old,now)
   if(taxi){self.taxi=taxi;if(powers?.taxi)self.taxi.mayor=true;delete self.elevation}
-  const reserved=!hidden&&!indoors&&!taxi&&claimCampSeat(input.campSeat,x,z,others,old)
+  const reserved=!hidden&&!indoors&&!taxi&&(!inHall||floor===0)&&claimCampSeat(input.campSeat,x,z,others,old)
   if(reserved){self.campSeat=reserved.id;self.x=round(reserved.x);self.z=round(reserved.z);self.seated=true;delete self.elevation}
   else if(input.campSeat!=null)self.seated=false
   // Events survive a missed poll. Sender identity and timestamps are server-owned.
   // Messages must not follow a player between the street and private homes.
-  const sameRoom=p=>p?.home===self.home
+  const sameRoom=p=>p?.home===self.home&&p?.communityFloor===self.communityFloor
   const pair=updatePair(self,old,others,input,now,player.pairAllowed)
   self.messages=(old&&sameRoom(old)&&!hidden&&!old.invisible?old.messages||[]:[]).filter(m=>now-m.at<15000)
   const text=typeof input.chat==='string'?input.chat.trim().slice(0,140):''
@@ -46,13 +49,13 @@ export function updatePresence(rows,player,input,now){
   }
   self.jump=input.jump&&!self.seated&&now-(old?.jump??-Infinity)>650?now:old?.jump
   // Emotes are short, server-timed events scoped to the current location.
-  const previous=!hidden&&old?.home===self.home&&!old?.invisible?old?.emote:null
+  const previous=!hidden&&sameRoom(old)&&!old?.invisible?old?.emote:null
   if(previous&&now-previous.at<6500)self.emote=previous
   if(!hidden&&typeof input.emote==='string'&&Object.hasOwn(EMOTES,input.emote)&&now-(previous?.at??-Infinity)>=1000)
     self.emote={kind:input.emote,at:now}
   self.snowballs=indoors?[]:(old?.home==null?old?.snowballs||[]:[]).filter(s=>now-s.at<7000)
   const shot=input.snowball
-  if(!hidden&&!indoors&&!self.seated&&shot&&typeof shot.id==='string'&&/^[a-f0-9-]{36}$/.test(shot.id)&&Number.isFinite(shot.pitch)&&
+  if(!hidden&&!indoors&&!inHall&&!self.seated&&shot&&typeof shot.id==='string'&&/^[a-f0-9-]{36}$/.test(shot.id)&&Number.isFinite(shot.pitch)&&
     !self.snowballs.some(s=>s.id===shot.id)&&now-(self.snowballs.at(-1)?.at??-Infinity)>=1000){
     const path=snowballPath(x,z,Number.isFinite(shot.yaw)?shot.yaw%(2*Math.PI):yaw,shot.pitch,visibleOthers.filter(p=>p.home==null))
     self.snowballs=[...self.snowballs.slice(-4),{...path,id:shot.id,at:now}]
@@ -70,12 +73,12 @@ export function updatePresence(rows,player,input,now){
         self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp,...(typeof s.exchange==='string'&&/^[a-f0-9-]{36}$/.test(s.exchange)?{exchange:s.exchange}:{})})
     }
   }
-  const changed=old&&(old.invisible!==self.invisible||old.elevation!==self.elevation||JSON.stringify(old.taxi)!==JSON.stringify(self.taxi)||old.campSeat!==self.campSeat||old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||
+  const changed=old&&(old.invisible!==self.invisible||old.elevation!==self.elevation||JSON.stringify(old.taxi)!==JSON.stringify(self.taxi)||old.campSeat!==self.campSeat||old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||old.communityFloor!==self.communityFloor||
     JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
     JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
   const save=pair.changed||changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
-  const players=visibleOthers.filter(p=>indoors?p.home===home:p.home==null&&distance(p)<48)
+  const players=visibleOthers.filter(p=>indoors?p.home===home:p.home==null&&p.communityFloor===self.communityFloor&&distance(p)<48)
     .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,voiceMic,pairInvite,pair:gesture,...p})=>{
       const audible=canTalk({voice,voiceMic})&&distance(p)<18&&voice
       return {...p,...(pairInvite?.to===actor&&now-pairInvite.at<10000&&pairNearby(self,p)?{pairInvite}:{}),...(gesture&&now-gesture.at<2800?{pair:{...gesture,remaining:2800-(now-gesture.at)}}:{}),snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
