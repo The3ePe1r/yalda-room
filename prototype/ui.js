@@ -4,7 +4,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {CAMPS} from './city.js'
@@ -513,7 +513,7 @@ async function use(kind){
   }
   if(kind==='door'||kind==='window'){
     if(kind==='door'&&Number(state.home??state.actor)!==state.actor)return note(state.doorOpen?'از در عبور کن.':'از صاحب خانه بخواه در را باز کند.')
-    if(kind==='door'&&busy)return
+    if(kind==='door'&&busy)return note('در حال ثبت وضعیت در؛ دوباره امتحان کن.')
     const open=toggle(kind)
     if(open==null)return note('یک قدم از در فاصله بگیر')
     play(kind+(open?'Open':'Close'))
@@ -608,6 +608,15 @@ async function use(kind){
   }
 }
 $('canvas').addEventListener('use',e=>use(e.detail))
+// Accessible owner-only control bypasses decorative mesh raycasts on all devices.
+const ownDoorButton=$('#ownDoorButton')
+function refreshOwnDoor(){
+  const available=!!state&&Number(state.home??state.actor)===state.actor&&$('#menu').hidden&&!document.querySelector('dialog[open]')&&ownDoorAccess()
+  ownDoorButton.hidden=!available
+  if(available){ownDoorButton.textContent=state.doorOpen?'بستن در خانه‌ام':'باز کردن در خانه‌ام';ownDoorButton.disabled=doorSaving}
+}
+ownDoorButton.onclick=()=>{if(ownDoorAccess()&&state?.actor===Number(state.home??state.actor))use('door')}
+setInterval(refreshOwnDoor,120)
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()

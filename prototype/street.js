@@ -31,6 +31,11 @@ export function street(data){
 // Rebase the active room without changing the player's world position.
 export function rebaseX(x,oldOffset,newOffset){return x+oldOffset-newOffset}
 export function nearDoor(x,z,offset,lot){return Math.abs(x+offset-lot*10)<.7&&z>=3.3&&z<=4.3}
+// Ownership is based on the active room and plate, not facade variant or raycast.
+export function ownDoorNearby(layout,x,z,offset){
+  return !!layout&&layout.homeAt===layout.origin&&Number.isFinite(layout.origin)&&Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x+offset-layout.origin*10)<=1.25&&z>=1.8&&z<=4.8
+}
+export function doorwayPassage(x,z,open){return Math.abs(x)<=.68&&Math.abs(z-3)<=.35&&open===true}
 // Shared, bounded snowball trajectory in world coordinates. The server
 // supplies the origin and the eligible outdoor players, never the client.
 export function snowballPath(x,z,yaw,pitch,players=[]){

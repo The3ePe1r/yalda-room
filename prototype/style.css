@@ -711,3 +711,7 @@ body:has(#menu:not([hidden])) #squareMusicListen,body.photo #squareMusicListen,b
 .mayor-footer button{font-size:12px;min-height:40px;padding:5px 10px;flex:none}
 @media(pointer:coarse){#mayorPanel[open]{visibility:visible}body:has(#mayorPanel[open]) #rotate{display:none}.mayor-tabs button{min-height:44px}}
 @media(max-height:500px){.mayor-head{padding:4px 10px}.mayor-head h2{font-size:18px}.mayor-crown{width:34px;height:34px;font-size:23px}.mayor-tabs{padding:3px 6px}.mayor-content{padding:7px 9px}.mayor-footer{padding:3px 8px}#townNotice{top:calc(var(--ui-top) + 48px)}}
+
+/* Owner-only doorway interaction, independent of the 3D raycaster. */
+#ownDoorButton{position:fixed;z-index:5;left:50%;bottom:calc(var(--ui-bottom,12px) + 52px);transform:translateX(-50%);min-height:44px;padding:8px 14px;background:#254b47;color:#ffe1a0;border-color:#e7bd72;touch-action:manipulation;white-space:nowrap;font-size:13px}
+body.photo #ownDoorButton,body.placing #ownDoorButton,body:has(#menu:not([hidden])) #ownDoorButton,body:has(dialog[open]) #ownDoorButton{display:none}

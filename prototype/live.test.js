@@ -1473,3 +1473,21 @@ test('municipal command acknowledgement contains immediately usable authoritativ
   assert.equal(weather.municipal.town.weather,'heavy');assert.equal(run('guest','state').town.weather,'heavy')
   assert.equal(run('owner','mayorCommand',{command:'powers',requestId:id,powers}).duplicate,true)
 })
+
+
+test('owner doorway access works for new and distant plates without admitting other houses',async()=>{
+  const {street,ownDoorNearby,doorwayPassage}=await import('./street.js')
+  const homes=Object.fromEntries(Array.from({length:160},(_,i)=>[101+i,'خانه '+(101+i)]))
+  for(const actor of [101,102,115,116,117,130,159,260]){
+    const data={live:true,actor,home:actor,homes,themes:{},doors:{}}
+    const layout=street(data),offset=layout.origin*10
+    assert.equal(ownDoorNearby(layout,0,3.8,offset),true)
+    assert.equal(ownDoorNearby(layout,0,2.2,offset),true)
+    assert.equal(ownDoorNearby(layout,10,3.8,offset),false)
+    assert.equal(ownDoorNearby(layout,0,8,offset),false)
+    assert.equal(ownDoorNearby(street({...data,home:actor===101?102:101}),0,3.8,offset),false)
+    assert.equal(doorwayPassage(0,3,true),true)
+    assert.equal(doorwayPassage(0,3,false),false)
+    assert.equal(doorwayPassage(.8,3,true),false)
+  }
+})

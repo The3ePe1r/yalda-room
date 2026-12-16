@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -587,6 +587,9 @@ export function outsideDoor(host){
   stream(true)
   return true
 }
+export function ownDoorAccess(){
+  return ownDoorNearby(layout,camera.position.x,camera.position.z,offset)&&!table.busy&&!tea.busy&&!delivery.placing&&!seated()
+}
 export function canWalkEntry(host){
   const slot=layout?.plates.get(String(host))
   return slot!=null&&nearDoor(camera.position.x,camera.position.z,offset,slot)&&!table.busy&&!tea.busy&&!delivery.placing
@@ -669,6 +672,7 @@ const advance=controls(canvas,camera,delivery,hit,free)
 const ray=new T.Raycaster()
 function hit(x,y,expected){
   if(camera.userData.taxiRide)return
+  if(expected==='door'&&ownDoorAccess()){canvas.dispatchEvent(new CustomEvent('use',{detail:'door'}));return}
   const action=delivery.aim(x,y)
   if(delivery.placing || (windowOpen && action)){
     if(action&&(!expected||action.split(':')[0]===expected))canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
@@ -751,6 +755,9 @@ function free(x,z,mayorMove=false){
   if(z>(Math.abs(x-market)<9.36?19.39:12.24))return false
   const passage=doorOpen||guestExitDoor()
   if(Math.abs(z-3)<.28 && (!passage||Math.abs(x)>.68))return false
+  // Keep the real doorway corridor clear even when decorative solids overlap.
+  // Only the active room's open doorway qualifies; guest authorization is unchanged.
+  if(doorwayPassage(x,z,passage))return true
   if(passage && Math.abs(x+.9)<.24 && z>2.8 && z<5)return false
   return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
 }
