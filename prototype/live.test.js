@@ -1759,11 +1759,34 @@ test('remote presence keeps network smoothing independent of rebase and failed p
   assert.match(read('./build-live.js'),/remote-motion/)
   assert.match(read('./room.js'),/people\.rebase\(delta\)/)
   assert.match(read('./people.js'),/remotePosition\(p\.track,now\)/)
-  assert.match(read('./ui.js'),/setInterval\(presence,900\)/)
+  assert.match(read('./ui.js'),/transport\?\.ready\(\)\?700:900/)
   assert.doesNotMatch(read('./ui.js'),/cancelUnconfirmedCampSeat\(\);clearStreet\(\)/)
   const {updatePresence}=await import('./presence.js')
   const a={actor:1,name:'A'},b={actor:2,name:'B'}
   const world=updatePresence([],a,{x:0,z:8,yaw:0},1000).rows
   assert.equal(updatePresence(world,b,{x:45,z:8,yaw:0},1100).players.length,1)
   assert.equal(updatePresence(world,b,{x:49,z:8,yaw:0},1100).players.length,0)
+})
+
+test('presence websocket transport falls back while opening, reports roundtrip, reconnects without duplicating requests',async()=>{
+  const {presenceTransport,connectionQuality}=await import('./live-connection.js')
+  let clock=0,events=[],sockets=[]
+  class MockSocket{
+    constructor(){this.readyState=0;sockets.push(this)}
+    send(value){this.frame=JSON.parse(value)}
+    close(){this.readyState=3}
+  }
+  const link=presenceTransport({url:'wss://game.invalid/api/live',Socket:MockSocket,now:()=>clock,onStatus:s=>events.push(s)})
+  assert.equal(link.request({x:1},'key'),null)
+  const ws=sockets[0];ws.readyState=1;ws.onopen()
+  const pending=link.request({x:2},'key')
+  assert.equal(ws.frame.packet.x,2)
+  assert.equal(link.request({x:3},'key'),null)
+  clock=120;ws.onmessage({data:JSON.stringify({id:ws.frame.id,status:200,body:{players:[]}})})
+  assert.deepEqual((await pending).body.players,[])
+  assert.deepEqual(events.at(-1),{kind:'socket',ms:120,quality:'good'})
+  ws.onclose();assert.equal(link.request({},'key'),null)
+  clock=1500;assert.equal(link.request({},'key'),null);assert.equal(sockets.length,2)
+  sockets[1].onclose();link.close()
+  assert.equal(connectionQuality(1000),'poor')
 })

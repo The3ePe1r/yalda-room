@@ -12,6 +12,7 @@ import {dressHands,titles} from './models.js'
 import {CAMPS} from './city.js'
 import {readChatHistory,saveChatHistory,mergeChatHistory} from './chat-history.js'
 import {mayorPanel} from './mayor-panel.js'
+import {presenceTransport} from './live-connection.js'
 const $=s=>document.querySelector(s)
 function fitVisibleViewport(){
   const viewport=window.visualViewport
@@ -45,6 +46,15 @@ setInterval(()=>{if(music.current){const p=outsidePosition();if(!p||!campWalkabl
 dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})
 $('#bag').onclick=()=>use('inventory')
 const hosted=false
+const connectionBadge=$('#connectionBadge')
+const transport=hosted?presenceTransport({url:(location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/api/live',onStatus:({kind,ms,quality})=>{
+  const label={socket:'زنده',http:'HTTP',connecting:'در حال اتصال',reconnecting:'اتصال مجدد',offline:'آفلاین'}[kind]
+  connectionBadge.hidden=false;connectionBadge.dataset.quality=quality||kind
+  connectionBadge.textContent=label+(Number.isFinite(ms)?' · '+ms+' ms':'')
+  connectionBadge.title='زمان رفت و برگشت درخواست کوچه'
+}}):null
+window.addEventListener('offline',()=>{transport?.close();transport?.offline()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)transport?.close()})
 let token
 async function deviceToken(){
   if(token)return token
@@ -64,7 +74,10 @@ async function api(action,data={},override){
   if(hosted){
     let key
     try{key=override||await deviceToken()}catch{throw Error('برای ورود، ذخیره‌سازی مرورگر را فعال کن.')}
-    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action}),...((action==='presence'||action.startsWith('mayor'))&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(action==='presence'?6500:12000)}:{})})
+    const start=performance.now(),live=action==='presence'&&transport?.request(data,key)
+    let r
+    if(live){const frame=await live;r={ok:frame.status>=200&&frame.status<300,status:frame.status,json:async()=>frame.body}}
+    else{r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action}),...((action==='presence'||action.startsWith('mayor'))&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(action==='presence'?6500:12000)}:{})});if(action==='presence'&&r.ok)transport?.http(performance.now()-start)}
     if(!r.ok){
       const detail=await r.json().catch(()=>({}))
       if(detail.code==='TOWN_BLOCKED')handleTownBlock(detail)
@@ -917,7 +930,7 @@ setInterval(()=>{
 },150)
 
 if(hosted){
-  let active=false,busy=false,last=0,chat=null,jump=false,lastChat=-Infinity,scope=null
+  let active=false,busy=false,last=0,chat=null,jump=false,lastChat=-Infinity,scope=null,lastSent=-Infinity,lastPosition=null
   const seen=new Set()
   const chatPanel=$('#chatPanel'),chatList=$('#chatList'),chatInput=$('#chatInput'),chatSend=$('#chatSend'),chatStatus=$('#chatStatus'),chatBadge=$('#chatUnread')
   let history=[],historyAll=false,unread=0,historyKey=null,historySaved=true
@@ -1095,7 +1108,8 @@ if(hosted){
       clearStreet()
       if(!active)return
     }
-    busy=true
+    if(performance.now()-lastSent<450)return
+    busy=true;lastSent=performance.now();lastPosition=location
     active=!!location
     if(chat&&Date.now()-chat.started>12000)abandonChat('ارسال تأیید نشد؛ دوباره امتحان کن.')
     const sent=chat?.loc===current?chat:null
@@ -1146,6 +1160,7 @@ if(hosted){
         if(rememberMessage({actor:player.actor,name:player.name,scope:current,id:m.id,at:m.at,text:m.text}))line(player.name,m.text)
       }
     }catch(err){
+      if(!navigator.onLine)transport?.offline();else transport?.reconnecting()
       if(sent&&chat===sent){
         if(err.status===403||err.status===409||Date.now()-sent.started>12000)abandonChat('ارسال تأیید نشد؛ متن پیام محفوظ است.')
         else updateComposer('در حال تلاش دوباره برای ارسال…')
@@ -1180,6 +1195,11 @@ if(hosted){
   document.addEventListener('taxiChanged',publishTaxi)
   document.addEventListener('campSeatChanged',publishTaxi)
   // One request at a time; faster movement snapshots without piling up requests.
-  setInterval(presence,900)
+  setInterval(()=>{
+    const pos=state&&presencePosition(state.home),moving=pos&&lastPosition&&(pos.home!==lastPosition.home||Math.hypot(pos.x-lastPosition.x,pos.z-lastPosition.z)>.15||Math.abs(pos.yaw-lastPosition.yaw)>.12||pos.taxi?.phase!==lastPosition.taxi?.phase)
+    const interval=chat||pendingEmote||pendingSnow||jump?450:moving?(transport?.ready()?700:900):1500
+    if(performance.now()-lastSent>=interval)presence()
+  },250)
+  window.addEventListener('online',()=>{transport?.reconnecting();if(!creating)sync();presence()})
   document.addEventListener('visibilitychange',presence)
 }

@@ -747,3 +747,5 @@ body.photo #ownDoorButton,body.placing #ownDoorButton,body:has(#menu:not([hidden
 #closet input:focus-visible+em{outline:3px solid white}
 @media(max-height:450px){#gameDialog[data-panel="wardrobe"] #gameForm{padding:9px}#gameDialog[data-panel="wardrobe"] h2{font-size:20px;margin:0}#closet{margin-bottom:4px}#closet fieldset{padding:0}}
 @media(max-width:420px){#closet{flex-wrap:wrap;gap:8px}#mirror canvas{height:150px}#closet em{min-width:32px;height:32px}}
+
+#connectionBadge{font:11px system-ui,sans-serif;white-space:nowrap;align-self:center;color:#fff4d9;background:#241e30d9;padding:5px 7px;border-radius:8px}#connectionBadge[data-quality=good]{color:#a7e8d8}#connectionBadge[data-quality=fair]{color:#f3cb8c}#connectionBadge:is([data-quality=poor],[data-quality=offline],[data-quality=reconnecting]){color:#f4a8aa}@media(max-width:700px){#connectionBadge{position:fixed;right:12px;top:58px;font-size:10px;pointer-events:none}}
