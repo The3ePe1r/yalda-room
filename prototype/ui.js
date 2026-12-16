@@ -6,13 +6,14 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,captureGroupPhoto,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {dressHands,titles} from './models.js'
 import {CAMPS} from './city.js'
 import {readChatHistory,saveChatHistory,mergeChatHistory} from './chat-history.js'
 import {mayorPanel} from './mayor-panel.js'
 import {presenceTransport} from './live-connection.js'
+import {PAIR_KINDS,pairNearby} from './pair-actions.js'
 const $=s=>document.querySelector(s)
 function fitVisibleViewport(){
   const viewport=window.visualViewport
@@ -1037,9 +1038,61 @@ if(hosted){
   const emoteIcons=Object.freeze({"wave":"<path d=\"M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-13 3l-3-4a1.6 1.6 0 0 1 2.5-2L8 14\"/><path d=\"M3 5a5 5 0 0 0-1 4M20 3l2 3\"/>","dance":"<circle cx=\"13\" cy=\"4\" r=\"2\"/><path d=\"m3 8 6 3 4-2 4 3 4-2M12 9l-2 6 5 3-2 4M10 15l-4 3-3-1\"/><path d=\"m19 2 3-1v5m-3 0h.01\"/>","laugh":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m6.5 10 2-2 2 2m3 0 2-2 2 2M7 13h10a5 5 0 0 1-10 0Z\"/>","bow":"<circle cx=\"16\" cy=\"5\" r=\"2\"/><path d=\"m14 8-7 4 3 5-2 5m2-5 5 1 2 4m-5-13 5 4 4-1\"/><path d=\"M3 10h3M3 14h2\"/>","sit":"<circle cx=\"10\" cy=\"4\" r=\"2\"/><path d=\"M10 7v7h7l3 5M10 10l5 2h3M5 10v10m0-4h12v5M3 21h4\"/>","clap":"<path d=\"m4 15 3-5 3-4a1.3 1.3 0 0 1 2 1.5l-2 4 4-5a1.3 1.3 0 0 1 2 1.6l-4 6 3-2a1.4 1.4 0 0 1 1.5 2.3l-4.5 5a5 5 0 0 1-8-4Z\"/><path d=\"m15 19 3-3 3-6a1.4 1.4 0 0 0-2.5-1.2L17 11M5 3l1 3M11 1v3M2 7l3 1\"/>","cheer":"<circle cx=\"12\" cy=\"8\" r=\"2.5\"/><path d=\"m3 3 1 7 5 3v8m12-18-1 7-5 3v8M9 16h6M1 2l2 1m18 0 2-1\"/>","heart":"<path d=\"M12 20 4.5 12.5a4.5 4.5 0 0 1 6.4-6.4L12 7.3l1.1-1.2a4.5 4.5 0 0 1 6.4 6.4Z\"/><path d=\"M8 10.5c0-1 .6-1.7 1.5-1.9\"/>","salute":"<circle cx=\"10\" cy=\"6\" r=\"3\"/><path d=\"M5 21v-6a5 5 0 0 1 8-4m-3 2v8m3-10 4 3 4-7-2-2-5 4M3 6h2\"/>","shrug":"<circle cx=\"12\" cy=\"5\" r=\"2.5\"/><path d=\"M9 10 5 15 2 13m13-3 4 5 3-2M9 10v11m6-11v11M9 18h6M2 10v3m20-3v3\"/>","facepalm":"<circle cx=\"12\" cy=\"10\" r=\"7\"/><path d=\"M5 22v-3a7 7 0 0 1 4-6l1-7a1.4 1.4 0 0 1 2.8.2l-.2 4 1.4-5a1.3 1.3 0 0 1 2.5.7l-1 6 3-3a1.4 1.4 0 0 1 2 2l-4 5-2 5\"/>","cry":"<circle cx=\"12\" cy=\"11\" r=\"8.5\"/><path d=\"m6.5 9 2-1.5 2 1.5m3 0 2-1.5 2 1.5M9 15q3-4 6 0M5 13c-1 2-2 3-2 4a2 2 0 0 0 4 0c0-1-1-2-2-4Zm14 0c-1 2-2 3-2 4a2 2 0 0 0 4 0c0-1-1-2-2-4Z\"/>","angry":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m6.5 8 4 2m7-2-4 2M9 15q3-3 6 0M8.5 11h.01m7 0h.01\"/>","shiver":"<path d=\"M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4.5l3 3 3-3M9 19.5l3-3 3 3M4 10l4-1-1-4m10 14-1-4 4-1M4 14l4 1-1 4m10-14-1 4 4 1\"/>","think":"<circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"M6.5 8h2m3 0h2M8 12h3m8-10a2.5 2.5 0 0 1 2 4c-1.5 1-2 1.5-2 3m0 2h.01M8 21l2-5 4-3 2 2-3 3 1 3\"/>","dab":"<circle cx=\"13\" cy=\"6\" r=\"2.5\"/><path d=\"m10 10-5-5-3 2 7 7 7-3 6-7M10 13l-2 9m5-9 5 9M12 5l-3 4\"/>","party":"<path d=\"m3 21 4-15 11 11-15 4Zm3-8 5 6m5-12 2-4m2 8 3-1M11 3l1-2m10 16 1 1M9 6l1-2m8 8 2-2\"/><path d=\"M16 3h.01M22 5h.01M21 21h.01\"/>"})
   const emoteIcon=id=>'<svg class="emote-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(emoteIcons[id]||'')+'</svg>'
   const emoteLocation=()=>{const pos=state&&presencePosition(state.home);return pos?(pos.home??'street'):null}
+  let nearbyPeers=[],pendingPair=null,currentInvite=null,lastPair=null,photoBusy=false
+  const pairPrompt=$('#pairPrompt')
+  function localPairPosition(){const pos=state&&presencePosition(state.home);return pos?{...pos,actor:state.actor,invisible:pos.home==null&&state.mayorPowers?.invisible,elevation:pos.home==null&&state.mayorPowers?.fly}:null}
+  function clearPair(){nearbyPeers=[];pendingPair=null;currentInvite=null;pairPrompt.hidden=true}
+  function pairMenu(){
+    const local=localPairPosition(),eligible=nearbyPeers.filter(p=>pairNearby(local,p))
+    show('حرکت دونفره','<p>نزدیک دوستت بایست و یک حرکت انتخاب کن. فقط بعد از پذیرش او اجرا می‌شود.</p><div id="pairChoices"></div>','',null,'pairs')
+    const list=$('#pairChoices')
+    if(!eligible.length){list.textContent='هیچ بازیکن آزادی در فاصلهٔ مناسب نیست.';return}
+    for(const peer of eligible){
+      const row=document.createElement('div'),label=document.createElement('strong');row.className='pair-choice';label.textContent=peer.name+' · '+peer.actor;row.append(label)
+      for(const [kind,name] of Object.entries(PAIR_KINDS)){
+        const b=document.createElement('button');b.type='button';b.textContent=name
+        b.onclick=()=>{if(pendingPair)return;dialog.close();pendingPair={type:'pairInvite',data:{id:crypto.randomUUID(),to:peer.actor,kind},loc:emoteLocation(),started:Date.now()};presence()};row.append(b)
+      }
+      list.append(row)
+    }
+  }
+  function replyPair(accept){
+    if(!currentInvite||pendingPair)return
+    const offer=currentInvite;currentInvite=null;pairPrompt.hidden=true
+    pendingPair={type:'pairReply',data:{id:offer.id,from:offer.from,accept},loc:emoteLocation(),started:Date.now()};presence()
+  }
+  $('#pairAccept').onclick=()=>replyPair(true);$('#pairDecline').onclick=()=>replyPair(false)
+  window.addEventListener('keydown',e=>{if(!currentInvite||e.repeat||document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target?.tagName||''))return;if(e.code==='KeyY'||e.code==='KeyN'){e.preventDefault();replyPair(e.code==='KeyY')}})
+  function updatePairUI(data){
+    nearbyPeers=data.players
+    const local=localPairPosition(),invite=nearbyPeers.find(p=>p.pairInvite&&pairNearby(local,p))
+    currentInvite=invite?{...invite.pairInvite,from:invite.actor}:null
+    pairPrompt.hidden=!currentInvite||!!pendingPair
+    if(invite)$('#pairPromptText').textContent=invite.name+' · درخواست '+PAIR_KINDS[invite.pairInvite.kind]
+    if(data.selfPair&&lastPair!==data.selfPair.id){lastPair=data.selfPair.id;note('حرکت دونفره: '+PAIR_KINDS[data.selfPair.kind])}
+  }
+  async function photo(){
+    if(photoBusy||!state||paused()||delivery.placing)return
+    photoBusy=true;const countdown=$('#photoCountdown'),wasPhoto=document.body.classList.contains('photo')
+    document.body.classList.add('photo');countdown.hidden=false
+    let captured
+    try{
+      for(let n=3;n>0;n--){countdown.textContent=String(n);await new Promise(r=>setTimeout(r,1000));if(paused()||document.hidden)throw Error('عکس لغو شد.')}
+      countdown.hidden=true;captured=await captureGroupPhoto(state)
+    }catch(e){note(e.message||'ثبت عکس ممکن نشد.')}
+    finally{countdown.hidden=true;if(!wasPhoto)document.body.classList.remove('photo');photoBusy=false}
+    if(!captured)return
+    const url=URL.createObjectURL(captured.blob)
+    show('عکس یادگاری','<div id="photoPreview"></div><p id="photoCaption"></p><a id="photoDownload" class="primary" download="yaldane-group.png">ذخیرهٔ عکس PNG</a>','',null,'photo')
+    const image=document.createElement('img');image.src=url;image.alt='عکس ثبت‌شده در کوچهٔ انار';$('#photoPreview').append(image);$('#photoDownload').href=url
+    $('#photoCaption').textContent=captured.selfIncluded?'عکس گروهی با کاراکتر خودت.':'عکس از نمای فعلی؛ برای سلفی گروهی در فضای باز بایست.'
+    dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
+  }
   $('#emote').onclick=()=>{
     if(dialog.open||delivery.placing||emoteLocation()==null)return
-    show('حرکات نمایشی','<div class="emote-grid">'+Object.entries(emotes).map(([id,label])=>'<button type="button" data-emote="'+id+'">'+emoteIcon(id)+'<span>'+label+'</span></button>').join('')+'</div>','',null,'emotes')
+    show('حرکات نمایشی','<div class="emote-grid">'+Object.entries(emotes).map(([id,label])=>'<button type="button" data-emote="'+id+'">'+emoteIcon(id)+'<span>'+label+'</span></button>').join('')+'<button type="button" id="pairMenuOpen"><span>حرکت دونفره</span></button><button type="button" id="groupPhotoOpen"><span>عکس گروهی</span></button></div>','',null,'emotes')
+    $('#pairMenuOpen').onclick=()=>{dialog.close();pairMenu()}
+    $('#groupPhotoOpen').onclick=()=>{dialog.close();photo()}
     for(const button of dialog.querySelectorAll('[data-emote]'))button.onclick=()=>{
       dialog.close()
       const loc=emoteLocation()
@@ -1063,6 +1116,7 @@ if(hosted){
       jump=false
       pendingEmote=null
       pendingSnow=null
+      clearPair()
       packSnow(false)
       scope=current
       showNeighbors([])
@@ -1097,6 +1151,7 @@ if(hosted){
     jump=false
     pendingEmote=null
     pendingSnow=null
+    clearPair()
     packSnow(false)
     showNeighbors([])
   }
@@ -1118,10 +1173,12 @@ if(hosted){
     if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??'street')))pendingEmote=null
     const sentEmote=pendingEmote
     const sentSnow=outdoors?pendingSnow:null
+    if(pendingPair&&(pendingPair.loc!==current||Date.now()-pendingPair.started>10000))pendingPair=null
+    const sentPair=pendingPair
     const invisible=outdoors&&state?.mayorPowers?.invisible===true
     if(invisible)voice.stop()
     else if(location)voice.listen()
-    const packet=location?{...location,...voice.data(),chat:sent?.text||'',...(sent?{chatId:sent.id}:{}),jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{})}:{leave:true}
+    const packet=location?{...location,...voice.data(),chat:sent?.text||'',...(sent?{chatId:sent.id}:{}),jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{}),...(sentPair?{[sentPair.type]:sentPair.data}:{})}:{leave:true}
     jump=false
     try{
       const data=await api('presence',packet)
@@ -1144,6 +1201,8 @@ if(hosted){
           if(data.campSeat!==packet.campSeat)note('این صندلی پر شده؛ یه جای دیگه رو امتحان کن.')
         }else if(!wasSeated)note(ok?'کنار آتش خوش بگذره! برای بلند شدن حرکت کن.':'این جایگاه آزاد نیست یا از آن دور شدی.')
       }
+      if(sentPair&&pendingPair===sentPair&&data.pairAck?.id===sentPair.data.id){pendingPair=null;note(data.pairAck.ok?(sentPair.type==='pairInvite'?'درخواست ارسال شد.':data.pairAck.accepted?'درخواست پذیرفته شد.':'درخواست رد شد.'):'درخواست معتبر نیست یا دوستت از محدوده خارج شده.')}
+      updatePairUI(data)
       showNeighbors(data.players,data.taxis||[])
       voice.update(state.actor,data.players)
       if(outdoors)for(const player of data.players)for(const shot of player.snowballs||[]){
@@ -1179,6 +1238,7 @@ if(hosted){
     const invisible=current==='street'&&state?.mayorPowers?.invisible===true
     $('#social').hidden=current==null||delivery.placing||invisible
     $('#emote').hidden=emoteLocation()==null||delivery.placing||invisible
+    if(invisible||current==null)clearPair()
     snowButton.hidden=current!=='street'||delivery.placing||invisible
   },150)
   // Immediately publish phase changes; retain the normal heartbeat for motion.
@@ -1199,7 +1259,7 @@ if(hosted){
   // One request at a time; faster movement snapshots without piling up requests.
   setInterval(()=>{
     const pos=state&&presencePosition(state.home),moving=pos&&lastPosition&&(pos.home!==lastPosition.home||Math.hypot(pos.x-lastPosition.x,pos.z-lastPosition.z)>.15||Math.abs(pos.yaw-lastPosition.yaw)>.12||pos.taxi?.phase!==lastPosition.taxi?.phase)
-    const interval=chat||pendingEmote||pendingSnow||jump?450:moving?(transport?.ready()?700:900):1500
+    const interval=chat||pendingEmote||pendingSnow||pendingPair||jump?450:(moving||nearbyPeers.length)?(transport?.ready()?700:900):1500
     if(performance.now()-lastSent>=interval)presence()
   },250)
   window.addEventListener('online',()=>{transport?.reconnecting();if(!creating)sync();presence()})

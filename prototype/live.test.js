@@ -1826,3 +1826,31 @@ test('two-player gestures require an actual nearby visible invitation and recipi
   const far=updatePresence(rows,b,{...pos,x:35,pairReply:{id,from:101,accept:true}},1700)
   assert.equal(far.pairAck.ok,false)
 })
+
+test('live WebSocket server accepts only presence frames and returns authoritative status',async()=>{
+  const {createLiveServer}=await import('./api/live.js')
+  const {WebSocket}=await import('ws')
+  const {once}=await import('node:events')
+  const seen=[]
+  const server=createLiveServer(async(req,res)=>{seen.push(req.body);res.status(403).json({code:'TOWN_BLOCKED'})})
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  const ws=new WebSocket('ws://127.0.0.1:'+server.address().port+'/api/live',{origin:'https://yaldane.ir'})
+  try{
+    await once(ws,'open')
+    const result=once(ws,'message'),closed=once(ws,'close')
+    ws.send(JSON.stringify({id:1,key:crypto.randomUUID(),packet:{action:'mayorCommand',x:20,z:8,yaw:0}}))
+    const [data]=await result
+    assert.deepEqual(JSON.parse(data.toString()),{id:1,status:403,body:{code:'TOWN_BLOCKED'}})
+    assert.equal(seen[0].action,'presence')
+    await closed
+  }finally{ws.terminate();await new Promise(resolve=>server.close(resolve))}
+})
+test('paired gesture UI and group photo capture are wired without changing player location',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./ui.js'),/pairAccept.*replyPair\(true\)/)
+  assert.match(read('./ui.js'),/captureGroupPhoto\(state\)/)
+  assert.match(read('./room.js'),/canvas\.toBlob/)
+  assert.match(read('./room.js'),/finally\{camera\.position\.copy\(position\)/)
+  assert.match(read('./people.js'),/p\.pair\.kind==='hug'/)
+})

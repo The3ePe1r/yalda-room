@@ -1,5 +1,5 @@
 import {ticker} from './tehran.js'
-import {crowd} from './people.js'
+import {crowd,photoAvatar} from './people.js'
 import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
 import {details,paint,teaTime} from './winter.js'
@@ -799,6 +799,28 @@ resize()
 let serverOffset=0
 export function syncTime(ms){serverOffset=ms-Date.now()}
 const readClock=ticker(),displayTime=document.querySelector('#time')
+let photoJob=null
+export function captureGroupPhoto(person){
+  if(photoJob||paused()||document.hidden||delivery.placing)return Promise.reject(Error('ثبت عکس در این حالت ممکن نیست.'))
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{if(photoJob?.resolve===resolve){photoJob=null;reject(Error('ثبت عکس انجام نشد.'))}},3000)
+    photoJob={person,resolve,reject,timer}
+  })
+}
+function renderPhoto(job){
+  clearTimeout(job.timer);const position=camera.position.clone(),rotation=camera.rotation.clone()
+  let avatar=null,selfIncluded=false
+  try{
+    // Never move the real player or expose a private interior to the camera.
+    const yaw=rotation.y,x=position.x+Math.sin(yaw)*2.8,z=position.z+Math.cos(yaw)*2.8
+    if(position.z>=3.35&&position.y<2.1&&!seated()&&!camera.userData.taxiRide&&z>=3.35&&outdoorWalkable(x+offset,z)&&free(x,z)){
+      avatar=photoAvatar(scene,job.person);avatar.root.position.set(position.x,0,position.z);avatar.body.rotation.y=yaw
+      camera.position.set(x,position.y+.65,z);camera.rotation.set(-.12,yaw,0,'YXZ');camera.updateMatrixWorld();selfIncluded=true
+    }
+    drawWorld(prefs.quality)
+    canvas.toBlob(blob=>blob?job.resolve({blob,selfIncluded}):job.reject(Error('ساخت فایل عکس ناموفق بود.')),'image/png')
+  }catch(e){job.reject(e)}finally{camera.position.copy(position);camera.rotation.copy(rotation);camera.updateMatrixWorld();if(avatar)discard(avatar.root)}
+}
 let last=0
 let elapsed=0,painted=false
 window.addEventListener("resize",()=>painted=false)
@@ -835,6 +857,7 @@ renderer.setAnimationLoop(now=>{
   if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
   weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow)
   clock.value=still?0:ms*.001
-  drawWorld(prefs.quality)
+  if(photoJob){const job=photoJob;photoJob=null;renderPhoto(job)}
+  else drawWorld(prefs.quality)
   if(!tea.busy&&!table.busy)delivery.overlay(renderer)
 })

@@ -2,6 +2,7 @@ import http from 'node:http'
 import {WebSocketServer} from 'ws'
 import game from './game.js'
 
+export function createLiveServer(handler=game){
 const server=http.createServer((req,res)=>{res.writeHead(426,{'Cache-Control':'no-store'});res.end('WebSocket required')})
 const wss=new WebSocketServer({noServer:true,maxPayload:96*1024,perMessageDeflate:false})
 server.on('upgrade',(req,socket,head)=>{
@@ -28,11 +29,13 @@ wss.on('connection',ws=>{
     last=Date.now();busy=true;key=frame.key;clearTimeout(first)
     let status=200,body={}
     const reply={setHeader(){},status(code){status=code;return this},json(value){body=value;return this},end(){return this}}
-    try{await game({method:'POST',headers:{authorization:'Bearer '+key},body:{...frame.packet,action:'presence'}},reply)}
+    try{await handler({method:'POST',headers:{authorization:'Bearer '+key},body:{...frame.packet,action:'presence'}},reply)}
     catch{status=503;body={code:'STORAGE_UNAVAILABLE',retryable:true}}
     finally{busy=false}
     if(ws.readyState===1)ws.send(JSON.stringify({id:frame.id,status,body}))
     if(status===403)ws.close(1008)
   })
 })
-export default server
+return server
+}
+export default createLiveServer()

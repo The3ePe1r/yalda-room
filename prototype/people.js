@@ -103,6 +103,7 @@ function neighbor(scene,person,preview=false){
   return {root,body,head,label,look:validLook(person.look)?person.look:person.actor%5,name:person.name,mayor:!!person.mayor,limbs,phase:0,track:null}
 }
 
+export function photoAvatar(scene,person){return neighbor(scene,person,true)}
 export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0){
   const peers=new Map()
   // One bounded instanced draw for all visible remote breaths.
