@@ -49,7 +49,7 @@ function createStudio({onSlot,onItem}){
   relight(shell)
   const decor=new T.Group();scene.add(decor)
   const ray=new T.Raycaster(),point=new T.Vector3(),ndc=new T.Vector2()
-  let az=-.53,elevation=.83,zoom=1,items=[],selected=null,available=[],enabled=false,drag=null,thumbs=null,helper=null,scheduled=false
+  let az=-.53,elevation=.83,zoom=1,items=[],selected=null,available=[],activeZone=null,enabled=false,drag=null,thumbs=null,helper=null,scheduled=false
   const getSize=()=>({w:Math.max(1,stage.clientWidth),h:Math.max(1,stage.clientHeight)})
   function draw(){
     if(!enabled)return
@@ -65,7 +65,7 @@ function createStudio({onSlot,onItem}){
       const offset=item?(s.zone==='floor'?(item.kind==='lamp'||item.kind==='copperLamp'?1.68:1.03):s.zone==='wall'?.29:s.zone==='surface'?.36:.12):s.zone==='wall'?.04:s.zone==='surface'?.16:.13
       point.set(s.x,s.y+offset,s.z).project(camera)
       el.style.left=((point.x+1)*50)+'%';el.style.top=((1-point.y)*50)+'%'
-      el.hidden=Math.abs(point.x)>1.05||Math.abs(point.y)>1.05
+      el.hidden=Math.abs(point.x)>.96||Math.abs(point.y)>.96
     }
   }
   function queue(){if(!enabled||scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()})}
@@ -75,7 +75,7 @@ function createStudio({onSlot,onItem}){
       const item=items.find(p=>p.slot===s.id),valid=available.includes(s.id)
       if(!valid&&!item)continue
       // Only show occupied anchors for the current placement zone (and selected item).
-      if(item&&!valid&&selected&&item.id!==selected)continue
+      if(item&&!valid&&item.id!==selected&&s.zone!==activeZone)continue
       const b=document.createElement('button');b.type='button';b.dataset.slot=s.id;b.dataset.occupied=String(!!item)
       b.textContent=item?'•':'+';b.title=item?FURNITURE[item.kind].label:s.label
       b.setAttribute('aria-label',item?'انتخاب '+FURNITURE[item.kind].label:'قرار دادن در '+s.label)
@@ -83,8 +83,8 @@ function createStudio({onSlot,onItem}){
       b.onclick=()=>onSlot(s.id);markers.append(b)
     }
   }
-  function update(next,id,slots){
-    items=next;selected=id;available=slots
+  function update(next,id,slots,zone){
+    items=next;selected=id;available=slots;activeZone=zone
     if(helper){helper.removeFromParent();helper.geometry.dispose();helper.material.dispose();helper=null}
     renderHomeDecor(decor,items,true);relight(decor)
     const target=decor.children.find(o=>o.userData.itemId===selected)
@@ -151,7 +151,7 @@ export function installHomeEditor({getState,allowed,preview,save,committed,unloc
     else{const p={id:crypto.randomUUID(),kind,slot:id,rotation:0},next=validateItems([...draft,p]);if(next){selected=p.id;apply(next)}else message('یک جایگاه آزاد و سازگار انتخاب کن.')}
   }
   function renderCatalog(){
-    const category=filter.value||categories[0]
+    const category=filter.value||categories[0],scroll=cards.scrollTop
     cards.replaceChildren()
     for(const [key,f] of Object.entries(FURNITURE)){
       if(category!==categories[0]&&category!==f.category)continue
@@ -160,6 +160,7 @@ export function installHomeEditor({getState,allowed,preview,save,committed,unloc
       else{const icon=document.createElement('span');icon.className='home-model-placeholder';icon.style.setProperty('--model-color',f.color);icon.textContent='◆';b.append(icon)}
       const label=document.createElement('span');label.textContent=f.label;b.append(label);b.onclick=()=>chooseKind(key);cards.append(b)
     }
+    cards.scrollTop=scroll
   }
   function refresh(){
     let chosen=draft.find(p=>p.id===selected);if(!chosen)selected=null
@@ -177,10 +178,10 @@ export function installHomeEditor({getState,allowed,preview,save,committed,unloc
     }
     $('#homeRotate').disabled=!chosen||saving;$('#homeRemove').disabled=!chosen||saving;$('#homeDeselect').disabled=!chosen||saving
     $('#homeUndo').disabled=!history.length||saving;$('#homeRedo').disabled=!future.length||saving;$('#homeSave').disabled=saving;$('#homeReset').disabled=saving;$('#homeCancel').disabled=saving
-    renderCatalog();studio?.update(draft,selected,available);preview(draft)
+    renderCatalog();studio?.update(draft,selected,available,FURNITURE[chosen?.kind||kind].zone);preview(draft)
   }
   function apply(next){history.push(clone(draft));if(history.length>40)history.shift();future=[];draft=clone(next);message('پیش‌نمایش؛ تغییرات هنوز ذخیره نشده.');refresh()}
-  filter.onchange=()=>renderCatalog()
+  filter.onchange=()=>{cards.scrollTop=0;renderCatalog()}
   trigger.onclick=()=>{
     const state=getState();if(!state||!allowed()||document.querySelector('dialog[open]'))return
     const layout=readLayout(state.homeLayout)

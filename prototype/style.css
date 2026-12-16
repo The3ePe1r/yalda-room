@@ -841,3 +841,5 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #homeSlots button[data-valid=false]:not([aria-pressed=true]){opacity:.62}
 @media(max-width:600px) and (min-height:500px){.home-edit-workspace{grid-template-columns:1fr}#homeStage{height:clamp(230px,36dvh,380px)}#homeCatalog{grid-template-columns:repeat(3,minmax(0,1fr));max-height:170px}.home-edit-footer{flex-wrap:wrap;position:sticky;bottom:0;background:#20192c}.home-edit-footer #homeEditStatus{order:3;flex-basis:100%}.home-edit-footer #homeSave{margin-inline-start:auto}}
 @media(max-height:500px) and (min-width:600px){#homeEditor .home-editor{padding:6px 9px;gap:4px}#homeEditor .home-edit-header{padding-bottom:3px}#homeStage{height:clamp(145px,44dvh,230px)}#homeCatalog{max-height:42dvh;grid-template-columns:repeat(3,minmax(0,1fr))}#homeCatalog button{min-height:66px;font-size:10px}#homeCatalog img{height:44px}.home-edit-footer #homeSave{min-height:38px}.home-edit-footer{padding-top:4px}.home-selection{padding:3px 0}}
+
+#homeMarkers button[hidden],#homeStage[hidden]{display:none!important}
