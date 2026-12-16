@@ -1908,3 +1908,42 @@ test('photo mode refuses a view too close to the avatar and does not raycast eve
  assert.match(r,/if\(pose\.distance>=1\.15\)Object\.assign\(photoSession/)
  assert.match(r,/const pose=session\.pose/)
 })
+
+import {validateItems,moveItem,removeItem,readLayout,floorBounds} from './home-layout.js'
+test('home customization owner only, persistent and guest readable without leaking private layout',()=>{
+  const world=[],now=1000
+  const call=(hash,action,input={},insideOwn=false)=>change(world,hash,action,input,false,now,{insideOwn})?.data
+  const owner=call('layout-owner','join',{name:'آوا'}),guest=call('layout-guest','join',{name:'کیان'})
+  const items=[{id:'t',kind:'table',slot:'back-right',rotation:0},{id:'p',kind:'pomegranate',slot:'top-back-right',rotation:0}]
+  const request={home:owner.actor,revision:0,items}
+  assert.equal(call('layout-guest','saveHomeLayout',request,true),undefined)
+  assert.equal(call('layout-owner','saveHomeLayout',request,false),undefined)
+  const before=structuredClone(world[0])
+  assert.equal(call('layout-owner','saveHomeLayout',request,true).layout.revision,1)
+  const {homeLayout,...rest}=world[0];assert.deepEqual(rest,before)
+  assert.deepEqual(call('layout-owner','state').homeLayout.items,items)
+  assert.equal(call('layout-guest','state').homeLayout.items.length,0)
+  assert.equal(call('layout-guest','state',{home:owner.actor,enter:true}).error,'در خانه بسته است.')
+  call('layout-owner','doorState',{open:true})
+  assert.deepEqual(call('layout-guest','state',{home:owner.actor,enter:true}).homeLayout.items,items)
+  assert.equal(call('layout-guest','saveHomeLayout',{...request,home:guest.actor},true),undefined)
+  const restored=JSON.parse(JSON.stringify(world))
+  assert.deepEqual(change(restored,'layout-owner','state',{},false,now).data.homeLayout.items,items)
+  assert.equal(call('layout-owner','saveHomeLayout',request,true).code,'LAYOUT_CONFLICT')
+  assert.equal(world[0].homeLayout.revision,1)
+})
+test('home placement rejects arbitrary coordinates, occupied or unsupported slots; move and removal preserve table dependencies',()=>{
+  const table={id:'t',kind:'table',slot:'back-right',rotation:0}
+  const decor={id:'d',kind:'lantern',slot:'top-back-right',rotation:0}
+  assert.equal(validateItems([{...table,slot:'outside'}]),null)
+  assert.equal(validateItems([{...table,rotation:9}]),null)
+  assert.equal(validateItems([table,{...table,id:'t2'}]),null)
+  assert.equal(validateItems([decor]),null)
+  assert.equal(validateItems([{...table,kind:'__proto__'}]),null)
+  assert.deepEqual(validateItems([table,decor]),[table,decor])
+  const moved=moveItem([table,decor],'t','front-right')
+  assert.equal(moved[1].slot,'top-front-right')
+  assert.equal(removeItem(moved,'t').length,0)
+  assert.deepEqual(readLayout(null),{version:1,revision:0,items:[]})
+  assert.equal(floorBounds(moved).length,1)
+})

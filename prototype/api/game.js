@@ -1,4 +1,5 @@
 import {updatePresence} from '../presence.js'
+import {readLayout,saveLayout} from '../home-layout.js'
 import {validLook} from '../appearance.js'
 import {get,put} from '@vercel/blob'
 import {createHash,randomUUID} from 'node:crypto'
@@ -83,7 +84,7 @@ function expireDoors(world,now){
   return changed
 }
 
-export function change(world,hash,action,input,ready,now=Date.now()){
+export function change(world,hash,action,input,ready,now=Date.now(),context={}){
   let player=world.find(p=>p.hash===hash),fresh=false
   const blocked=playerBlock(player,now)
   if(blocked)return {save:false,data:blocked}
@@ -116,6 +117,11 @@ export function change(world,hash,action,input,ready,now=Date.now()){
   if(!player)return
   const {actor,inbox,sent,mine}=player
   const result=(data={ok:true},save=true)=>({data,save:save||expired})
+  if(action==='saveHomeLayout'){
+    const saved=saveLayout(player,input,context.insideOwn)
+    if(!saved)return undefined
+    return result(saved,!saved.error)
+  }
   if(action==='doorHeartbeat'){
     const renewed=player.doorOpen&&input.visible===true
     if(renewed)player.doorUntil=now+doorLeaseMs
@@ -155,7 +161,7 @@ export function change(world,hash,action,input,ready,now=Date.now()){
       ...(publicTown(world,now)?{town:publicTown(world,now)}:{}),
       ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers),mayorRevision:mayorPrivate(world,player,now).revision}:{}),
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
-      inbox:visible,doors,decor,doorOpen:!!host.doorOpen
+      inbox:visible,doors,decor,homeLayout:readLayout(host.homeLayout),doorOpen:!!host.doorOpen
     },fresh||entered||!!renewed)
   }
   const {id,gift,body,design,to,slot,theme}=input
@@ -270,6 +276,19 @@ export function createHandler({read=get,write=put,wait=delay}={}){
         if(!allowed)return res.status(403).end()
       }
     }
+    // Require a recent authenticated indoor presence, not a client edit flag.
+    let indoorActor=null
+    if(input.action==='saveHomeLayout'){
+      const accounts=await read(key,{access:'private',useCache:false})
+      const world=accounts?await new Response(accounts.stream).json():[]
+      const account=world.find(p=>p.hash===hash&&p.personal)
+      if(!account||account.actor!==input.home||account.visitingHome!=null)return res.status(403).json({code:'LAYOUT_FORBIDDEN'})
+      const f=await read('street-presence-v1.json',{access:'private',useCache:false})
+      const rows=f?await new Response(f.stream).json():[]
+      const now=Date.now()
+      if(!rows.some(p=>p.actor===account.actor&&p.home===account.actor&&p.at<=now&&now-p.at<12000&&Math.abs(p.x)<4.1&&p.z>=-2.26&&p.z<2.72))return res.status(403).json({code:'LAYOUT_FORBIDDEN'})
+      indoorActor=account.actor
+    }
     const path=player?'street-presence-v1.json':key
     for(let n=0;n<8;n++){
       const file=await read(path,{access:'private',useCache:false})
@@ -277,7 +296,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const now=Date.now()
       const nearby=player&&updatePresence(world,player,input,now)
       const result=player?(nearby&&{save:nearby.save,data:{players:nearby.players,taxis:nearby.taxis,...(nearby.chatAck?{chatAck:nearby.chatAck}:{}),...(nearby.pairAck?{pairAck:nearby.pairAck}:{}),...(nearby.selfPair?{selfPair:nearby.selfPair}:{}),...(input.campSeat!=null?{campSeat:nearby.campSeat}: {})}}):
-        change(world,hash,input.action,input,now>=release,now)
+        change(world,hash,input.action,input,now>=release,now,{insideOwn:indoorActor!==null&&indoorActor===input.home})
       if(!result)return res.status(input.action==='mayorStatus'||input.action==='mayorCommand'?403:409).json({})
       if(result.data.code==='TOWN_BLOCKED')return res.status(403).json(result.data)
       if(input.action==='mayorStatus'&&input.map!==false){

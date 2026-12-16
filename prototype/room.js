@@ -9,6 +9,8 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
+import {readLayout,floorBounds} from './home-layout.js'
+import {renderHomeDecor} from './home-decor.js'
 import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS,taxiPreview} from './city.js'
@@ -119,6 +121,17 @@ function solid(x,z,w,d){obstacles.push([x,z,w/2+.19,d/2+.19])}
 const interior=group(0,0,0)
 furnish(interior,solid)
 const roomDecor=group(0,0,0)
+const customDecor=group(0,0,0)
+let committedDecor=[],draftDecor=null,customBounds=[]
+export function canEditHome(){return !!layout&&layout.homeAt===layout.origin&&Math.abs(camera.position.x)<4.09&&camera.position.z>=-2.26&&camera.position.z<2.72&&!seated()&&!table.busy&&!tea.busy&&!delivery.placing&&!camera.userData.taxiRide&&!photoSession&&!paused()&&!document.hidden}
+export function previewHomeDecor(items){draftDecor=items;renderHomeDecor(customDecor,items??committedDecor);painted=false}
+function applyHomeDecor(data){
+  committedDecor=readLayout(data.homeLayout).items
+  customBounds=floorBounds(committedDecor)
+  if(data.home!==data.actor)draftDecor=null
+  renderHomeDecor(customDecor,draftDecor??committedDecor)
+}
+function customBlocked(x,z){return z<2.72&&customBounds.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d&&!(Math.abs(camera.position.x-a)<w&&Math.abs(camera.position.z-b)<d&&Math.hypot(x-a,z-b)>Math.hypot(camera.position.x-a,camera.position.z-b)))}
 export const life=details(roomDecor)
 solid(-1.8,-.71,1,.62)
 export const table=feast(roomDecor,camera,solid)
@@ -651,6 +664,7 @@ export function update(data){
   setMayorState(data)
   const previousRoom=layout?.homeAt
   neighborhood(data)
+  applyHomeDecor(data)
   if(wasOpen&&!doorOpen&&previousRoom===layout.homeAt&&!seated()){
     const retreat=retreatFromClosedDoor(camera.position.x,camera.position.z)
     if(retreat)camera.position.set(retreat.x,1.59,retreat.z)
@@ -755,6 +769,7 @@ function free(x,z,mayorMove=false){
   // Only the active room's open doorway qualifies; guest authorization is unchanged.
   if(doorwayPassage(x,z,passage))return true
   if(passage && Math.abs(x+.9)<.24 && z>2.8 && z<5)return false
+  if(customBlocked(x,z))return false
   return !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d)
 }
 const taxi=taxiController(scene,camera,()=>offset,free,message=>document.dispatchEvent(new CustomEvent('taxiNote',{detail:message})),name=>document.dispatchEvent(new CustomEvent('gameSound',{detail:name})))
@@ -813,7 +828,7 @@ function photoAllowed(anchor,p){
   else if(Math.abs(p.x)>4.02||p.z< -2.05||p.z>3.1)return false
   // Do not orbit through walls/furniture. An obstacle already containing the
   // subject (e.g. a seat) is ignored so the camera can move away from it.
-  return !obstacles.some(([x,z,w,d])=>Math.abs(p.x-x)<w+.08&&Math.abs(p.z-z)<d+.08&&!(Math.abs(anchor.x-x)<w&&Math.abs(anchor.z-z)<d))
+  return ![...obstacles,...customBounds].some(([x,z,w,d])=>Math.abs(p.x-x)<w+.08&&Math.abs(p.z-z)<d+.08&&!(Math.abs(anchor.x-x)<w&&Math.abs(anchor.z-z)<d))
 }
 export function beginGroupPhoto(person){
   if(photoSession||!layout||paused()||document.hidden||delivery.placing||camera.userData.taxiRide||table.busy||tea.busy)return null

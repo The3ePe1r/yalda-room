@@ -14,6 +14,8 @@ import {readChatHistory,saveChatHistory,mergeChatHistory} from './chat-history.j
 import {mayorPanel} from './mayor-panel.js'
 import {presenceTransport} from './live-connection.js'
 import {PAIR_KINDS,pairNearby} from './pair-actions.js'
+import {canEditHome,previewHomeDecor} from './room.js'
+import {installHomeEditor} from './home-editor.js'
 const $=s=>document.querySelector(s)
 function fitVisibleViewport(){
   const viewport=window.visualViewport
@@ -700,6 +702,7 @@ ownDoorButton.onclick=()=>{if(ownDoorAccess()&&state?.actor===Number(state.home?
 setInterval(refreshOwnDoor,200)
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
+installHomeEditor({getState:()=>state,allowed:()=>hosted&&!!state&&state.home===state.actor&&canEditHome(),preview:previewHomeDecor,save:async input=>{civicRevision++;try{return await api('saveHomeLayout',input)}finally{civicRevision++}},committed:layout=>{if(state&&state.home===state.actor){state={...state,homeLayout:layout};update(state)}},unlock:unlockForUI,lock,note})
 await sync()
 setInterval(()=>{if(!document.hidden&&!creating)sync()},hosted?6000:1100)
 if(hosted){
