@@ -1,11 +1,11 @@
 import {shelfVolumes} from './library-books.js'
 import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,COMMUNITY_SIDE_SCREENS,COMMUNITY_ROOF_TABLES,COMMUNITY_ROOF_POSTS,communityFloorHeight} from './community.js'
 import {build,group,lamp,jewel,vase,arch,wood,dark,gold,cream,red,blue,snow} from './models.js'
-const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#82434d'
+const stone='#6b5c70',ivory='#bf7660',teal='#116477',jade='#3a7773',brick='#bf7660'
 // Shallow exterior relief only: no new objects enter the existing door corridor,
 // interior, or roof deck. Local X is relative to COMMUNITY.x.
 export function pomegranateFacade(b){
-  const sandstone='#a9563c',shadow='#3b2030',brick='#975044',mortar='#64323c',tile='#136e75',navy='#253451',gold='#e49548'
+  const sandstone='#ae695c',shadow='#3b2030',brick='#bf7660',mortar='#ae695c',tile='#116477',navy='#253451',gold='#e49548'
   const face=(axis,side,plane)=>(u,y,n,w,h,d,c)=>axis===0?b(u,y,plane+side*n,w,h,d,c):b(plane+side*n,y,u,d,h,w,c)
   const front=face(0,-1,15.84),rear=face(0,1,29.10),sides=[face(1,-1,-17.04),face(1,1,17.04)]
   const masonry=(draw,u,y,w,h)=>{
@@ -13,7 +13,7 @@ export function pomegranateFacade(b){
     const rows=Math.floor(h/.32),cols=Math.ceil(w/.92)
     for(let j=0;j<rows;j++)for(let k=0;k<cols+1;k++){
       const left=Math.max(-w/2,-w/2+(k-(j%2)*.5)*w/cols),right=Math.min(w/2,-w/2+(k+1-(j%2)*.5)*w/cols)
-      if(right-left>.04)draw(u+(left+right)/2,y+.16+j*.32,.085,right-left-.025,.295,.035,[brick,'#a45b48','#91483e','#a65e49'][(j*7+k*3)%4])
+      if(right-left>.04)draw(u+(left+right)/2,y+.16+j*.32,.085,right-left-.025,.295,.035,[brick,'#bc775c','#bf7660','#a96452'][(j*7+k*3)%4])
     }
   }
   const column=(draw,u,y,w=.62)=>{
@@ -41,7 +41,7 @@ export function pomegranateFacade(b){
     }
     draw(u,y+h*.42,.31,w-.24,h*.80,.12,sandstone)
     draw(u,y+h*.42,.39,w-.48,h*.72,.08,navy)
-    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#e6a759','#aa2138','#e8bd79','#136e75'][(i+j*3)%4])
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#ffc368','!#ffc368','#e8bd79','#246b72'][(i+j*3)%4])
     for(let i=0;i<4;i++)for(let j=0;j<3;j++){
       draw(u+(i-1.5)*(w-.60)/4,y+.23+j*h*.22,.47,.035,h*.18,.035,shadow)
     }
