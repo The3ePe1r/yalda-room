@@ -90,13 +90,16 @@ export function courtyard(p){
       bench.userData.action='campSeat:'+slots[0].id
       bench.userData.seatIds=slots.map(q=>q.id)
       build(bench,board=>{
-        for(let j=-2;j<=2;j++)board(0,.52,j*.18,2.065,.12,.17,wood)
         for(const z of [-.454,.454]){
-          board(0,.448,z,2.065,.072,.061,blue)
+          board(0,.448,z,1.95,.072,.061,blue)
           for(let j=-6;j<=6;j++)board(.149*j,.453,z*1.07,.041,.041,.018,gold,.785)
         }
-        for(const x of [-.83,.83])board(x,.28,0,.11,.53,.88,dark)
-        for(const x of [-.95,.95])board(x,.591,0,.13,.035,.92,snow)
+        for(const t of [-1,1]){
+          board(t*.879,.591,0,.215,.035,.92,snow)
+          board(t*.797,.154,0,.211,.091,.866,wood)
+        }
+        for(let j=-2;j<=2;j++)board(0,.52,j*.18,1.98,.12,.17,wood)
+        for(const x of [-.79,.79])board(x,.28,0,.14,.53,.88,dark)
       })
       vase(b,s*5.2,.07,2,.4)
     }

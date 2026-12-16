@@ -656,7 +656,7 @@ export function landscape(scene,offset,solid,vents){
     cornerShop(group(land,20+s*10,0,16.56,-s*Math.PI/2),s)
     solid(20+s*9.91-offset,16.56,2.98,8)
     for(const x of [s*8.46,s*10])solid(20+x-offset,12.67,.4,.35)
-    solid(20+s*6-offset,14,2.07,.95)
+    solid(20+s*6-offset,14,2,.95)
     solid(20+s*5.2-offset,16,.85,.85)
     for(const z of [10,18])solid(20+s*7-offset,z,.23,.23)
   }
