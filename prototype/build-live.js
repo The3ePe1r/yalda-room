@@ -1,6 +1,6 @@
 import {mkdirSync,copyFileSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
-for(const file of ['release-update','chat-history','pwa','voice','tehran','people','street','city','taxi','controls','effects','feast','house','lighting','magic','models','room','sounds','camp-music','ui','village','winter'].map(f=>f+'.js').concat(['app.webmanifest','index.html','logo.svg','style.css','sw.js','refresh.html','install.html']))copyFileSync(file,'dist/'+file)
+for(const file of ['release-update','chat-history','mayor-panel','pwa','voice','tehran','people','street','city','taxi','controls','effects','feast','house','lighting','magic','models','room','sounds','camp-music','ui','village','winter'].map(f=>f+'.js').concat(['app.webmanifest','index.html','logo.svg','style.css','sw.js','refresh.html','install.html']))copyFileSync(file,'dist/'+file)
 for(const name of ['core','module'])copyFileSync('node_modules/three/build/three.'+name+'.js','dist/three.'+name+'.js')
 for(const name of ['body','title'])copyFileSync('fonts/'+name+'.woff2','dist/'+(name==='body'?'font':'title')+'.woff2')
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -34,5 +34,5 @@ for(const name of ['index.html','install.html']){
   writeFileSync(path,stamp(stamp(source,/(src="\/|href="\/)([\w.-]+\.(?:js|css))(")/g),/(url\(\/)([\w.-]+\.woff2)(\))/g).replaceAll('__YALDANE_REVISION__',revision).replaceAll('__YALDANE_RELEASE__',revision.slice(0,8)))
 }
 writeFileSync('dist/sw.js',readFileSync('dist/sw.js','utf8').replace('__YALDANE_BUILD__',revision))
-writeFileSync('dist/release.json',JSON.stringify({revision,edition:'camp-furniture-polish',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
+writeFileSync('dist/release.json',JSON.stringify({revision,edition:'mayor-panel',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
 if(!readFileSync('dist/index.html','utf8').includes('/ui.js?v='+revision)||!readFileSync('dist/ui.js','utf8').includes('./room.js?v='+revision))throw Error('Versioned module graph was not built')

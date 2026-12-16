@@ -61,7 +61,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
   <rect width="18" height="8" x="3" y="10" rx="2" />
   <path d="M5 18v2" />
   <path d="M19 18v2" />
-</svg><span class="taxi-label">تاکسی</span></button><button id="pause" aria-label="مکث" title="مکث · Esc">مکث</button></header>
+</svg><span class="taxi-label">تاکسی</span></button><button id="mayorOpen" type="button" hidden aria-label="پنل شهرداری" title="پنل شهرداری">♛ <b>شهردار</b></button><button id="pause" aria-label="مکث" title="مکث · Esc">مکث</button></header>
 <aside></aside>
 <div id="social" hidden><button id="chat" aria-label="باز کردن گفت‌وگو" title="گفت‌وگو · T"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 10h7M9 14h5"/></svg> چت <small id="chatUnread" hidden>۰</small></button><button id="voice" aria-pressed="false">میکروفن · V</button><progress id="micLevel" max="1" value="0" hidden aria-label="شدت صدای ورودی میکروفون"></progress></div><button id="emote" hidden aria-label="حرکات نمایشی" title="حرکات نمایشی · B"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.8 3.9a8.5 8.5 0 1 0 4.3 7.5"/><path d="M7.6 13.2c1 1.8 2.5 2.7 4.3 2.7 1.7 0 3.2-.9 4.2-2.7"/><path d="M8.5 9.5h.01m6.7 0h.01" stroke-width="2.4"/><path d="M19 2.5v6m-3-3h6"/></svg></button><button id="snowball" hidden aria-pressed="false" aria-label="برداشتن برف" title="برف‌بازی · F"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4.5l3 3 3-3M9 19.5l3-3 3 3M4.4 10.5l4.1-1.1-1.1-4.1M19.6 13.5l-4.1 1.1 1.1 4.1M4.4 13.5l4.1 1.1-1.1 4.1M19.6 10.5l-4.1-1.1 1.1-4.1"/></svg></button><div id="feed" aria-live="polite"></div><button id="jump" aria-label="پرش" title="Space">↥</button>
 <span id="note" role="status"></span>
@@ -84,11 +84,13 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     <p id="gateStatus" role="status" aria-live="polite"></p>
   </article>
 </section>
+<div id="townNotice" role="status" hidden><div id="townNoticeText"></div><button id="townNoticeClose" type="button" aria-label="بستن اعلان">×</button></div>
+<button id="squareMusicListen" type="button" hidden>موسیقی میدان</button>
 <main id="menu">
   <article>
     <div class="brand"><img src="/logo.svg" alt="" width="90" height="90"><div><div class="crest">کـوچـهٔ انـار</div>
     <h1 id="headline">یلدانه</h1></div></div><div class="weave"></div>
-    <div id="releaseLabel" dir="ltr">YALDANE · __YALDANE_RELEASE__</div><div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div>
+    <div id="releaseLabel" dir="ltr">YALDANE · __YALDANE_RELEASE__</div><div id="welcome">برف می‌باره، کرسی گرمه و آسمون منتظر نامه‌هاست.</div><p id="townWelcome" hidden></p><p id="townBlock" role="alert" hidden></p>
     <div id="account" hidden>
       <div class="modes">
         <button id="newHome" aria-pressed="true" aria-controls="createPane">خانهٔ من</button>
@@ -168,7 +170,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
       <p id="playersStatus" role="status">در حال دریافت فهرست…</p>
       <small class="players-hint">آنلاین یعنی در حال بازی؛ بازیکنانی که در منوی مکث هستند بعد از خروج از صحنه آنلاین محسوب نمی‌شوند.</small>
     </details>
-    <details id="settings"><summary>تنظیمات بازی</summary>
+    <details id="settings"><summary>تنظیمات بازی</summary><button id="mayorMenuOpen" type="button" hidden>♛ پنل شهرداری</button>
       <button type="button" id="fullscreen" hidden>تمام‌صفحه</button>
       <p id="screenHelp" role="status" hidden></p>
       <button type="button" id="installPwa" hidden>نصب یلدانه روی دستگاه</button>
@@ -229,6 +231,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     <form id="chatForm"><div class="chat-compose"><textarea id="chatInput" name="message" rows="1" maxlength="140" placeholder="یه پیام بنویس…" aria-label="متن پیام" autocomplete="off" dir="auto" enterkeyhint="send"></textarea><button id="chatSend" type="submit" class="primary" disabled>ارسال</button></div><div class="chat-composer-info"><small id="chatStatus" role="status">پیام رو فقط بازیکن‌های نزدیک می‌بینن.</small><small id="chatCount">۰ / ۱۴۰</small></div></form>
   </div>
 </dialog>
+<dialog id="mayorPanel" aria-labelledby="mayorTitle" dir="rtl"></dialog>
 <dialog id="taxiPhone" aria-labelledby="taxiPhoneTitle">
   <div class="taxi-shell">
     <div class="phone-heading">

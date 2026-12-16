@@ -4,11 +4,12 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {CAMPS} from './city.js'
 import {readChatHistory,saveChatHistory,mergeChatHistory} from './chat-history.js'
+import {mayorPanel} from './mayor-panel.js'
 const $=s=>document.querySelector(s)
 function fitVisibleViewport(){
   const viewport=window.visualViewport
@@ -30,11 +31,14 @@ function note(msg){
 // Temporarily disable all foley while preserving music and voice.
 const audio=createPlayer(()=>false)
 const music=createCampMusic()
+const squareMusic=createCampMusic()
+let squareListen=false,squareLoading=false,dismissedTownNotice=''
+function stopSquareMusic(){squareListen=false;squareMusic.stop()}
 const play=()=>{}
 for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,audio.unlock,true)
 document.addEventListener('gameSound',e=>play(e.detail))
-document.addEventListener('quiet',()=>{audio.stop();music.stop()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden)music.stop()})
+document.addEventListener('quiet',()=>{audio.stop();music.stop();stopSquareMusic()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){music.stop();stopSquareMusic()}})
 setInterval(()=>{if(music.current){const p=outsidePosition();if(!p||!campWalkable(p.x,p.z)||!prefs.sound)music.stop()}},500)
 dialog.addEventListener('close',()=>{if(!delivery.placing)lock()})
 $('#bag').onclick=()=>use('inventory')
@@ -58,10 +62,11 @@ async function api(action,data={},override){
   if(hosted){
     let key
     try{key=override||await deviceToken()}catch{throw Error('برای ورود، ذخیره‌سازی مرورگر را فعال کن.')}
-    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action}),...(action==='presence'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(6500)}:{})})
+    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action}),...((action==='presence'||action.startsWith('mayor'))&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(action==='presence'?6500:12000)}:{})})
     if(!r.ok){
       const detail=await r.json().catch(()=>({}))
-      const error=new Error(r.status===409?'درخواست پذیرفته نشد. نام، کلید یا اجازهٔ ورود رو بررسی کن.':'ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
+      if(detail.code==='TOWN_BLOCKED')handleTownBlock(detail)
+      const error=new Error(detail.code==='TOWN_BLOCKED'?'ورود موقتاً محدود شده.':action.startsWith('mayor')&&r.status===403?'دسترسی مجاز نیست یا عملیات معتبر نیست.':r.status===409?'درخواست پذیرفته نشد. نام، کلید یا اجازهٔ ورود رو بررسی کن.':'ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
       error.status=r.status
       error.detail=detail
       throw error
@@ -291,6 +296,54 @@ if(hosted){
     }
   }
 }
+function handleTownBlock(detail){
+  if(!state&&$('#townBlock').dataset.until===String(detail.until))return
+  state=null;activeHome=null;held=false
+  setMayorState(null);showNeighbors([])
+  document.dispatchEvent(new Event('quiet'))
+  for(const d of document.querySelectorAll('dialog[open]'))d.close()
+  document.exitPointerLock?.()
+  $('#menu').hidden=false
+  $('#start').disabled=true;$('#account').hidden=true
+  $('#mayorOpen').hidden=$('#mayorMenuOpen').hidden=true
+  $('#townBlock').hidden=false;$('#townBlock').dataset.until=String(detail.until)
+  $('#townBlock').textContent=(detail.kind==='ban'?'حساب موقتاً محدود شده.':'از جلسه خارج شدی.')+' تا '+new Date(detail.until).toLocaleString('fa-IR')+' · '+(detail.reason||'')
+  $('#welcome').textContent='بعد از پایان محدودیت می‌تونی دوباره وارد بشی.'
+}
+function updateTownUI(){
+  if(!state)return
+  const t=state.town,mayor=hosted&&state.mayor===true
+  $('#mayorOpen').hidden=$('#mayorMenuOpen').hidden=!mayor
+  document.body.classList.toggle('is-mayor',mayor)
+  $('#townWelcome').hidden=!t?.welcome;$('#townWelcome').textContent=t?.welcome||''
+  const announcement=t?.notice?.until>Date.now()?t.notice:null,event=t?.event?.until>Date.now()?t.event:null
+  const id=(announcement?.id||'')+':'+(event?.id||'')
+  const banner=$('#townNotice'),message=$('#townNoticeText')
+  banner.hidden=(!announcement&&!event)||dismissedTownNotice===id
+  if(!banner.hidden){const value=[announcement?'اعلان شهرداری: '+announcement.text:'',event?(event.kind==='festival'?'جشن انار در میدان برپاست!':'آتش‌بازی در میدان انار!'):''].filter(Boolean).join(' · ');if(message.textContent!==value)message.textContent=value}
+  $('#townNoticeClose').onclick=()=>{dismissedTownNotice=id;banner.hidden=true}
+}
+const civicPanel=mayorPanel({api,eligible:()=>hosted&&state?.mayor===true,teleport:async(x,z)=>{
+  if(state?.home!==state?.actor){await leaveVisit();if(state?.home!==state?.actor)return false}
+  const ok=mayorTeleport(x,z)
+  if(ok&&!$('#menu').hidden)$('#start').click()
+  return ok
+},refreshState:sync,unlock:unlockForUI,lock,titles,notify:note,callTaxi:()=>{
+  if(!$('#menu').hidden)$('#start').click()
+  $('#taxiPhoneButton').click()
+}})
+$('#mayorOpen').onclick=$('#mayorMenuOpen').onclick=()=>civicPanel.open()
+async function updateSquareMusic(){
+  const p=state&&outsidePosition(),t=state?.town
+  const available=!!(p&&Math.hypot(p.x-20,p.z-12)<13&&t?.music&&prefs.sound&&!document.hidden)
+  $('#squareMusicListen').hidden=!available
+  if(!available){if(squareListen||squareMusic.current)stopSquareMusic();return}
+  squareMusic.setVolume((t.musicVolume??45)/100)
+  $('#squareMusicListen').textContent=squareListen?'توقف موسیقی میدان':'موسیقی میدان'
+  if(squareListen&&squareMusic.current!==t.music&&!squareLoading){squareLoading=true;try{if(!await squareMusic.play(t.music))stopSquareMusic()}catch{stopSquareMusic()}finally{squareLoading=false}}
+}
+$('#squareMusicListen').onclick=()=>{if(squareListen)stopSquareMusic();else squareListen=true;updateSquareMusic()}
+setInterval(updateSquareMusic,700)
 async function sync(){
   if(loading||doorSaving||visitChanging)return
   loading=true
@@ -300,6 +353,7 @@ async function sync(){
     const next=await api(hosted&&!state?'join':'state',{...(state?{home:activeHome??state.actor}:{}),...(hosted?{visible:!document.hidden}:{})})
     if(requested!==activeHome||revision!==doorRevision||doorSaving)return
     if(next.serverTime){syncTime(next.serverTime);delete next.serverTime}
+    $('#townBlock').hidden=true;delete $('#townBlock').dataset.until
     if(next.setup){
       if(state&&next.renameRequired){location.reload();return}
       creating=true
@@ -314,7 +368,7 @@ async function sync(){
       return
     }
     if(!activeHome)activeHome=next.home??next.actor
-    if(JSON.stringify(next)===JSON.stringify(state)){renderVisitControls();return}
+    if(JSON.stringify(next)===JSON.stringify(state)){renderVisitControls();updateTownUI();return}
     if(!state){
       $('#account').hidden=true
       $('#start').hidden=$('#copyPlate').hidden=false
@@ -337,8 +391,8 @@ async function sync(){
     else if(next.inbox.length>state.inbox.length){play('arrival');note('بسته توی صندوقه و نامه داره ستاره می‌شه!')}
     state=next
     $('#name').textContent=state.homes[state.actor]
-    $('#plate').textContent='پلاک '+state.actor.toLocaleString('fa')
-    update(state);inventory();renderVisitControls()
+    $('#plate').textContent=(state.mayor?'شهردار · ':'')+'پلاک '+state.actor.toLocaleString('fa')
+    update(state);inventory();renderVisitControls();updateTownUI()
   }catch(err){
     if(revision!==doorRevision||doorSaving)return
     console.error(err.message)
@@ -354,7 +408,7 @@ async function sync(){
         note('اجازهٔ ورود به خانهٔ '+(state.homes[former]||'دوستت')+' پایان یافت.')
       }catch{}
     }
-    if(!state)$('#welcome').textContent=hosted?err.message:'با لینک کامل ترمینال وارد شو'
+    if(!state&&err.detail?.code!=='TOWN_BLOCKED')$('#welcome').textContent=hosted?err.message:'با لینک کامل ترمینال وارد شو'
   }
   finally{loading=false}
 }
@@ -392,6 +446,7 @@ async function use(kind){
     return note(state.doors?.[target]?'از در باز عبور کن.':'در خانه بسته است.')
   }
   if(type==='walkLeave')return leaveVisit(true)
+  if(type==='mayorOffice'){if(state.mayor)civicPanel.open();else note('دفتر شهردار کوچهٔ انار');return}
   if(type==='campSeat'){
     const isNew=id.startsWith('yalda-')
     if((hosted||isNew)&&requestCampSeat(id)){
@@ -967,7 +1022,9 @@ if(hosted){
     if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??'street')))pendingEmote=null
     const sentEmote=pendingEmote
     const sentSnow=outdoors?pendingSnow:null
-    if(location)voice.listen()
+    const invisible=outdoors&&state?.mayorPowers?.invisible===true
+    if(invisible)voice.stop()
+    else if(location)voice.listen()
     const packet=location?{...location,...voice.data(),chat:sent?.text||'',...(sent?{chatId:sent.id}:{}),jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{})}:{leave:true}
     jump=false
     try{
@@ -1014,15 +1071,16 @@ if(hosted){
         else updateComposer('در حال تلاش دوباره برای ارسال…')
       }
       if(sentSnow&&pendingSnow===sentSnow){pendingSnow=null;note('پرتاب برای بقیه تأیید نشد.')}
-      if(err.status===403&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
+      if(err.status===403&&state&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
       if(Date.now()-last>12000&&!chat){cancelUnconfirmedCampSeat();clearStreet()}
     }finally{busy=false}
   }
   setInterval(()=>{
     const current=refreshScope()
-    $('#social').hidden=current==null||delivery.placing
-    $('#emote').hidden=emoteLocation()==null||delivery.placing
-    snowButton.hidden=current!=='street'||delivery.placing
+    const invisible=current==='street'&&state?.mayorPowers?.invisible===true
+    $('#social').hidden=current==null||delivery.placing||invisible
+    $('#emote').hidden=emoteLocation()==null||delivery.placing||invisible
+    snowButton.hidden=current!=='street'||delivery.placing||invisible
   },150)
   // Immediately publish phase changes; retain the normal heartbeat for motion.
   let taxiDirty=false,taxiTimer=null
