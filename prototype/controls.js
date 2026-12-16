@@ -255,15 +255,16 @@ export function controls(canvas,camera,delivery,hit,free){
       }
       return
     }
-    v.clampLength(0,1).multiplyScalar(p.z>4.5?5:2.6).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
+    const powers=p.z>=3.35?camera.userData.mayorPowers:null
+    v.clampLength(0,1).multiplyScalar((p.z>4.5?5:2.6)*(powers?.speed||1)).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
     velocity.lerp(v,1-Math.exp(-dt*(v.lengthSq()?10:16)))
     const stride=velocity.length()*dt
     const startX=p.x,startZ=p.z,previous=phase
     const steps=Math.ceil(stride/.07)||1
     for(let i=0;i<steps;i++){
       const x=p.x+velocity.x*dt/steps,z=p.z+velocity.z*dt/steps
-      if(free(x,p.z))p.x=x
-      if(free(p.x,z))p.z=z
+      if(free(x,p.z,true))p.x=x
+      if(free(p.x,z,true))p.z=z
     }
     // Count actual travel so walking against a wall is silent.
     phase+=Math.hypot(p.x-startX,p.z-startZ)*3.1
@@ -272,7 +273,8 @@ export function controls(canvas,camera,delivery,hit,free){
       document.dispatchEvent(new CustomEvent('gameSound',{detail:surface}))
     }
     air=Math.max(0,air-dt)
-    p.y=1.59+6*air*(.66-air)+(prefs.motion?.009*Math.min(3,velocity.length())*Math.sin(phase*2):0)
+    p.y=powers?.fly?powers.altitude:1.59+6*air*(.66-air)*(powers?.jump||1)+(prefs.motion?.009*Math.min(3,velocity.length())*Math.sin(phase*2):0)
+    if(powers?.fly)air=0
     if(document.pointerLockElement)delivery.aim(innerWidth/2,innerHeight/2)
   }
 }

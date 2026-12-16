@@ -52,8 +52,20 @@ export function taxiModel(scene){
     })
     wheels.push(wheel)
   }
+  const civic=group(root)
+  build(civic,b=>{
+    for(const s of [-1,1]){
+      b(s*.73,.50,0,.033,.20,1.65,'#1c6565')
+      b(s*.75,.59,0,.036,.035,1.62,gold)
+      b(s*.76,.49,0,.043,.19,.25,gold)
+    }
+    b(0,2.09,.02,.66,.18,.38,'#1c6565')
+    b(0,2.21,.02,.59,.07,.34,gold)
+    for(const x of [-.21,0,.21])b(x,2.29,.02,.10,.10,.12,'!#ffdf95')
+  })
+  civic.visible=false
   root.visible=false
-  return {root,doors,wheels}
+  return {root,doors,wheels,setMayor:v=>{civic.visible=!!v}}
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
@@ -193,7 +205,7 @@ export function taxiController(scene,camera,offset,free,notify,sound){
     const direction=Math.sign(endX-route.points[0].x)||1
     return {id,x:p.x,z:p.z,yaw:angle,phase:departure?'departing':trip.phase,side,direction,endX,elapsed:departure?.elapsed??trip.elapsed}
   }
-  return {request,action,tick,info,snapshot,abort:()=>finish(null,true),active:()=>!!(trip||departure)}
+  return {request,action,tick,info,snapshot,setMayor:car.setMayor,abort:()=>finish(null,true),active:()=>!!(trip||departure)}
 }
 
 // Remote cars share the exact same model. Keep their predicted position in
@@ -219,6 +231,7 @@ export function remoteTaxis(scene,camera,offset,discard){
         else if(['boarding','exiting'].includes(t.phase))c.transition=null
         c.data=t;c.received=now
       }
+      c.setMayor(t.mayor===true)
       c.seen=now
     }
     for(const [key,c] of cars)if(!active.has(key)){discard(c.root);cars.delete(key)}

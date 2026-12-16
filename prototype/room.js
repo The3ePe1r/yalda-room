@@ -8,7 +8,7 @@ import {mail,heavens} from './magic.js'
 import * as T from './three.module.js'
 import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelope,jewel} from './models.js'
 import {furnish} from './house.js'
-import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,campWalkable,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,snowballPath,scenerySlots,campWalkable,outdoorWalkable,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -18,6 +18,7 @@ const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.03,80)
 camera.rotation.order='YXZ'
 const drawWorld=finish(renderer,scene,camera)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let townView=null
 
 await Promise.all([document.fonts.load('30px title'),document.fonts.load('30px body')])
 function texture(w,h,paint){
@@ -44,14 +45,18 @@ function box(x,y,z,w,h,d,color,p){
 function sign(x,y,z,label,p,number,own=false){
   const map=texture(480,128,c=>{
     c.scale(2,2)
-    c.fillStyle=own?'#203c40':'#30182a';c.fillRect(0,0,240,64)
-    c.strokeStyle=own?'#ffdc93':'#edb366';c.lineWidth=own?3:2;c.strokeRect(4,4,232,56)
+    const mayor=number!=null&&Number(number)===townView?.mayorActor
+    c.fillStyle=mayor?'#3e4b38':own?'#203c40':'#30182a';c.fillRect(0,0,240,64)
+    c.strokeStyle=mayor?'#ffcf68':own?'#ffdc93':'#edb366';c.lineWidth=mayor?4:own?3:2;c.strokeRect(4,4,232,56)
     c.direction='rtl';c.textAlign='center';c.textBaseline='middle'
     c.fillStyle='#ffe2a1';c.font=number?'29px title':'34px title'
     c.fillText(String(label),120,number?23:33,210)
     if(number){
       c.font='17px title';c.fillStyle='#a5e5d7'
-      if(own){
+      if(mayor){
+        c.font='15px title';c.fillStyle='#ffdc86'
+        c.fillText('شهردار · پلاک '+Number(number).toLocaleString('fa'),120,47,210)
+      }else if(own){
         c.font='15px title';c.fillStyle='#ffdfa1'
         c.fillText('خانهٔ من · پلاک '+Number(number).toLocaleString('fa'),120,47,210)
       }else c.fillText('پلاک '+Number(number).toLocaleString('fa'),120,47,210)
@@ -187,6 +192,33 @@ function neighborhood(data){
     campSign.rotation.y=Math.PI
     campEntranceSign(campSign)
     for(const x of [-2.46,2.46])solid(CAMP_AREA.x+x-offset,13.1,.49,.49)
+    // Public-facing municipal pavilion, not a residential lot or private room.
+    const office=group(31.7-offset,0,11.55);exteriorMarkers.push(office)
+    office.userData.action='mayorOffice'
+    build(office,b=>{
+      b(0,.12,0,3.55,.24,1.42,'#ba9b7d')
+      b(0,1.37,.52,3.32,2.42,.22,'#45615b')
+      for(const x of [-1.52,1.52]){
+        b(x,1.4,-.48,.23,2.5,.23,wood)
+        b(x,1.4,.50,.23,2.5,.23,wood)
+        b(x,.28,-.48,.36,.32,.36,dark)
+        b(x,2.51,-.48,.37,.14,.37,gold)
+        b(x,1.98,-.58,.17,.33,.15,'!#ffc978')
+      }
+      b(0,.70,-.31,2.91,.85,.39,wood)
+      b(0,1.16,-.33,3.13,.14,.55,'#af784d')
+      b(0,2.65,0,3.70,.22,1.68,wood)
+      b(0,2.80,0,3.80,.12,1.76,'#dce7ff')
+      b(0,2.34,-.65,3.17,.48,.12,'#273b3b')
+      for(const x of [-1.28,1.28])jewel(b,x,2.34,-.74,.15,gold)
+      b(0,1.46,.37,1.10,.66,.085,'#293a3e')
+      for(const x of [-.47,.47])b(x,1.46,.31,.055,.65,.06,gold)
+      for(const x of [-.98,.98])b(x,1.27,-.28,.19,.09,.16,red)
+    })
+    const plaque=sign(0,2.34,-.74,'شهرداری',office)
+    plaque.rotation.y=Math.PI
+    plaque.scale.set(1.40,.89,1)
+    solid(31.7-offset,11.55,3.35,1.25)
     for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
       const marker=group(x-offset,2.7,19.61)
       exteriorMarkers.push(marker)
@@ -269,7 +301,7 @@ export function outsidePosition(){
 let pendingCampSeat=null
 export function requestCampSeat(id){
   const seat=campSeat(id),pos=outsidePosition()
-  if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
+  if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||camera.position.y>1.8||camera.userData.mayorPowers?.invisible||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
   // New camp chairs respond immediately; the exclusive presence lease is
   // still checked by the server, without a separate visible reservation step.
   if(seat.zone){
@@ -519,6 +551,7 @@ export function taxiQuote(place){
   if(taxi.active())reason='یک تاکسی هنوز در حال انجام سفر است.'
   else if(camera.position.z<3.35)reason='برای درخواست، اول از خانه بیرون بیا.'
   else if(camera.position.z>12.24&&campWalkable(from,camera.position.z))reason='از کمپ به خیابان اصلی برگرد.'
+  else if(camera.userData.mayorPowers?.fly||camera.userData.mayorPowers?.invisible)reason='برای تاکسی اول پرواز یا حالت نامرئی رو خاموش کن.'
   else if(seated()||table.busy||tea.busy||delivery.placing)reason='اول کار فعلی را تمام کن و بلند شو.'
   else if(place!=null&&!preview)reason='مقصد در دسترس نیست.'
   return {preview,reason,from}
@@ -591,9 +624,37 @@ build(door,b=>{
 export const delivery=mail(scene,camera,canvas)
 const sky=heavens(scene)
 let doorOpen=false,windowOpen=true
+export function setMayorState(data){
+  const before=camera.userData.mayorPowers
+  townView=data?.town??null
+  camera.userData.mayorPowers=data?.mayor===true?data.mayorPowers:null
+  taxi.setMayor(!!camera.userData.mayorPowers?.taxi)
+  const powers=camera.userData.mayorPowers
+  if(powers?.fly||powers?.invisible){if(taxi.active())taxi.abort();if(camera.userData.seat)camera.userData.seat.leaving=true}
+  if((before?.fly||before?.noclip)&&!powers?.fly&&!powers?.noclip&&layout&&camera.position.z>=3.35&&!free(camera.position.x,camera.position.z)){
+    // Land at a free public road point instead of inside a solid object.
+    const x=Math.max(layout.left*10-3,Math.min(layout.right*10+3,camera.position.x+offset))
+    for(const dx of [0,.8,-.8,1.6,-1.6,2.4,-2.4]){
+      if(free(x+dx-offset,8)){camera.position.set(x+dx-offset,1.59,8);break}
+    }
+  }
+}
+export function mayorTeleport(x,z){
+  if(!camera.userData.mayorPowers||!layout||layout.homeAt!==layout.origin||table.busy||tea.busy||delivery.placing||!outdoorWalkable(x,z))return false
+  if(x<layout.left*10-3||x>layout.right*10+3)return false
+  const candidates=[[0,0],[.8,0],[-.8,0],[0,.8],[0,-.8],[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]]
+  const target=candidates.map(([dx,dz])=>[x+dx,z+dz]).find(([xx,zz])=>outdoorWalkable(xx,zz)&&free(xx-offset,zz))
+  if(!target)return false
+  taxi.abort();delete camera.userData.seat;pendingCampSeat=null
+  camera.position.set(target[0]-offset,1.59,target[1])
+  stream(true)
+  document.dispatchEvent(new Event('campSeatChanged'))
+  return true
+}
 export function update(data){
   painted=false
   doorOpen=!!data.doorOpen
+  setMayorState(data)
   neighborhood(data)
   delivery.update(data.home===data.actor?data:{...data,inbox:[],mine:null,hidePrivate:true})
 }
@@ -667,7 +728,12 @@ function doorwayAction(action){
 function guestExitDoor(){
   return !!layout&&layout.homeAt!==layout.origin&&guestEntered&&camera.position.z<3.35&&camera.position.z>1.8&&Math.abs(camera.position.x)<1.1
 }
-function free(x,z){
+function free(x,z,mayorMove=false){
+  const powers=mayorMove?camera.userData.mayorPowers:null
+  if(powers&&camera.position.z>=3.35){
+    if((powers.fly||powers.noclip)&&z<3.35)return false
+    if((powers.noclip||powers.fly&&camera.position.y>3)&&layout&&x>=woods[0].root.position.x+.5&&x<=woods[1].root.position.x-.5&&outdoorWalkable(x+offset,z))return true
+  }
   if(layout&&camera.position.z>=3.35&&z<3.35){
     const at=Math.round((x+offset)/10),home=layout.homes.get(at)
     if(home&&!home.inside){
@@ -734,10 +800,11 @@ renderer.setAnimationLoop(now=>{
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
   sky(camera.position,still?0:ms*.001)
   delivery.animate(now,still,windowOpen)
-  const time=readClock(Date.now()+serverOffset)
+  const realNow=Date.now()+serverOffset
+  const time=readClock(realNow+(townView?.clockOffset||0)*60000)
   if(displayTime.textContent!==time.label)displayTime.textContent=time.label
   if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
-  weather?.(camera.position,still?0:ms*.001,time,table.fire.on)
+  weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow)
   clock.value=still?0:ms*.001
   drawWorld(prefs.quality)
   if(!tea.busy&&!table.busy)delivery.overlay(renderer)

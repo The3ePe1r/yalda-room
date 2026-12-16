@@ -676,7 +676,8 @@ export function landscape(scene,offset,solid,vents){
     }
   })
   sky.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.fog=false}})
-  const flakes=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff}),matchMedia("(pointer:coarse)").matches?760:1480)
+  const baseFlakes=matchMedia("(pointer:coarse)").matches?760:1480
+  const flakes=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff}),Math.ceil(baseFlakes*1.45))
   flakes.frustumCulled=false;flakes.raycast=()=>{}
   flakes.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const flakeColor=new T.Color(),flakeObject=new T.Object3D(),flakePose={}
@@ -685,7 +686,15 @@ export function landscape(scene,offset,solid,vents){
   }
   flakes.instanceColor.needsUpdate=true
   scene.add(flakes)
-  const animate=(pos,t,time,heating)=>{
+  // Bounded, purely decorative fireworks above the public square.
+  const fireworks=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff}),96)
+  fireworks.frustumCulled=false;fireworks.raycast=()=>{};fireworks.count=0
+  fireworks.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const spark=new T.Object3D()
+  for(let i=0;i<96;i++)fireworks.setColorAt(i,flakeColor.set(['#ffcc6d','#ee7297','#79e2cd','#f4eaff'][i%4]))
+  fireworks.instanceColor.needsUpdate=true
+  scene.add(fireworks)
+  const animate=(pos,t,time,heating,town,realNow=Date.now())=>{
     // The clock is viewed from negative Z.
     minute.rotation.z=time.minute
     hour.rotation.z=time.hour
@@ -708,6 +717,19 @@ export function landscape(scene,offset,solid,vents){
     smoke.count=count
     smoke.instanceMatrix.needsUpdate=true
     const offset=-land.position.x,px=pos.x+offset
+    const density={off:0,light:.36,normal:1,heavy:1.45}[town?.weather]??1
+    flakes.count=Math.floor(baseFlakes*density)
+    const event=town?.event
+    fireworks.count=t>0&&event&&event.until>realNow&&Math.abs(px-20)<65&&pos.z>=3.35?96:0
+    for(let i=0;i<fireworks.count;i++){
+      const group=Math.floor(i/24),k=i%24,f=((realNow-event.started)/2100+group*.27)%1
+      const a=k*2.399963,vertical=Math.sin(k*1.7)
+      const radius=.20+f*3.0
+      spark.position.set(20-offset+(group-1.5)*3.1+Math.cos(a)*radius,6.8+group*.85+vertical*radius-f*f*1.5,14+Math.sin(a)*radius)
+      const size=.11*(1-f)+.025
+      spark.scale.set(size,size,size);spark.rotation.set(f,a,0);spark.updateMatrix();fireworks.setMatrixAt(i,spark.matrix)
+    }
+    fireworks.instanceMatrix.needsUpdate=true
     for(let i=0;i<flakes.count;i++){
       const p=snowflakePose(i,t,px,pos.z,offset,flakePose)
       flakeObject.position.set(p.x,p.y,p.z)

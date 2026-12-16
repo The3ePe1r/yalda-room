@@ -22,7 +22,7 @@ export function updatePresence(rows,player,input,now){
   const old=active.find(p=>p.actor===actor)
   const taxi=validateTaxi(input.taxi,self,old,now)
   if(taxi){self.taxi=taxi;if(powers?.taxi)self.taxi.mayor=true;delete self.elevation}
-  const reserved=!indoors&&!taxi&&claimCampSeat(input.campSeat,x,z,visibleOthers,old)
+  const reserved=!hidden&&!indoors&&!taxi&&claimCampSeat(input.campSeat,x,z,others,old)
   if(reserved){self.campSeat=reserved.id;self.x=round(reserved.x);self.z=round(reserved.z);self.seated=true;delete self.elevation}
   else if(input.campSeat!=null)self.seated=false
   // Events survive a missed poll. Sender identity and timestamps are server-owned.

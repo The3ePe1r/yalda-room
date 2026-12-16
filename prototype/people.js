@@ -8,7 +8,7 @@ function nameTag(person){
   const ctx=canvas.getContext('2d')
   const font='30px body, Tahoma, sans-serif'
   ctx.font=font
-  const name=String(person.name||'همسایه')
+  const name=(person.mayor?'شهردار · ':'')+String(person.name||'همسایه')
   const width=Math.min(440,Math.max(72,Math.ceil(ctx.measureText(name).width)+32))
   canvas.width=width*2
   canvas.height=96
@@ -21,7 +21,7 @@ function nameTag(person){
   ctx.beginPath()
   ctx.roundRect(2,3,width-4,42,15)
   ctx.fill()
-  ctx.fillStyle='#fff5e8'
+  ctx.fillStyle=person.mayor?'#ffdc82':'#fff5e8'
   ctx.fillText(name,width/2,24,width-20)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
@@ -82,7 +82,7 @@ function neighbor(scene,person){
   const label=nameTag(person)
   root.add(label)
   root.traverse(o=>o.raycast=()=>{})
-  return {root,body,label,name:person.name,limbs,goal:new T.Vector3(),phase:0}
+  return {root,body,label,name:person.name,mayor:!!person.mayor,limbs,goal:new T.Vector3(),phase:0}
 }
 
 export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0){
@@ -97,11 +97,11 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       const fresh=!peers.has(info.actor)
       if(fresh)peers.set(info.actor,neighbor(scene,info))
       const p=peers.get(info.actor)
-      if(p.name!==info.name){
+      if(p.name!==info.name||p.mayor!==!!info.mayor){
         disposeTag(p.label)
         p.label=nameTag(info)
         p.root.add(p.label)
-        p.name=info.name
+        p.name=info.name;p.mayor=!!info.mayor
       }
       p.home=info.home??null
       p.goal.set(p.home==null?info.x-offset:info.x,0,info.z)
@@ -111,6 +111,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       p.angle=info.yaw+Math.PI
       p.seated=info.seated
       p.actor=info.actor;p.taxi=info.taxi??null
+      p.elevation=info.mayor&&Number.isFinite(info.elevation)?Math.max(0,Math.min(5.41,info.elevation)):0
       const shot=info.snowballs?.at(-1)
       if(shot&&p.snowId!==shot.id){p.snowId=shot.id;if(!fresh)p.throwTime=.65}
       if(info.emote&&info.emote.at!==p.emoteAt){
@@ -128,7 +129,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       if(passenger)root.position.set(passenger.x-currentOffset(),0,passenger.z)
       else root.position.lerp(goal,still?1:1-Math.exp(-dt*2.7))
       p.air=Math.max(0,(p.air||0)-dt)
-      root.position.y=passenger?0:p.seated?0:6*p.air*(.66-p.air)
+      root.position.y=passenger?0:p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air)
       const dist=root.position.distanceTo(camera.position)
       root.visible=p.home==null
         ?camera.position.z>=3.35&&dist>1.65

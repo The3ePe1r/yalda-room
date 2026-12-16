@@ -10,6 +10,7 @@ const snowLevels=['off','light','normal','heavy']
 const modes=['fireworks','festival']
 const shortText=(s,max)=>typeof s==='string'?s.trim().slice(0,max):''
 export function normalizePowers(value={}){
+  if(!value||typeof value!=='object')value={}
   return {fly:value.fly===true,noclip:value.noclip===true,invisible:value.invisible===true,
     speed:typeof value.speed==='number'&&Number.isFinite(value.speed)?clamp(value.speed,1,3):1,
     jump:typeof value.jump==='number'&&Number.isFinite(value.jump)?clamp(value.jump,1,3):1,
