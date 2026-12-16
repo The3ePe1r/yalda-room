@@ -1309,3 +1309,41 @@ test('snow coverage is visibly increased without changing road width or hiding a
   assert.match(shader,/return mix\(c,powder,packed\*\.95\)/)
   assert.match(shader,/snowGrit/)
 })
+
+test('chat messages are acknowledged once and rejected if rate limited',async()=>{
+  const {updatePresence}=await import('./presence.js')
+  const player={actor:101,name:'آوا'},pos={x:0,z:8,yaw:0}
+  const id=crypto.randomUUID(),next=crypto.randomUUID()
+  const a=updatePresence([],player,{...pos,chat:'سلام',chatId:id},50000)
+  assert.deepEqual(a.chatAck,{id,accepted:true,at:50000})
+  const b=updatePresence(a.rows,player,{...pos,chat:'سلام',chatId:id},50100)
+  assert.deepEqual(b.chatAck,a.chatAck)
+  assert.equal(b.rows[0].messages.length,1)
+  const c=updatePresence(b.rows,player,{...pos,chat:'پیام دوم',chatId:next},50200)
+  assert.equal(c.chatAck.accepted,false)
+  const d=updatePresence(c.rows,player,{...pos,chat:'پیام دوم',chatId:next},51300)
+  assert.equal(d.chatAck.accepted,true)
+  assert.equal(d.rows[0].messages.length,2)
+  assert.equal(updatePresence(d.rows,player,{...pos,home:101,z:2},52000).rows[0].messages.length,0)
+})
+test('browser history survives reads, deduplicates messages and is bounded per account',async()=>{
+  const {mergeChatHistory,readChatHistory,saveChatHistory,CHAT_LIMIT}=await import('./chat-history.js')
+  const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)}
+  const m={actor:101,scope:'street',at:1000,id:crypto.randomUUID(),name:'آوا',text:'سلام'}
+  assert.equal(saveChatHistory(storage,'a',[m,m]).saved,true)
+  assert.deepEqual(readChatHistory(storage,'a'),[m])
+  assert.deepEqual(readChatHistory(storage,'b'),[])
+  assert.equal(mergeChatHistory([m],[{...m,scope:101}]).length,2)
+  assert.equal(mergeChatHistory([],Array.from({length:400},(_,i)=>({...m,id:undefined,at:i+1}))).length,CHAT_LIMIT)
+  assert.equal(saveChatHistory({getItem:()=>null,setItem(){throw Error('quota')}},'a',[m]).saved,false)
+})
+test('chat uses a dedicated persistent modal and safe text rendering',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./index.html'),/id="chatPanel"/)
+  assert.match(read('./index.html'),/id="chatInput"[^>]+maxlength="140"/)
+  assert.match(read('./ui.js'),/body\.textContent=m\.text/)
+  assert.match(read('./ui.js'),/data\.chatAck/)
+  assert.match(read('./style.css'),/#chatPanel\[open\]\{visibility:visible\}/)
+  assert.match(read('./build-live.js'),/'chat-history'/)
+})

@@ -25,8 +25,17 @@ export function updatePresence(rows,player,input,now){
   const sameRoom=p=>p?.home===self.home
   self.messages=(old&&sameRoom(old)?old.messages||[]:[]).filter(m=>now-m.at<15000)
   const text=typeof input.chat==='string'?input.chat.trim().slice(0,140):''
-  if(text&&now-(self.messages.at(-1)?.at??-Infinity)>=1000)
-    self.messages=[...self.messages.slice(-5),{text,at:now}]
+  // New clients send an id so a retry can acknowledge the original event.
+  const chatId=typeof input.chatId==='string'&&/^[a-f0-9-]{36}$/.test(input.chatId)?input.chatId:null
+  let chatAck
+  if(text){
+    const previous=chatId&&self.messages.find(m=>m.id===chatId)
+    if(previous)chatAck={id:chatId,accepted:true,at:previous.at}
+    else if(now-(self.messages.at(-1)?.at??-Infinity)>=1000){
+      self.messages=[...self.messages.slice(-5),{text,at:now,...(chatId?{id:chatId}:{})}]
+      if(chatId)chatAck={id:chatId,accepted:true,at:now}
+    }else if(chatId)chatAck={id:chatId,accepted:false,reason:'rate'}
+  }
   self.jump=input.jump&&!self.seated&&now-(old?.jump??-Infinity)>650?now:old?.jump
   // Emotes are short, server-timed events scoped to the current location.
   const emotes=['wave','dance','laugh','bow','sit']
@@ -67,5 +76,5 @@ export function updatePresence(rows,player,input,now){
     })
   const taxis=indoors?[]:others.filter(p=>p.home==null&&p.taxi&&now-p.taxi.at<12000&&Math.hypot(p.taxi.x-self.x,p.taxi.z-self.z)<62)
     .sort((a,b)=>Math.hypot(a.taxi.x-self.x,a.taxi.z-self.z)-Math.hypot(b.taxi.x-self.x,b.taxi.z-self.z)).slice(0,24).map(p=>({...p.taxi,actor:p.actor}))
-  return {rows:[...others,self],save,players,taxis,campSeat:self.campSeat??null}
+  return {rows:[...others,self],save,players,taxis,campSeat:self.campSeat??null,...(chatAck?{chatAck}:{})}
 }

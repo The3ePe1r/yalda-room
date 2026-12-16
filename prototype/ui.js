@@ -8,13 +8,16 @@ import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,c
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {CAMPS} from './city.js'
+import {readChatHistory,saveChatHistory,mergeChatHistory} from './chat-history.js'
 const $=s=>document.querySelector(s)
 function fitVisibleViewport(){
   const viewport=window.visualViewport
   document.documentElement.style.setProperty('--ui-height',Math.round(viewport?.height||innerHeight)+'px')
+  document.documentElement.style.setProperty('--ui-offset-top',Math.round(viewport?.offsetTop||0)+'px')
 }
 fitVisibleViewport()
 window.visualViewport?.addEventListener('resize',fitVisibleViewport)
+window.visualViewport?.addEventListener('scroll',fitVisibleViewport)
 window.addEventListener('resize',fitVisibleViewport)
 const names={market:'رو به بازار',door:'در خانه',window:'پنجره',shop:'هدیه‌سرا',post:'ادارهٔ پست',shelf:'طاقچه'}
 const dialog=$('#gameDialog'),form=dialog.querySelector('#gameForm'),dialogContent=form.querySelector('#gameDialogContent'),dialogTitle=form.querySelector('#gameDialogTitle')
@@ -55,7 +58,7 @@ async function api(action,data={},override){
   if(hosted){
     let key
     try{key=override||await deviceToken()}catch{throw Error('برای ورود، ذخیره‌سازی مرورگر را فعال کن.')}
-    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action})})
+    const r=await fetch('/api/game',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({...data,action}),...(action==='presence'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(6500)}:{})})
     if(!r.ok){
       const detail=await r.json().catch(()=>({}))
       const error=new Error(r.status===409?'درخواست پذیرفته نشد. نام، کلید یا اجازهٔ ورود رو بررسی کن.':'ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
@@ -777,6 +780,80 @@ setInterval(()=>{
 if(hosted){
   let active=false,busy=false,last=0,chat=null,jump=false,lastChat=-Infinity,scope=null
   const seen=new Set()
+  const chatPanel=$('#chatPanel'),chatList=$('#chatList'),chatInput=$('#chatInput'),chatSend=$('#chatSend'),chatStatus=$('#chatStatus'),chatBadge=$('#chatUnread')
+  let history=[],historyAll=false,unread=0,historyKey=null,historySaved=true
+  try{
+    const key=await deviceToken()
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
+    historyKey='alley-chat-v1:'+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+    history=readChatHistory(localStorage,historyKey)
+  }catch{historySaved=false}
+  const scopeName=loc=>loc==='street'?'کوچه':loc!=null?'خانهٔ '+(state?.homes?.[loc]||Number(loc).toLocaleString('fa')):'گفت‌وگو'
+  function renderHistory(forceBottom=false){
+    const atBottom=chatList.scrollHeight-chatList.scrollTop-chatList.clientHeight<60
+    const top=chatList.scrollTop
+    chatList.replaceChildren()
+    const items=history.filter(m=>historyAll||m.scope===scope)
+    if(!items.length){const empty=document.createElement('p');empty.className='chat-empty';empty.textContent='هنوز پیامی اینجا ذخیره نشده.';chatList.append(empty)}
+    for(const m of items){
+      const bubble=document.createElement('div')
+      bubble.className='chat-bubble'+(m.actor===state?.actor?' mine':'')
+      const meta=document.createElement('div');meta.className='chat-meta'
+      const name=document.createElement('strong');name.textContent=m.actor===state?.actor?'من':m.name
+      const time=document.createElement('time');time.dateTime=new Date(m.at).toISOString()
+      time.textContent=new Date(m.at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})
+      meta.append(name,time)
+      if(historyAll){const place=document.createElement('small');place.textContent=scopeName(m.scope);meta.append(place)}
+      const body=document.createElement('div');body.className='chat-message';body.dir='auto';body.textContent=m.text
+      bubble.append(meta,body);chatList.append(bubble)
+    }
+    chatList.scrollTop=forceBottom||atBottom?chatList.scrollHeight:top
+    $('#chatRoom').textContent=scopeName(scope)
+    $('#chatAll').setAttribute('aria-pressed',String(historyAll))
+    $('#chatAll').textContent=historyAll?'همین محیط':'همهٔ پیام‌های من'
+    $('#chatStorageNote').textContent=historySaved?'تا ۳۰۰ پیام روی همین مرورگر ذخیره می‌شن.':'ذخیرهٔ مرورگر در دسترس نیست؛ پیام‌ها ممکنه با خروج از بازی پاک بشن.'
+  }
+  function updateUnread(){
+    chatBadge.hidden=!unread
+    chatBadge.textContent=unread>99?'۹۹+':unread.toLocaleString('fa')
+  }
+  function rememberMessage(message){
+    const existed=history.some(m=>m.actor===message.actor&&m.scope===message.scope&&(message.id?m.id===message.id:m.at===message.at))
+    if(existed)return false
+    history=mergeChatHistory(history,[message])
+    if(historyKey){try{const result=saveChatHistory(localStorage,historyKey,history);history=result.messages;historySaved=result.saved}catch{historySaved=false}}
+    if(chatPanel.open)renderHistory(message.actor===state?.actor)
+    else if(message.actor!==state?.actor){unread++;updateUnread()}
+    return true
+  }
+  window.addEventListener('storage',e=>{
+    if(historyKey&&e.key===historyKey){history=mergeChatHistory(history,readChatHistory(localStorage,historyKey));if(chatPanel.open)renderHistory()}
+  })
+  function updateComposer(message){
+    chatSend.disabled=!!chat||!chatInput.value.trim()||scope==null
+    chatInput.readOnly=!!chat
+    $('#chatCount').textContent=chatInput.value.length.toLocaleString('fa')+' / ۱۴۰'
+    if(message!==undefined)chatStatus.textContent=message
+  }
+  function abandonChat(message){
+    if(chat){chat=null;updateComposer(message||'ارسال تأیید نشد؛ متن پیام محفوظ است.')}
+  }
+  chatInput.addEventListener('input',()=>updateComposer(''))
+  $('#chatAll').onclick=()=>{historyAll=!historyAll;renderHistory(true)}
+  $('#chatClose').onclick=()=>chatPanel.close()
+  chatPanel.addEventListener('close',()=>{if(!delivery.placing)lock()})
+  $('#chatForm').onsubmit=e=>{
+    e.preventDefault()
+    const loc=refreshScope(),text=chatInput.value.trim().slice(0,140)
+    if(loc==null||!text||chat)return
+    if(performance.now()-lastChat<1300){updateComposer('یه لحظه صبر کن و دوباره بزن.');return}
+    chat={text,loc,id:crypto.randomUUID(),actor:state.actor,started:Date.now()}
+    updateComposer('در حال ارسال…')
+    presence()
+  }
+  chatInput.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!touch){e.preventDefault();$('#chatForm').requestSubmit()}
+  })
   let pendingEmote=null,lastEmote=-Infinity
   let packed=false,pendingSnow=null,lastSnow=-Infinity
   const seenSnow=new Set()
@@ -826,12 +903,14 @@ if(hosted){
       voice.stop()
       $('#feed').replaceChildren()
       seen.clear()
-      chat=null
+      abandonChat('محیط عوض شد؛ متن پیام محفوظ است.')
       jump=false
       pendingEmote=null
       pendingSnow=null
       packSnow(false)
       scope=current
+      updateComposer()
+      if(chatPanel.open)renderHistory(true)
     }
     return current
   }
@@ -845,21 +924,19 @@ if(hosted){
   }
   $('#chat').onclick=()=>{
     const loc=refreshScope()
-    if(loc==null||dialog.open)return
-    show(loc==='street'?'گفت‌وگو در کوچه':'گفت‌وگو در خانه','<label>پیامت رو بازیکن‌های همین محیط می‌بینن<input name="message" maxlength="140" required autocomplete="off"></label>','ارسال',async f=>{
-      const text=f.get('message').trim()
-      if(!text)throw Error('یه پیام بنویس.')
-      if(chat||performance.now()-lastChat<1300)throw Error('یه لحظه صبر کن.')
-      if(emoteLocation()!==loc)throw Error('محیط عوض شده؛ دوباره پیام بنویس.')
-      chat={text,loc}
-      presence()
-    })
+    if(loc==null||document.querySelector('dialog[open]'))return
+    unread=0;updateUnread()
+    historyAll=false
+    unlockForUI()
+    chatPanel.showModal()
+    renderHistory(true)
+    updateComposer()
   }
   document.addEventListener('leap',()=>{if(outsidePosition()){jump=true;presence()}})
   function clearStreet(){
     voice.stop()
     $('#feed').replaceChildren()
-    chat=null
+    abandonChat()
     jump=false
     pendingEmote=null
     pendingSnow=null
@@ -878,26 +955,30 @@ if(hosted){
     }
     busy=true
     active=!!location
+    if(chat&&Date.now()-chat.started>12000)abandonChat('ارسال تأیید نشد؛ دوباره امتحان کن.')
     const sent=chat?.loc===current?chat:null
     if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??'street')))pendingEmote=null
     const sentEmote=pendingEmote
     const sentSnow=outdoors?pendingSnow:null
     if(location)voice.listen()
-    const packet=location?{...location,...voice.data(),chat:sent?.text||'',jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{})}:{leave:true}
+    const packet=location?{...location,...voice.data(),chat:sent?.text||'',...(sent?{chatId:sent.id}:{}),jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{})}:{leave:true}
     jump=false
     try{
       const data=await api('presence',packet)
       last=Date.now()
       if(sentEmote===pendingEmote)pendingEmote=null
       if(sentSnow===pendingSnow)pendingSnow=null
+      if(sent&&data.chatAck?.id===sent.id&&data.chatAck.accepted){
+        const m={actor:sent.actor,name:'من',scope:sent.loc,id:sent.id,at:data.chatAck.at,text:sent.text}
+        if(state?.actor===sent.actor)rememberMessage(m)
+        if(chat===sent){chat=null;chatInput.value='';lastChat=performance.now();updateComposer('ارسال شد ✓')}
+        if(emoteLocation()===current)line('من',sent.text)
+      }else if(sent&&chat===sent){
+        abandonChat(data.chatAck?.reason==='rate'?'یه لحظه صبر کن و دوباره بزن.':'ارسال تأیید نشد؛ متن پیام محفوظ است.')
+      }
       if(emoteLocation()!==current){refreshScope();showNeighbors([]);return}
       if(!location){clearStreet();return}
       if(packet.campSeat){const wasSeated=location.seated;const ok=confirmCampSeat(packet.campSeat,data.campSeat);if(!wasSeated)note(ok?'کنار آتش خوش بگذره! برای بلند شدن حرکت کن.':'این جایگاه آزاد نیست یا از آن دور شدی.')}
-      if(sent&&chat===sent){
-        chat=null
-        lastChat=performance.now()
-        line('من',sent.text)
-      }
       showNeighbors(data.players,data.taxis||[])
       voice.update(state.actor,data.players)
       if(outdoors)for(const player of data.players)for(const shot of player.snowballs||[]){
@@ -909,17 +990,20 @@ if(hosted){
         if(shot.target===state.actor){play('snow');note('یه گلوله برفی بهت خورد!')}
       }
       for(const player of data.players)for(const m of player.messages||[]){
-        const key=player.actor+'-'+m.at
+        const key=player.actor+'-'+(m.id||m.at)
         if(seen.has(key))continue
         seen.add(key)
         setTimeout(()=>seen.delete(key),30000)
-        line(player.name,m.text)
+        if(rememberMessage({actor:player.actor,name:player.name,scope:current,id:m.id,at:m.at,text:m.text}))line(player.name,m.text)
       }
     }catch(err){
-      if(sent&&chat===sent){chat=null;note('ارسال پیام تأیید نشد.')}
+      if(sent&&chat===sent){
+        if(err.status===403||err.status===409||Date.now()-sent.started>12000)abandonChat('ارسال تأیید نشد؛ متن پیام محفوظ است.')
+        else updateComposer('در حال تلاش دوباره برای ارسال…')
+      }
       if(sentSnow&&pendingSnow===sentSnow){pendingSnow=null;note('پرتاب برای بقیه تأیید نشد.')}
       if(err.status===403&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
-      if(Date.now()-last>12000)clearStreet()
+      if(Date.now()-last>12000&&!chat)clearStreet()
     }finally{busy=false}
   }
   setInterval(()=>{

@@ -4,7 +4,8 @@ export const prefs={speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('winter-prefs')))}catch{}
 const panel=document.querySelector('#menu')
 const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')
-export function paused(){return portrait.matches||!panel.hidden}
+// The text-chat modal is usable in portrait; movement remains blocked by modal().
+export function paused(){return (portrait.matches&&!document.querySelector('#chatPanel[open]'))||!panel.hidden}
 // A fast dialog close can precede the browser's pointerlockchange event.
 let releasing=false
 // Each action has its own physical keyboard code (works with Persian layouts).

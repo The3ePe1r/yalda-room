@@ -641,3 +641,34 @@ body:has(#menu:not([hidden])) :is(header,#social,#feed,#note,#taxiStatus),body.p
 #taxiPhone .taxi-quick .taxi-dest-icon svg{width:22px;height:22px}
 #taxiPhone .taxi-destination[aria-pressed=true] .taxi-dest-icon{background:#204443;border-color:#86d9c766;color:#a6e9d8}
 @media(max-height:500px){.players-list{max-height:30dvh}.players-overview{margin:7px 0}.players-overview strong{font-size:21px}.players-overview>div{padding:4px}}
+
+/* Persistent text chat: one keyboard-friendly dialog, not a per-message form. */
+#chat{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:76px}
+#chatUnread{display:grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:20px;color:#fff4db;background:#b52f4b;font-size:11px}
+#chatPanel{position:fixed;inset:auto 0 auto;top:calc(var(--ui-offset-top,0px) + max(6px,(var(--ui-height) - 560px)/2));margin:0 auto;width:min(560px,calc(100vw - 16px));max-width:calc(100vw - 16px);height:min(560px,calc(var(--ui-height) - 12px));max-height:calc(var(--ui-height) - 12px);padding:0;overflow:hidden;border:1px solid #c28f65;border-radius:18px;background:#20182b;color:#ffe7c0;animation:none;visibility:visible}
+#chatPanel::backdrop{background:#100c1dc9;backdrop-filter:blur(3px)}
+.chat-shell{display:flex;flex-direction:column;height:100%;min-height:0;box-sizing:border-box;overflow:hidden}
+.chat-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #ffcc8426;background:#392337;flex:none}
+.chat-heading h2{margin:0;font:21px title;color:#ffdfa0;line-height:1.3}
+.chat-heading small{color:#a7e8d8}
+#chatClose{font:26px/1 body;min-height:44px;width:44px;padding:0;flex:none}
+.chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;border-bottom:1px solid #ffffff16;flex:none}
+#chatAll{font-size:12px;padding:4px 8px;min-height:32px;flex:none}
+#chatStorageNote{font-size:11px;color:#cfbaa8;text-align:start;line-height:1.5}
+#chatList{flex:1 1 auto;min-height:0;display:block;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:12px;box-sizing:border-box;user-select:text}
+.chat-empty{color:#c8b3ba;text-align:center;padding:20px 4px}
+.chat-bubble{width:fit-content;max-width:85%;margin:0 0 8px auto;padding:7px 11px;background:#38283e;border:1px solid #dbb78a20;border-radius:12px 12px 4px 12px;box-sizing:border-box;text-align:start;overflow-wrap:anywhere}
+.chat-bubble.mine{margin:0 auto 8px 0;background:#214746;border-color:#76c2aa33;border-radius:12px 12px 12px 4px}
+.chat-meta{display:flex;flex-wrap:wrap;gap:4px 9px;align-items:baseline;color:#edc78d;font-size:11px;margin-bottom:3px}
+.chat-meta time,.chat-meta small{color:#b6c4bd;font-size:10px}
+.chat-message{font-size:14px;line-height:1.75;white-space:pre-wrap}
+#chatForm{flex:none;padding:8px 12px;margin:0;background:#302135;border-top:1px solid #e8ad682d}
+.chat-compose{display:flex;align-items:center;gap:8px}
+#chatInput{flex:1;min-width:0;width:auto;height:44px;min-height:44px;max-height:72px;margin:0;box-sizing:border-box;resize:none;font:16px/1.5 body;touch-action:auto;background:#fff0d4;color:#3e2535;padding:9px 10px}
+#chatSend{flex:none;min-height:44px;min-width:72px;padding:6px 12px}
+.chat-composer-info{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#e3c9b6;font-size:11px;margin-top:3px;min-height:16px;text-align:start}
+#chatCount{flex:none}
+@media(pointer:coarse){#chatAll{min-height:44px}#chatPanel{width:calc(100vw - 12px);max-width:calc(100vw - 12px)}}
+@media(pointer:coarse) and (orientation:portrait){body:has(#chatPanel[open]) #rotate{display:none}#chatPanel[open]{visibility:visible}#chatPanel::backdrop{background:#100c1df0}}
+@media(max-height:500px){.chat-heading{padding:4px 10px}.chat-heading h2{font-size:18px}.chat-toolbar{padding:3px 8px}#chatList{padding:6px 9px}#chatForm{padding:4px 8px}#chatStorageNote{font-size:10px}}
+@media(max-height:260px){.chat-toolbar{display:none}.chat-heading{padding:2px 8px}#chatClose{min-height:34px;width:36px}.chat-heading h2{font-size:16px}#chatRoom{display:none}#chatList{padding:3px 8px}}
