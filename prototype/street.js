@@ -91,3 +91,14 @@ export function roadSamples(left,right){
 export function scenerySlots(center){
   return Array.from({length:19},(_,i)=>center+i-9).filter(at=>Math.abs(at)>7)
 }
+
+
+// Slow frames reduce only rendering cost, not controls or network cadence.
+// A sustained recovery is required before raising quality again.
+export function adaptiveRenderQuality(current,ceiling,fps,stableWindows=0){
+  const max=Math.min(1,Math.max(.45,ceiling))
+  current=Math.max(.45,Math.min(max,current))
+  if(fps<29)return Math.max(.45,Math.min(max,current-.08))
+  if(fps>48&&stableWindows>=4)return Math.min(max,current+.04)
+  return current
+}

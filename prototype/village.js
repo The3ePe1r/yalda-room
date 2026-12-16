@@ -694,7 +694,7 @@ export function landscape(scene,offset,solid,vents){
   for(let i=0;i<96;i++)fireworks.setColorAt(i,flakeColor.set(['#ffcc6d','#ee7297','#79e2cd','#f4eaff'][i%4]))
   fireworks.instanceColor.needsUpdate=true
   scene.add(fireworks)
-  const animate=(pos,t,time,heating,town,realNow=Date.now())=>{
+  const animate=(pos,t,time,heating,town,realNow=Date.now(),quality=1)=>{
     // The clock is viewed from negative Z.
     minute.rotation.z=time.minute
     hour.rotation.z=time.hour
@@ -718,7 +718,7 @@ export function landscape(scene,offset,solid,vents){
     smoke.instanceMatrix.needsUpdate=true
     const offset=-land.position.x,px=pos.x+offset
     const density={off:0,light:.36,normal:1,heavy:1.45}[town?.weather]??1
-    flakes.count=Math.floor(baseFlakes*density)
+    flakes.count=Math.floor(baseFlakes*density*(quality<.55?.42:quality<.7?.65:1))
     const event=town?.event
     fireworks.count=t>0&&event&&event.until>realNow&&Math.abs(px-20)<65&&pos.z>=3.35?96:0
     for(let i=0;i<fireworks.count;i++){

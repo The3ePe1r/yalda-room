@@ -123,9 +123,14 @@ let active
 function inventory(){
   $('#bag').textContent=held?'در دست':state.inbox.some(r=>!r.collected)?'صندوق ●':'کیف'
 }
+let visitControlsKey=''
 function renderVisitControls(){
   if(!state)return
-  $('#leaveVisit').hidden=state.home===state.actor
+  const leave=state.home===state.actor
+  if($('#leaveVisit').hidden!==leave)$('#leaveVisit').hidden=leave
+  const key=JSON.stringify([state.actor,Object.entries(state.homes).filter(([id])=>Number(id)!==state.actor&&state.doors?.[id])])
+  if(key===visitControlsKey)return
+  visitControlsKey=key
   const links=$('#visitLinks')
   links.replaceChildren()
   for(const [id,name] of Object.entries(state.homes)){
@@ -612,11 +617,11 @@ $('canvas').addEventListener('use',e=>use(e.detail))
 const ownDoorButton=$('#ownDoorButton')
 function refreshOwnDoor(){
   const available=!!state&&Number(state.home??state.actor)===state.actor&&$('#menu').hidden&&!document.querySelector('dialog[open]')&&ownDoorAccess()
-  ownDoorButton.hidden=!available
-  if(available){ownDoorButton.textContent=state.doorOpen?'بستن در خانه‌ام':'باز کردن در خانه‌ام';ownDoorButton.disabled=doorSaving}
+  if(ownDoorButton.hidden===available)ownDoorButton.hidden=!available
+  if(available){const label=state.doorOpen?'بستن در خانه‌ام':'باز کردن در خانه‌ام';if(ownDoorButton.textContent!==label)ownDoorButton.textContent=label;if(ownDoorButton.disabled!==doorSaving)ownDoorButton.disabled=doorSaving}
 }
 ownDoorButton.onclick=()=>{if(ownDoorAccess()&&state?.actor===Number(state.home??state.actor))use('door')}
-setInterval(refreshOwnDoor,120)
+setInterval(refreshOwnDoor,200)
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 await sync()

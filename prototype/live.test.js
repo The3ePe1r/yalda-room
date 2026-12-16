@@ -1507,3 +1507,14 @@ test('safe interior recovery is owner-only and avoids doorway clipping',async()=
   assert.equal(retreatFromClosedDoor(2,3),null)
   assert.equal(retreatFromClosedDoor(0,2.1),null)
 })
+
+
+test('mobile rendering adapts slowly and stays bounded without changing game state',async()=>{
+  const {adaptiveRenderQuality}=await import('./street.js')
+  assert.ok(adaptiveRenderQuality(.68,.68,20)<.68)
+  assert.equal(adaptiveRenderQuality(.45,.68,10),.45)
+  assert.equal(adaptiveRenderQuality(.6,.68,35),.6)
+  assert.equal(adaptiveRenderQuality(.6,.68,55,3),.6)
+  assert.ok(adaptiveRenderQuality(.6,.68,55,4)>.6)
+  assert.equal(adaptiveRenderQuality(.68,.68,60,8),.68)
+})
