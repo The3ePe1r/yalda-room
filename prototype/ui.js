@@ -4,7 +4,7 @@ import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
 import {colors} from './winter.js'
-import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,syncTime,outsidePosition,presencePosition,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {titles} from './models.js'
 import {CAMPS} from './city.js'
@@ -392,7 +392,14 @@ async function use(kind){
     return note(state.doors?.[target]?'از در باز عبور کن.':'در خانه بسته است.')
   }
   if(type==='walkLeave')return leaveVisit(true)
-  if(type==='campSeat')return note(hosted&&requestCampSeat(id)?'در حال رزرو جای نشستن…':'به صندلی نزدیک‌تر شو یا ابتدا بلند شو.')
+  if(type==='campSeat'){
+    const isNew=id.startsWith('yalda-')
+    if((hosted||isNew)&&requestCampSeat(id)){
+      if(isNew)return note('برای بلند شدن حرکت کن.')
+      return note('در حال رزرو جای نشستن…')
+    }
+    return note(isNew?'صندلی پره یا باید نزدیک‌تر بشی و اول بلند شی.':'به صندلی نزدیک‌تر شو یا ابتدا بلند شو.')
+  }
   if(type==='campActivity'){
     if(id==='music'){if(campActivity(id))openCampMusic();else note('به رادیو نزدیک‌تر شو.');return}
     if(id==='snowman'&&campActivity(id))note('آدم‌برفی رو مرتب کردی!')
@@ -978,7 +985,12 @@ if(hosted){
       }
       if(emoteLocation()!==current){refreshScope();showNeighbors([]);return}
       if(!location){clearStreet();return}
-      if(packet.campSeat){const wasSeated=location.seated;const ok=confirmCampSeat(packet.campSeat,data.campSeat);if(!wasSeated)note(ok?'کنار آتش خوش بگذره! برای بلند شدن حرکت کن.':'این جایگاه آزاد نیست یا از آن دور شدی.')}
+      if(packet.campSeat){
+        const wasSeated=location.seated,ok=confirmCampSeat(packet.campSeat,data.campSeat)
+        if(packet.campSeat.startsWith('yalda-')){
+          if(data.campSeat!==packet.campSeat)note('این صندلی پر شده؛ یه جای دیگه رو امتحان کن.')
+        }else if(!wasSeated)note(ok?'کنار آتش خوش بگذره! برای بلند شدن حرکت کن.':'این جایگاه آزاد نیست یا از آن دور شدی.')
+      }
       showNeighbors(data.players,data.taxis||[])
       voice.update(state.actor,data.players)
       if(outdoors)for(const player of data.players)for(const shot of player.snowballs||[]){
@@ -1003,7 +1015,7 @@ if(hosted){
       }
       if(sentSnow&&pendingSnow===sentSnow){pendingSnow=null;note('پرتاب برای بقیه تأیید نشد.')}
       if(err.status===403&&state.home!==state.actor)note('ارتباط با خانه برقرار نشد.')
-      if(Date.now()-last>12000&&!chat)clearStreet()
+      if(Date.now()-last>12000&&!chat){cancelUnconfirmedCampSeat();clearStreet()}
     }finally{busy=false}
   }
   setInterval(()=>{
@@ -1026,6 +1038,7 @@ if(hosted){
     },100)
   }
   document.addEventListener('taxiChanged',publishTaxi)
+  document.addEventListener('campSeatChanged',publishTaxi)
   setInterval(presence,1600)
   document.addEventListener('visibilitychange',presence)
 }

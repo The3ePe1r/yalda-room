@@ -61,6 +61,48 @@ function sign(x,y,z,label,p,number,own=false){
   const front=new T.MeshBasicMaterial({map,transparent:false,depthTest:true,depthWrite:true})
   return put(new T.Mesh(new T.BoxGeometry(1.66,.44,.085),[edge,edge,edge,edge,front,edge]),x,y,z,p)
 }
+// A double-sided, hand-painted sign on a supported timber entrance frame.
+function campEntranceSign(parent){
+  const map=texture(960,256,c=>{
+    c.scale(2,2)
+    c.fillStyle='#422b34';c.fillRect(0,0,480,128)
+    for(let i=0;i<8;i++){c.fillStyle=i%2?'#492e38':'#4c3239';c.fillRect(0,i*16,480,15)}
+    c.fillStyle='#233f41';c.fillRect(13,13,454,102)
+    c.strokeStyle='#c89155';c.lineWidth=3;c.strokeRect(7,7,466,114)
+    c.strokeStyle='#ffe1a0';c.lineWidth=1;c.strokeRect(16,16,448,96)
+    for(const x of [36,444]){
+      c.fillStyle='#e3ad68';c.fillRect(x-3,28,6,6);c.fillRect(x-3,94,6,6)
+      c.fillStyle='#a92f48';c.fillRect(x-13,48,26,23);c.fillRect(x-9,44,18,31)
+      c.fillStyle='#d35362';c.fillRect(x-9,49,6,14)
+      c.fillStyle='#e3b46b';c.fillRect(x-6,40,12,5);c.fillRect(x-4,36,3,7);c.fillRect(x+2,36,3,7)
+      c.fillStyle='#f9d99a';for(const [dx,dy] of [[-5,0],[4,2],[0,9]])c.fillRect(x+dx,56+dy,3,3)
+    }
+    c.direction='rtl';c.textAlign='center';c.textBaseline='middle'
+    c.fillStyle='#ffdc9a';c.font='38px title';c.fillText('کمپ شب‌نشینی',240,48,342)
+    c.fillStyle='#a9e3ce';c.font='18px body';c.fillText('آتش  ·  چای  ·  موسیقی',240,91,340)
+  })
+  const edge=new T.MeshLambertMaterial({color:'#492a2b'})
+  const front=new T.MeshBasicMaterial({map,transparent:false,depthTest:true,depthWrite:true})
+  put(new T.Mesh(new T.BoxGeometry(4.44,1.10,.14),[edge,edge,edge,edge,front,front]),0,0,0,parent)
+  build(parent,b=>{
+    for(const x of [-2.46,2.46]){
+      b(x,-1.81,0,.26,3.62,.29,wood)
+      b(x,-3.39,0,.49,.42,.49,dark)
+      b(x,-3.12,0,.36,.13,.36,gold)
+      b(x,-.64,0,.38,.16,.38,gold)
+      b(x,.55,0,.38,.18,.38,dark)
+      b(x,.67,0,.44,.10,.44,'#dce7ff')
+      for(const z of [-.23,.23]){b(x,-.33,z,.18,.28,.13,dark);b(x,-.34,z*1.35,.105,.17,.055,'!#ffc978')}
+    }
+    b(0,.62,0,5.25,.18,.48,wood)
+    b(0,.745,0,5.35,.10,.57,'#dce7ff')
+    b(0,-.59,0,4.76,.12,.25,dark)
+    for(const x of [-2.06,2.06]){
+      b(x,.0,0,.09,1.08,.22,gold)
+      for(const z of [-.10,.10])for(const y of [-.43,.43])b(x,y,z,.105,.105,.035,gold)
+    }
+  })
+}
 scene.add(new T.HemisphereLight(0xffe6f4,0xba8ba8,1.28))
 put(new T.DirectionalLight(0xaccaff,1.05),-6,9,5)
 put(new T.PointLight(0xffbc75,15,7),0,2.7,.2)
@@ -141,10 +183,10 @@ function neighborhood(data){
       tea.addCampCup(x-.29-offset,y+.016,z-.92,-1)
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
-    const campSign=group(CAMP_AREA.x-offset,2.85,13.1);exteriorMarkers.push(campSign)
+    const campSign=group(CAMP_AREA.x-offset,3.62,13.1);exteriorMarkers.push(campSign)
     campSign.rotation.y=Math.PI
-    sign(0,0,0,'کمپ شب‌نشینی',campSign).scale.set(1.65,1.35,1)
-    build(campSign,b=>{for(const x of [-1.52,1.52])b(x,-1.43,0,.16,2.86,.16,wood)})
+    campEntranceSign(campSign)
+    for(const x of [-2.46,2.46])solid(CAMP_AREA.x+x-offset,13.1,.49,.49)
     for(const [x,title,action] of [[15,'هدیه‌سرا','shop'],[20,'ادارهٔ پست','post'],[25,'خانهٔ رنگ','theme']]){
       const marker=group(x-offset,2.7,19.61)
       exteriorMarkers.push(marker)
@@ -188,6 +230,10 @@ function neighborhood(data){
     for(const old of built.values()){discard(old.house);if(old.inside)discard(old.inside)}
     built.clear()
     camera.position.x=rebaseX(camera.position.x,offset+delta,offset)
+    if(camera.userData.seat?.campSeat?.startsWith('yalda-')){
+      camera.userData.seat.origin.x+=delta
+      camera.userData.seat.target.x+=delta
+    }
     showNeighbors([])
     center=undefined
   }
@@ -224,14 +270,27 @@ let pendingCampSeat=null
 export function requestCampSeat(id){
   const seat=campSeat(id),pos=outsidePosition()
   if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
+  // New camp chairs respond immediately; the exclusive presence lease is
+  // still checked by the server, without a separate visible reservation step.
+  if(seat.zone){
+    if(snowPeers.some(p=>p.campSeat===id))return false
+    const origin=camera.position.clone()
+    const target=new T.Vector3(seat.x-offset,1.39,seat.z)
+    camera.userData.seat={origin,target,campSeat:seat.id,optimistic:true}
+    camera.position.copy(target)
+    camera.rotation.set(-.09,seat.yaw,0,'YXZ')
+  }
   pendingCampSeat=id
+  if(seat.zone)document.dispatchEvent(new Event('campSeatChanged'))
   return true
 }
 export function confirmCampSeat(requested,granted){
   const active=camera.userData.seat
   if(active?.campSeat===requested){
-    if(granted!==requested)active.leaving=true
-    return granted===requested
+    if(pendingCampSeat===requested)pendingCampSeat=null
+    if(granted!==requested){active.leaving=true;return false}
+    active.optimistic=false
+    return !active.leaving
   }
   if(pendingCampSeat!==requested)return false
   pendingCampSeat=null
@@ -245,6 +304,7 @@ export function presencePosition(home){
   const {x,z}=camera.position
   if(!layout||paused()||document.hidden){pendingCampSeat=null;if(camera.userData.seat?.campSeat)camera.userData.seat.leaving=true;return null}
   const active=camera.userData.seat
+  if(active?.campSeat&&active.leaving&&pendingCampSeat===active.campSeat)pendingCampSeat=null
   const candidate=active?.campSeat&&!active.leaving?active.campSeat:pendingCampSeat
   const seat=campSeat(candidate)
   if(pendingCampSeat&&(!seat||z<3.35||Math.hypot(x+offset-seat.x,z-seat.z)>2.2))pendingCampSeat=null
@@ -254,6 +314,13 @@ export function presencePosition(home){
 }
 let snowPeers=[]
 export function showNeighbors(players,taxis=[]){snowPeers=players;otherTaxis.update(taxis);people.update(players,offset)}
+export function cancelUnconfirmedCampSeat(){
+  const active=camera.userData.seat
+  if(active?.optimistic&&active.campSeat?.startsWith('yalda-')){
+    active.leaving=true
+    pendingCampSeat=null
+  }
+}
 // Reusable particle meshes; projectiles use world coordinates so a room
 // origin change cannot move a snowball to another house.
 const snowGeometry=new T.IcosahedronGeometry(.115,1)

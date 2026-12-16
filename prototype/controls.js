@@ -243,7 +243,10 @@ export function controls(canvas,camera,delivery,hit,free){
     if(seat){
       air=0
       velocity.setScalar(0)
-      if(v.lengthSq()>.01)seat.leaving=true
+      if(v.lengthSq()>.01&&!seat.leaving){
+        seat.leaving=true
+        if(seat.campSeat?.startsWith('yalda-'))document.dispatchEvent(new Event('campSeatChanged'))
+      }
       const goal=seat.leaving?seat.origin:seat.target
       p.lerp(goal,prefs.motion?1-Math.exp(-9*dt):1)
       if(seat.leaving && p.distanceTo(goal)<.025){

@@ -1347,3 +1347,59 @@ test('chat uses a dedicated persistent modal and safe text rendering',async()=>{
   assert.match(read('./style.css'),/#chatPanel\[open\]\{visibility:visible\}/)
   assert.match(read('./build-live.js'),/'chat-history'/)
 })
+
+test('new camp chairs sit optimistically but keep server exclusivity and leave safely',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const r=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+  const u=readFileSync(new URL('./ui.js',import.meta.url),'utf8')
+  const {COMPLEX,SQUARE_FIRES}=await import('./city.js')
+  class Vector3{constructor(x,y,z){Object.assign(this,{x,y,z})}clone(){return new Vector3(this.x,this.y,this.z)}copy(v){Object.assign(this,v);return this}}
+  const newSeat=COMPLEX.seats[0],oldSeat=SQUARE_FIRES[0].seats[0]
+  const camera={position:new Vector3(newSeat.x+1,1.59,newSeat.z),userData:{},rotation:{set(){}}}
+  const events=[],ctx={camera,offset:0,T:{Vector3},campSeat:id=>[newSeat,oldSeat].find(s=>s.id===id),outsidePosition:()=>({x:camera.position.x,z:camera.position.z}),seated:()=>!!camera.userData.seat,table:{},tea:{},delivery:{},snowPeers:[],document:{dispatchEvent:e=>events.push(e.type)},Event}
+  runInNewContext(r.slice(r.indexOf('let pendingCampSeat=null'),r.indexOf('export function presencePosition')).replace(/export function /g,'function '),ctx)
+  assert.equal(ctx.requestCampSeat(newSeat.id),true)
+  assert.equal(camera.userData.seat.campSeat,newSeat.id)
+  assert.equal(camera.position.x,newSeat.x)
+  assert.deepEqual(events,['campSeatChanged'])
+  assert.equal(ctx.confirmCampSeat(newSeat.id,newSeat.id),true)
+  assert.equal(camera.userData.seat.optimistic,false)
+  assert.equal(ctx.confirmCampSeat(newSeat.id,null),false)
+  assert.equal(camera.userData.seat.leaving,true)
+  delete camera.userData.seat
+  camera.position=new Vector3(oldSeat.x+1,1.59,oldSeat.z)
+  assert.equal(ctx.requestCampSeat(oldSeat.id),true)
+  assert.equal(camera.userData.seat,undefined)
+  assert.equal(ctx.confirmCampSeat(oldSeat.id,oldSeat.id),true)
+  assert.match(u,/campSeatChanged',publishTaxi/)
+  assert.match(u,/if\(isNew\)return note\('برای بلند شدن حرکت کن\.'\)/)
+})
+test('camp furniture is zone-specific and cables are sagging, continuous and anchored',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const {COMPLEX}=await import('./city.js')
+  const v=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+  const r=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+  const context={wood:'#874035',dark:'#3b2030',gold:'#e49548',red:'#aa2138',snow:'#dce7ff',jewel:()=>{}}
+  runInNewContext(v.slice(v.indexOf('export function campGarlandPoints'),v.indexOf('function complexCamp')).replace(/export function /g,'function '),context)
+  const points=context.campGarlandPoints(-12.95,12.95,4.14,.70,24)
+  assert.equal(points.length,25)
+  assert.equal(points[0].x,-12.95);assert.equal(points.at(-1).x,12.95)
+  assert.equal(points[0].y,4.14);assert.equal(points.at(-1).y,4.14)
+  assert.ok(Math.abs(points[12].y-3.44)<1e-8)
+  const shapes=new Map()
+  for(const zone of new Set(COMPLEX.seats.map(s=>s.zone))){
+    const parts=[]
+    context.campChair((...args)=>parts.push(args),COMPLEX.seats.find(s=>s.zone===zone))
+    assert.ok(parts.length>25)
+    assert.ok(parts.every(p=>p.slice(0,6).every(Number.isFinite)))
+    shapes.set(zone,JSON.stringify(parts))
+  }
+  assert.equal(new Set(shapes.values()).size,5)
+  assert.match(v,/drawCampGarland\(b,-12\.95,12\.95,4\.14,1\.5/)
+  assert.match(v,/for\(const x of \[-12\.95,12\.95\]\)block\(x,1\.5/)
+  assert.match(v,/build\(target,b=>campChair\(b,s\)\)/)
+  assert.match(r,/campEntranceSign\(campSign\)/)
+  assert.match(r,/solid\(CAMP_AREA\.x\+x-offset,13\.1/)
+})

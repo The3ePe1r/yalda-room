@@ -838,8 +838,102 @@ export function vacantPlot(root,at){
 }
 
 
-// The sole camp destination. All objects reuse the original voxel primitives,
-// original pine model, palette, warm lanterns, and individually reserved seats.
+// A physical, continuous cable from anchor to anchor. The span never floats
+// past its supports, and each bulb has a visible hanging socket.
+export function campGarlandPoints(x1,x2,y,sag,segments){
+  return Array.from({length:segments+1},(_,i)=>{
+    const t=i/segments
+    return {x:x1+(x2-x1)*t,y:y-4*sag*t*(1-t)}
+  })
+}
+function drawCampGarland(b,x1,x2,y,z,sag,segments,colors){
+  const points=campGarlandPoints(x1,x2,y,sag,segments)
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],p=points[i],dx=p.x-a.x,dy=p.y-a.y
+    b((a.x+p.x)/2,(a.y+p.y)/2,z,Math.hypot(dx,dy)+.018,.034,.038,dark,Math.atan2(dy,dx))
+    const x=(a.x+p.x)/2,h=(a.y+p.y)/2
+    b(x,h-.065,z,.032,.13,.032,dark)
+    b(x,h-.135,z,.10,.065,.10,gold)
+    b(x,h-.225,z,.14,.15,.14,colors[(i-1)%colors.length])
+    b(x,h-.305,z,.09,.045,.09,colors[(i-1)%colors.length])
+  }
+  for(const x of [x1,x2])b(x,y,z,.10,.10,.10,gold)
+}
+// Four furniture families with a common sitting height and separate hit target.
+// Local +Z is the back; the camera faces local -Z (toward the table or fire).
+function campChair(b,seat){
+  const snowSeat=seat.zone==='snow',fire=seat.zone==='fire',music=seat.zone==='music',tea=seat.zone==='tea'
+  const timber=snowSeat?'#9c7355':tea?'#936044':'#754535'
+  const grain=snowSeat?'#624435':'#472c2e'
+  const cloth=fire?(seat.kind==='logs'?'#355c61':'#a43749'):tea?'#2f7776':music?'#813b64':'#315c68'
+  // Four carved feet, diagonal-looking joints, stretchers and visible seat rails.
+  for(const x of [-.36,.36])for(const z of [-.26,.26]){
+    b(x,.23,z,.13,.46,.13,timber)
+    b(x,.07,z,.17,.13,.17,grain)
+    b(x,.31,z,.155,.07,.155,gold)
+  }
+  for(const z of [-.28,.28]){
+    b(0,.23,z,.64,.078,.09,grain)
+    b(0,.41,z,.88,.13,.12,timber)
+  }
+  for(const x of [-.38,.38]){
+    b(x,.25,0,.085,.075,.49,grain)
+    b(x,.41,0,.10,.13,.57,timber)
+  }
+  b(0,.455,0,.91,.085,.71,timber)
+  b(0,.415,-.368,.76,.045,.035,grain)
+  if(snowSeat){
+    // Rustic timber slats, rounded voxel edges and frost only on exposed wood.
+    for(let i=0;i<5;i++){
+      const z=-.27+i*.135
+      b(0,.514,z,.83,.075,.124,'#ae805e')
+      b(0,.558,z,.77,.018,.105,i%2?'#b8c5d5':'#d6e0ed')
+    }
+  }else{
+    b(0,.52,0,.84,.105,.64,cloth)
+    b(0,.577,0,.78,.024,.57,cloth)
+    for(const z of [-.26,.26])b(0,.587,z,.77,.016,.026,'#e1ac68')
+    for(const x of [-.36,.36])b(x,.587,0,.026,.016,.50,'#e1ac68')
+    if(fire||music)for(const x of [-.22,0,.22])b(x,.592,0,.055,.014,.055,gold,0,.785)
+  }
+  for(const x of [-.36,.36]){
+    b(x,.78,.30,.13,.69,.14,timber)
+    b(x,1.13,.30,.17,.09,.18,grain)
+    b(x,1.185,.30,.12,.045,.12,snowSeat?snow:gold)
+  }
+  if(tea){
+    // Persian lattice back with a contrasting central geometric ornament.
+    b(0,1.08,.30,.81,.11,.14,timber)
+    b(0,.65,.30,.72,.10,.10,timber)
+    for(let i=-2;i<=2;i++)b(i*.12,.865,.30,.055,.32,.055,grain)
+    for(const y of [.78,.94])b(0,y,.30,.70,.052,.065,gold)
+    jewel(b,0,.86,.22,.115,red)
+  }else if(snowSeat){
+    for(const y of [.75,.91,1.06])b(0,y,.30,.78,.12,.115,timber)
+    b(0,1.136,.30,.78,.035,.15,snow)
+    for(const x of [-.28,.28])for(const y of [.75,.91,1.06])b(x,y,.23,.037,.037,.026,grain)
+  }else if(seat.zone==='gazebo'){
+    b(0,1.08,.30,.81,.10,.14,timber)
+    b(0,.66,.30,.75,.095,.13,timber)
+    for(let i=-2;i<=2;i++)b(i*.13,.87,.30,.07,.34,.075,'#b17f52')
+    b(0,.86,.238,.48,.052,.036,gold)
+  }else{
+    // A thick padded backrest and quilted central pattern for fireside/music.
+    b(0,.89,.30,.77,.49,.145,grain)
+    b(0,.89,.205,.70,.43,.09,cloth)
+    b(0,1.115,.205,.71,.036,.10,gold)
+    for(const x of [-.22,0,.22])for(const y of [.79,.99])b(x,y,.151,.064,.064,.018,fire?gold:'#d5a5a9',0,.785)
+  }
+  if(fire||music){
+    for(const x of [-.43,.43]){
+      b(x,.63,-.25,.10,.30,.10,timber)
+      b(x,.80,-.025,.15,.09,.64,timber)
+      b(x,.86,-.025,.13,.045,.55,grain)
+      b(x,.79,-.35,.12,.12,.10,gold)
+    }
+  }
+}
+// The sole camp destination. Original square and household seats stay intact.
 function complexCamp(land,offset,solid){
   const c=COMPLEX,root=group(land,c.x,0,c.z),rand=random(41061)
   const block=(x,z,w,d)=>solid(c.x+x-offset,c.z+z,w,d)
@@ -906,12 +1000,17 @@ function complexCamp(land,offset,solid){
     arch(b,0,5.05,-7.2,6.1,1.2,wood)
     b(0,5.15,-7.2,6.85,.17,.48,snow)
     for(let i=0;i<9;i++){const x=-2.56+i*.64;b(x,4.86,-7.04,.10,.14,.12,gold);jewel(b,x,4.67,-7.04,.14,i%2?red:blue)}
-    for(let i=0;i<19;i++){
-      const x=-12+i*1.33
-      const y=3.55-.44*(1-Math.abs(x)/12)
-      b(x,y,1.5,1.35,.037,.04,dark)
-      b(x,y-.13,1.5,.15,.23,.15,i%3===0?'!#fbc879':i%3===1?'!#ea8296':'!#79d4bc')
+    // The main string spans two dedicated timber poles beside the fence.
+    for(const x of [-12.95,12.95]){
+      b(x,2.12,1.5,.25,4.24,.25,wood)
+      b(x,.25,1.5,.48,.50,.48,dark)
+      b(x,3.95,1.5,.34,.12,.34,gold)
+      b(x,4.28,1.5,.40,.12,.40,dark)
+      b(x,4.37,1.5,.43,.06,.43,snow)
+      b(x,4.14,1.5,.33,.10,.33,gold)
+      lamp(b,x,2.95,1.5,.43)
     }
+    drawCampGarland(b,-12.95,12.95,4.14,1.5,.70,24,['!#fbc879','!#ea8296','!#79d4bc'])
   })
   // Obstacles match the furniture, fences and tree trunks.
   block(0,11.65,28,.32)
@@ -922,6 +1021,7 @@ function complexCamp(land,offset,solid){
     for(const z of [-12.5,-8.5])block(s*3.02,z,.23,.23)
   }
   for(const x of [-10.5,-4,4,10.5])block(x,10.8,.8,.8)
+  for(const x of [-12.95,12.95])block(x,1.5,.48,.48)
   const fire=campScene(land,{x:c.x,z:c.z-2,kind:'rug',seats:[],large:true},offset,solid)
   // 1. Traditional open-air tea terrace; rugs and pillows, samovar and tray.
   function carpet(b,x,z,w,d){
@@ -935,13 +1035,8 @@ function complexCamp(land,offset,solid){
   }
   build(root,b=>{
     carpet(b,-8,-2,6.5,5.7)
-    for(const z of [-4.3,.25]){
-      b(-8,.46,z,2.35,.24,.8,wood)
-      for(const x of [-8.75,-8,-7.25]){
-        b(x,.62,z,.61,.22,.59,blue)
-        jewel(b,x,.74,z,.16,gold)
-      }
-    }
+    // Only the six interactive tea chairs occupy the terrace; the old
+    // decorative benches looked sittable but had no interaction.
     b(-8,.42,-2,1.35,.53,2.1,wood)
     b(-8,.71,-2,1.52,.13,2.27,dark)
     // Household tea glasses and snacks are added by the room's original controllers.
@@ -949,7 +1044,7 @@ function complexCamp(land,offset,solid){
     for(const z of [-2.94,-1.06])b(-8,.794,z,1.36,.017,.05,gold)
     lamp(b,-10.65,.17,-4.45,.49);lamp(b,-5.35,.17,-4.45,.49)
   })
-  block(-8,-2,1.52,2.27);block(-8,-4.3,2.35,.8);block(-8,.25,2.35,.8)
+  block(-8,-2,1.52,2.27)
   // 2. Snow-covered wooden gazebo with a genuinely walkable interior.
   build(root,b=>{
     carpet(b,8,-2,6.9,6.2)
@@ -967,11 +1062,7 @@ function complexCamp(land,offset,solid){
     b(8,.42,-2,1.35,.53,3.1,wood);b(8,.72,-2,1.57,.13,3.25,dark)
     b(8,.785,-2,1.36,.018,2.25,'#99435a')
     for(const z of [-3.06,-.94])b(8,.798,z,1.34,.016,.045,gold)
-    for(let j=0;j<9;j++){
-      const x=5.1+j*.72
-      b(x,2.85,-5.1,.73,.035,.04,dark)
-      b(x,2.72,-5.1,.13,.22,.13,j%2?'!#ffd486':'!#d6a2a3')
-    }
+    drawCampGarland(b,4.8,11.2,2.96,-5,.22,9,['!#ffd486','!#d6a2a3'])
   })
   block(8,-2,1.57,3.25)
   for(const x of [4.8,11.2])for(const z of [-5,1])block(x,z,.48,.48)
@@ -989,7 +1080,7 @@ function complexCamp(land,offset,solid){
       b(x,1.45,3.5,.2,2.9,.2,wood);lamp(b,x,2.52,3.5,.45)
     }
     b(-7,2.85,3.5,7.2,.19,.23,wood);b(-7,2.98,3.5,7.35,.13,.35,snow)
-    for(let i=0;i<13;i++)b(-10.2+i*.53,2.67-.18*Math.sin(i*Math.PI/12),3.51,.115,.20,.115,i%2?'!#ffce87':'!#e68d9c')
+    drawCampGarland(b,-10.5,-3.5,2.85,3.5,.22,13,['!#ffce87','!#e68d9c'])
   })
   block(-7,4.7,5.5,1.83)
   for(const x of [-10.5,-3.5])block(x,3.5,.2,.2)
@@ -1061,22 +1152,14 @@ function complexCamp(land,offset,solid){
     for(const s of [-1,1])b(s*.46,1.11,0,.42,.075,.07,wood,s*.6)
   })
   block(9.4,6.1,.92,.92)
-  // Reserved seating on every zone, each seat is a separate hit target.
+  // All 26 original interactive targets retain their IDs and coordinates.
   for(const s of c.seats){
     const target=group(root,s.x-c.x,0,s.z-c.z,s.yaw)
     target.userData.action='campSeat:'+s.id
-    build(target,b=>{
-      b(0,.22,0,.86,.42,.61,wood)
-      b(0,.46,0,.89,.12,.64,s.kind==='logs'?snow:'#a52e43')
-      if(s.kind==='rug'){
-        b(0,.61,.24,.86,.31,.18,blue)
-        for(const x of [-.27,0,.27])jewel(b,x,.53,0,.11,gold)
-      }else{
-        b(0,.62,.24,.85,.25,.13,wood)
-        for(const x of [-.34,.34])b(x,.28,0,.12,.43,.56,dark)
-      }
-    })
-    solid(s.x-offset,s.z,.86,.75)
+    build(target,b=>campChair(b,s))
+    const w=s.zone==='fire'||s.zone==='music'?1.01:.91,d=.78
+    const a=Math.abs(Math.cos(s.yaw)),n=Math.abs(Math.sin(s.yaw))
+    solid(s.x-offset,s.z,w*a+d*n,w*n+d*a)
   }
   const warm=new T.PointLight(0xffbe83,2.6,8);warm.position.set(-8,2.3,-2);root.add(warm)
   const roofLight=new T.PointLight(0xffb875,2.8,8);roofLight.position.set(8,2.7,-2);root.add(roofLight)
