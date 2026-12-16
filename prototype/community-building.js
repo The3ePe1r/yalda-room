@@ -1,11 +1,11 @@
 import {shelfVolumes} from './library-books.js'
 import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,COMMUNITY_SIDE_SCREENS,COMMUNITY_ROOF_TABLES,COMMUNITY_ROOF_POSTS,communityFloorHeight} from './community.js'
 import {build,group,lamp,jewel,vase,arch,wood,dark,gold,cream,red,blue,snow} from './models.js'
-const stone='#6b5c70',ivory='#bf7660',teal='#116477',jade='#3a7773',brick='#bf7660'
+const stone='#6b5c70',ivory='#974839',teal='#ac223c',jade='#246b72',brick='#974839'
 // Shallow exterior relief only: no new objects enter the existing door corridor,
 // interior, or roof deck. Local X is relative to COMMUNITY.x.
 export function pomegranateFacade(b){
-  const sandstone='#ae695c',shadow='#3b2030',brick='#bf7660',mortar='#ae695c',tile='#116477',navy='#253451',gold='#e49548'
+  const sandstone='#ac223c',shadow='#3b2030',brick='#974839',mortar='#80392e',tile='#ac223c',navy='#253451',gold='#e49548'
   const face=(axis,side,plane)=>(u,y,n,w,h,d,c)=>axis===0?b(u,y,plane+side*n,w,h,d,c):b(plane+side*n,y,u,d,h,w,c)
   const front=face(0,-1,15.84),rear=face(0,1,29.10),sides=[face(1,-1,-17.04),face(1,1,17.04)]
   const masonry=(draw,u,y,w,h)=>{
@@ -13,7 +13,7 @@ export function pomegranateFacade(b){
     const rows=Math.floor(h/.32),cols=Math.ceil(w/.92)
     for(let j=0;j<rows;j++)for(let k=0;k<cols+1;k++){
       const left=Math.max(-w/2,-w/2+(k-(j%2)*.5)*w/cols),right=Math.min(w/2,-w/2+(k+1-(j%2)*.5)*w/cols)
-      if(right-left>.04)draw(u+(left+right)/2,y+.16+j*.32,.085,right-left-.025,.295,.035,[brick,'#bc775c','#bf7660','#a96452'][(j*7+k*3)%4])
+      if(right-left>.04)draw(u+(left+right)/2,y+.16+j*.32,.085,right-left-.025,.295,.035,[brick,'#a9563c','#974839','#bc775c'][(j*7+k*3)%4])
     }
   }
   const column=(draw,u,y,w=.62)=>{
@@ -26,7 +26,7 @@ export function pomegranateFacade(b){
     }
     for(let j=0;j<3;j++){
       draw(u,y+1.12+j*.35,.30,w*.48,.25,.06,navy)
-      draw(u,y+1.12+j*.35,.35,w*.24,.14,.045,j===1?'#aa2138':tile)
+      draw(u,y+1.12+j*.35,.35,w*.24,.14,.045,j===1?'#246b72':tile)
     }
   }
   const cornice=(draw,u,y,w)=>{
@@ -38,10 +38,11 @@ export function pomegranateFacade(b){
     for(let i=0;i<7;i++){
       const t=i/7,ww=w*Math.sqrt(1-t*t)
       draw(u,y+h*.72+(i+.5)*h*.28/7,.18,ww,h*.28/7+.012,.29,sandstone)
+      for(const k of [-1,1])draw(u+k*(ww/2-.055),y+h*.72+(i+.5)*h*.28/7,.35,.12,h*.28/7+.012,.065,gold)
     }
     draw(u,y+h*.42,.31,w-.24,h*.80,.12,sandstone)
     draw(u,y+h*.42,.39,w-.48,h*.72,.08,navy)
-    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#ffc368','!#ffc368','#e8bd79','#246b72'][(i+j*3)%4])
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)draw(u+(i-1)*(w-.60)/3,y+.20+j*h*.22,.44,(w-.70)/3,h*.19,.035,['!#ffc368','!#ffc368','!#ffc368','!#ffc368'][(i+j*3)%4])
     for(let i=0;i<4;i++)for(let j=0;j<3;j++){
       draw(u+(i-1.5)*(w-.60)/4,y+.23+j*h*.22,.47,.035,h*.18,.035,shadow)
     }
@@ -51,6 +52,7 @@ export function pomegranateFacade(b){
     for(let i=0;i<5;i++)draw(u+(i-2)*w*.13,y+h*.82,.36,w*.105,.12,.08,i%2?tile:gold)
     draw(u,y-.055,.25,w+.30,.12,.48,sandstone)
     draw(u,y-.15,.17,w+.12,.07,.30,shadow)
+    draw(u,y+.02,.32,w+.27,.065,.37,'#dce7ff')
     for(let i=0;i<7;i++)draw(u+(i-3)*w*.12,y-.055,.50,.085,.045,.025,i%2?tile:gold)
   }
   for(const f of [0,1]){
