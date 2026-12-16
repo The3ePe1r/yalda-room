@@ -1475,6 +1475,96 @@ test('municipal command acknowledgement contains immediately usable authoritativ
 })
 
 
+test('mayor motion powers are authoritative only in public space',async()=>{
+  const {mayorMotion,normalizePowers}=await import('./mayor.js')
+  const stored={fly:true,noclip:true,invisible:true,speed:3,jump:2.5,altitude:6,taxi:false}
+  assert.deepEqual(mayorMotion({z:8},stored),normalizePowers(stored))
+  assert.equal(mayorMotion({z:3.34},stored),null)
+  assert.equal(mayorMotion({z:8},null),null)
+  assert.deepEqual(mayorMotion({z:8},{fly:false,speed:1,jump:1}),normalizePowers({fly:false,speed:1,jump:1}))
+})
+
+test('mayor command API persists before acknowledgement and rehydrates from storage',async()=>{
+  const {createHash}=await import('node:crypto')
+  const token=crypto.randomUUID(),hash=createHash('sha256').update('Bearer '+token).digest('hex')
+  let world=[{actor:101,name:'سپهر',personal:true,hash,inbox:[],sent:[]}],version=1,writes=0
+  const read=async key=>key==='village-v1.json'?{blob:{etag:'W/"v'+version+'"'},stream:JSON.stringify(world)}:null
+  const write=async(key,data,options)=>{
+    assert.equal(key,'village-v1.json')
+    assert.equal(options.ifMatch,'"v'+version+'"')
+    world=JSON.parse(data);version++;writes++
+  }
+  const handler=createHandler({read,write,wait:async()=>{}})
+  async function call(body){
+    const res={code:200,setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+    await handler({method:'POST',headers:{authorization:'Bearer '+token},body},res)
+    return res
+  }
+  const powers={fly:true,noclip:true,invisible:true,speed:3,jump:2,altitude:6,taxi:false}
+  const command=await call({action:'mayorCommand',command:'powers',requestId:crypto.randomUUID(),powers})
+  assert.equal(command.code,200);assert.equal(command.body.committed,true);assert.equal(writes,1)
+  assert.deepEqual(world[0].townSettings.powers,powers)
+  assert.equal(world[0].townSettings.revision,1)
+  const status=await call({action:'mayorStatus'})
+  assert.equal(status.body.revision,1);assert.deepEqual(status.body.powers,powers)
+  assert.equal(status.body.audit.length,1)
+  const state=await call({action:'state'})
+  assert.deepEqual(state.body.mayorPowers,powers)
+})
+
+test('concurrent mayor commands preserve both settings and both audit entries',async()=>{
+  const {createHash}=await import('node:crypto')
+  const token=crypto.randomUUID(),hash=createHash('sha256').update('Bearer '+token).digest('hex')
+  let world=[{actor:101,name:'سپهر',personal:true,hash,inbox:[],sent:[]}],version=1,initialReads=0,writes=0,conflicts=0,release
+  const barrier=new Promise(resolve=>{release=resolve})
+  const read=async key=>{
+    if(key!=='village-v1.json')return null
+    const snapshot={blob:{etag:'W/"v'+version+'"'},stream:JSON.stringify(world)}
+    if(initialReads<2){initialReads++;if(initialReads===2)release();await barrier}
+    return snapshot
+  }
+  const write=async(key,data,options)=>{
+    if(options.ifMatch!=='"v'+version+'"'){conflicts++;const e=Error('ETag mismatch');e.name='BlobPreconditionFailedError';throw e}
+    world=JSON.parse(data);version++;writes++
+  }
+  const handler=createHandler({read,write,wait:async()=>{}})
+  async function call(body){
+    const res={code:200,setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+    await handler({method:'POST',headers:{authorization:'Bearer '+token},body},res);return res
+  }
+  const [a,b]=await Promise.all([
+    call({action:'mayorCommand',command:'powers',requestId:crypto.randomUUID(),powers:{speed:3,fly:true}}),
+    call({action:'mayorCommand',command:'weather',requestId:crypto.randomUUID(),value:'heavy'})
+  ])
+  assert.equal(a.code,200);assert.equal(b.code,200)
+  assert.equal(world[0].townSettings.powers.speed,3)
+  assert.equal(world[0].townSettings.powers.fly,true)
+  assert.equal(world[0].townSettings.weather,'heavy')
+  assert.equal(world[0].townSettings.revision,2)
+  assert.equal(world[0].townSettings.audit.length,2)
+  assert.equal(writes,2);assert.equal(conflicts,1)
+})
+
+test('mayor API never acknowledges a command when persistent storage fails',async()=>{
+  const {createHash}=await import('node:crypto')
+  const token=crypto.randomUUID(),hash=createHash('sha256').update('Bearer '+token).digest('hex')
+  const original=[{actor:101,name:'سپهر',personal:true,hash,inbox:[],sent:[]}]
+  const handler=createHandler({read:async key=>key==='village-v1.json'?{blob:{etag:'"v1"'},stream:JSON.stringify(original)}:null,write:async()=>{throw Error('offline')}})
+  const res={code:200,setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+  await handler({method:'POST',headers:{authorization:'Bearer '+token},body:{action:'mayorCommand',command:'powers',requestId:crypto.randomUUID(),powers:{fly:true}}},res)
+  assert.equal(res.code,503);assert.equal(res.body.code,'STORAGE_UNAVAILABLE')
+  assert.equal(original[0].townSettings,undefined)
+})
+
+test('municipal UI rejects stale responses after a newer server revision',async()=>{
+  const {acceptsMunicipalRevision}=await import('./mayor-panel.js')
+  assert.equal(acceptsMunicipalRevision(4,4),true)
+  assert.equal(acceptsMunicipalRevision(4,5),true)
+  assert.equal(acceptsMunicipalRevision(4,3),false)
+  assert.equal(acceptsMunicipalRevision(4,undefined),false)
+  assert.equal(acceptsMunicipalRevision(4,4.5),false)
+})
+
 test('owner doorway access works for new and distant plates without admitting other houses',async()=>{
   const {street,ownDoorNearby,doorwayPassage}=await import('./street.js')
   const homes=Object.fromEntries(Array.from({length:160},(_,i)=>[101+i,'خانه '+(101+i)]))

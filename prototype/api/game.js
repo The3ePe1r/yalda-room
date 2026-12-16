@@ -305,12 +305,19 @@ export function createHandler({read=get,write=put,wait=delay}={}){
           await write(path,JSON.stringify(nearby?.rows||world),{access:'private',addRandomSuffix:false,
             ...(file?{allowOverwrite:true,ifMatch:strongETag(file.blob.etag)}:{allowOverwrite:false})})
         }catch(error){
-          if(!isConflict(error))throw error
+          if(!isConflict(error)){
+            console.error('Game storage write failed:',error?.name||'Error')
+            res.setHeader('Retry-After','2')
+            return res.status(503).json({code:'STORAGE_UNAVAILABLE',retryable:true})
+          }
           if(n===7){res.setHeader('Retry-After','2');return res.status(503).json({code:'RETRY_JOIN'})}
           await wait(Math.min(800,80*2**n)+Math.random()*200)
           continue
         }
       }
+      // A mayor acknowledgement is emitted only after the authoritative write
+      // succeeded, or after an idempotent retry found the same request in audit.
+      if(input.action==='mayorCommand')result.data.committed=true
       if(input.action==='join'||input.action==='state')result.data.serverTime=Date.now()
       return res.json(result.data)
     }

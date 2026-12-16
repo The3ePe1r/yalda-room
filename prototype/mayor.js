@@ -17,6 +17,10 @@ export function normalizePowers(value={}){
     altitude:typeof value.altitude==='number'&&Number.isFinite(value.altitude)?clamp(value.altitude,2,7):4,
     taxi:value.taxi!==false}
 }
+export function mayorMotion(position,powers){
+  if(!powers||!Number.isFinite(position?.z)||position.z<3.35)return null
+  return normalizePowers(powers)
+}
 function mayorAccount(world){return world.find(isMayor)}
 function config(world){return mayorAccount(world)?.townSettings||{}}
 export function playerBlock(player,now){
@@ -37,7 +41,7 @@ export function publicTown(world,now){
 export function mayorPrivate(world,player,now){
   if(!isMayor(player))return null
   const c=config(world)
-  return {powers:normalizePowers(c.powers),town:publicTown(world,now),audit:Array.isArray(c.audit)?c.audit.slice(-80).reverse():[],
+  return {revision:integer(c.revision,0,Number.MAX_SAFE_INTEGER)?c.revision:0,powers:normalizePowers(c.powers),town:publicTown(world,now),audit:Array.isArray(c.audit)?c.audit.slice(-80).reverse():[],
     players:world.filter(p=>p.personal).map(p=>({actor:p.actor,name:p.name,block:playerBlock(p,now)})).sort((a,b)=>a.actor-b.actor)}
 }
 export function mayorCommand(world,player,input,now,uuid){
@@ -97,6 +101,7 @@ export function mayorCommand(world,player,input,now,uuid){
     }
     default:return null
   }
+  c.revision=Math.min(Number.MAX_SAFE_INTEGER,(integer(c.revision,0,Number.MAX_SAFE_INTEGER)?c.revision:0)+1)
   c.audit=[...audit.slice(-199),{id:requestId,at:now,command,...(target?{target:target.actor}:{}),detail}]
   player.townSettings=c
   return {data:{ok:true},save:true}

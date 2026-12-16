@@ -68,7 +68,13 @@ async function api(action,data={},override){
     if(!r.ok){
       const detail=await r.json().catch(()=>({}))
       if(detail.code==='TOWN_BLOCKED')handleTownBlock(detail)
-      const error=new Error(detail.code==='TOWN_BLOCKED'?'ورود موقتاً محدود شده.':action.startsWith('mayor')&&r.status===403?'دسترسی مجاز نیست یا عملیات معتبر نیست.':r.status===409?'درخواست پذیرفته نشد. نام، کلید یا اجازهٔ ورود رو بررسی کن.':'ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…')
+      const message=detail.code==='TOWN_BLOCKED'?'ورود موقتاً محدود شده.':
+        detail.code==='STORAGE_UNAVAILABLE'?'ذخیره‌سازی کوچه موقتاً در دسترس نیست؛ هیچ تغییری تأیید نشده. چند لحظه بعد دوباره تلاش کن.':
+        detail.code==='RETRY_JOIN'?'هم‌زمانی درخواست‌ها زیاد بود؛ دوباره تلاش کن.':
+        action.startsWith('mayor')&&r.status===403?'دسترسی مجاز نیست یا عملیات معتبر نیست.':
+        r.status===409?'درخواست پذیرفته نشد. نام، کلید یا اجازهٔ ورود رو بررسی کن.':
+        'ارتباط با کوچه برقرار نشد؛ دوباره تلاش می‌کنیم…'
+      const error=new Error(message)
       error.status=r.status
       error.detail=detail
       throw error
@@ -391,7 +397,7 @@ const civicPanel=mayorPanel({api,eligible:()=>hosted&&state?.mayor===true,telepo
   const ok=mayorTeleport(x,z)
   if(ok&&!$('#menu').hidden)$('#start').click()
   return ok
-},refreshState:sync,applyState:municipal=>{
+},refreshState:sync,currentState:()=>state,applyState:municipal=>{
   if(!state?.mayor||!municipal?.powers||!municipal?.town)return
   civicRevision++
   state={...state,mayorPowers:municipal.powers,town:municipal.town}

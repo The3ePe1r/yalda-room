@@ -1,4 +1,7 @@
 // Administrative UI. Each mutation is independently authorized by the server.
+export function acceptsMunicipalRevision(current,incoming){
+  return Number.isSafeInteger(incoming)&&incoming>=0&&incoming>=current
+}
 export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock,lock,titles,notify,callTaxi,currentState}){
   const panel=document.querySelector('#mayorPanel'),q=s=>panel.querySelector(s)
   let info=null,busy=false,section='powers',serial=0,refreshing=false,queue=Promise.resolve(),pending=0,latest=0,editRevision=0,dirty=new Set(),retries=new Map()
@@ -102,8 +105,8 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
   }
   function accept(data,mapOnly=false){
     if(!data?.powers||!data?.town||!Array.isArray(data.players)||!Array.isArray(data.audit))throw Error('پاسخ شهرداری ناقص است.')
-    const revision=Number(data.revision)||0
-    if(revision<latest)return false
+    const revision=data.revision
+    if(!acceptsMunicipalRevision(latest,revision))return false
     latest=revision
     info={...data,map:data.map??info?.map??[]}
     applyState?.(data);render(!mapOnly)
@@ -130,16 +133,23 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
     const run=async()=>{
       try{
         const data=await api('mayorCommand',{command:name,requestId:id,...params})
-        if(!data.ok||!data.municipal)throw Error('ثبت فرمان در سرور تأیید نشد.')
+        if(!data.ok||data.committed!==true||!data.municipal)throw Error('ذخیره‌سازی فرمان در سرور تأیید نشد.')
         retries.delete(key)
         if(serial===rev&&panel.open){
-          if(editRevision===edits){
-            const fields={powers:['Fly','Noclip','Invisible','Taxi','Speed','Jump','Altitude'],announce:['Notice'],clearNotice:['Notice'],weather:['Weather'],clock:['Clock'],music:['Music'],event:['Event'],settings:['Welcome','Volume']}
-            for(const field of fields[name]||[])dirty.delete(field)
-          }
-          accept(data.municipal)
-          status(pending>1?'فرمان ثبت شد؛ در حال ثبت فرمان بعدی…':'با موفقیت ثبت و اعمال شد ✓')
-        }else{applyState?.(data.municipal);notify('تنظیم شهرداری ثبت شد.')}
+          const accepted=accept(data.municipal)
+          if(accepted){
+            if(editRevision===edits){
+              const fields={powers:['Fly','Noclip','Invisible','Taxi','Speed','Jump','Altitude'],announce:['Notice'],clearNotice:['Notice'],weather:['Weather'],clock:['Clock'],music:['Music'],event:['Event'],settings:['Welcome','Volume']}
+              for(const field of fields[name]||[])dirty.delete(field)
+              render(true)
+            }
+            status(pending>1?'فرمان ثبت شد؛ در حال ثبت فرمان بعدی…':'با موفقیت ثبت و اعمال شد ✓')
+          }else status('فرمان ذخیره شد؛ پاسخ قدیمی بود و وضعیت جدیدتر حفظ شد.')
+        }else{
+          const revision=data.municipal.revision
+          if(acceptsMunicipalRevision(latest,revision)){latest=revision;applyState?.(data.municipal)}
+          notify('تنظیم شهرداری ثبت شد.')
+        }
       }catch(e){
         retries.set(key,{id,pending:false})
         if(serial===rev&&panel.open)status(e.message||'ثبت فرمان ناموفق بود؛ دوباره تلاش کن.')

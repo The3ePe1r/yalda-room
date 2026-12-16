@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import {mayorMotion} from './mayor.js'
 export const touch=matchMedia('(pointer:coarse)').matches
 export const prefs={speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,quality:touch?.74:1,sound:true}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('winter-prefs')))}catch{}
@@ -255,7 +256,7 @@ export function controls(canvas,camera,delivery,hit,free){
       }
       return
     }
-    const powers=p.z>=3.35?camera.userData.mayorPowers:null
+    const powers=mayorMotion(p,camera.userData.mayorPowers)
     v.clampLength(0,1).multiplyScalar((p.z>4.5?5:2.6)*(powers?.speed||1)).applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y)
     velocity.lerp(v,1-Math.exp(-dt*(v.lengthSq()?10:16)))
     const stride=velocity.length()*dt
