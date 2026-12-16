@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline'
 export const release = Date.parse('2026-12-21T18:00:00+03:30')
 
 const assets = {
-  '/':'index.html', '/community.js':'community.js', '/community-building.js':'community-building.js', '/home-themes.js':'home-themes.js', '/home-layout.js':'home-layout.js', '/home-decor.js':'home-decor.js', '/home-preview.js':'home-preview.js', '/home-editor.js':'home-editor.js', '/room.js':'room.js', '/ui.js':'ui.js', '/chat-history.js':'chat-history.js', '/mayor-panel.js':'mayor-panel.js',
+  '/':'index.html', '/library-books.js':'library-books.js', '/community.js':'community.js', '/community-building.js':'community-building.js', '/home-themes.js':'home-themes.js', '/home-layout.js':'home-layout.js', '/home-decor.js':'home-decor.js', '/home-preview.js':'home-preview.js', '/home-editor.js':'home-editor.js', '/room.js':'room.js', '/ui.js':'ui.js', '/chat-history.js':'chat-history.js', '/mayor-panel.js':'mayor-panel.js',
   '/app.webmanifest':'app.webmanifest',
   '/logo.svg':'logo.svg',
   '/tehran.js':'tehran.js',

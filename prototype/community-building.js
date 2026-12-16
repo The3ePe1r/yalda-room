@@ -1,3 +1,4 @@
+import {shelfVolumes} from './library-books.js'
 import {COMMUNITY,COMMUNITY_SEATS,COMMUNITY_SOLIDS,COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_STAGE,COMMUNITY_SIDE_SCREENS,communityFloorHeight} from './community.js'
 import {build,group,lamp,jewel,vase,arch,wood,dark,gold,cream,red,blue,snow} from './models.js'
 const stone='#6b5c70',ivory='#bda58a',teal='#245a61',jade='#3a7773',brick='#82434d'
@@ -166,13 +167,12 @@ export function communityBuilding(land){
         else if(s.kind==='mayorDesk'){c(.12,h+.13,-.92,.54,.04,.38,cream);for(let j=0;j<4;j++)c(.12,h+.16,-1.04+j*.07,.38,.012,.018,'#b4a28e');c(.20,h+.31,1.24,.12,.48,.12,gold);c(.20,h+.57,1.24,.45,.20,.36,'!#ffcf82');c(-.56,h+.15,-.65,.12,.25,.65,gold);c(-.64,h+.25,-.65,.05,.13,.57,deep)}
         else if(s.kind==='reception'){c(0,h+.20,0,.32,.23,.40,cream);c(0,h+.33,0,.27,.055,.36,red)}
       }else if(s.kind==='bookshelf'){
-        const long=s.d>s.w,h=2.45
-        c(0,h/2,0,s.w,h,s.d,wood)
-        for(let j=0;j<4;j++){const yy=.25+j*.57;c(0,yy,0,s.w+.03,.10,s.d+.03,t)
-          const length=long?s.d:s.w,n=Math.floor((length-.2)/.18)
-          for(let k=0;k<n;k++){const u=(k-(n-1)/2)*.18,bh=.26+(k%4)*.047;c(long?s.w*.17:u,yy+.05+bh/2,long?u:-s.d*.17,long?s.w*.62:.15,bh,long?.15:s.d*.64,[a,'#8e454b','#556e8b',pale,deep][(k+j)%5]);c(long?s.w*.49:u,yy+.12+bh*.6,long?u:-s.d*.48,long?.025:.11,.035,long?.11:.025,t)}
-        }
-        c(0,2.47,0,s.w+.05,.16,s.d+.06,t)
+        // Open cabinetry: no solid block obscuring the books.
+        const long=s.d>s.w,len=long?s.d:s.w,depth=long?s.w:s.d,face=long?1:s.z<19?1:-1
+        c(long?-face*(depth/2-.045):0,1.25,long?0:-face*(depth/2-.045),long?.09:len,2.50,long?len:.09,deep)
+        for(const u of [-1,1])c(long?0:u*(len/2-.07),1.25,long?u*(len/2-.07):0,long?depth:.14,2.5,long?.14:depth,wood)
+        for(let j=0;j<5;j++){const yy=.25+j*.57;c(0,yy,0,long?depth:len,.10,long?len:depth,wood);c(long?face*depth/2:0,yy,long?0:face*depth/2,long?.055:len,.09,long?len:.055,t)}
+        c(0,2.54,0,s.w+.08,.15,s.d+.08,t)
       }else if(s.kind==='reading'){
         table(.74);c(-.25,.86,0,.54,.035,.37,cream);c(-.25,.886,0,.022,.025,.36,wood);for(let j=-2;j<=2;j++)c(-.25,.893,j*.055,.43,.009,.012,'#b49e80')
         c(.65,1.07,.12,.065,.46,.065,wood);c(.65,1.32,.12,.31,.16,.31,'!#e5b777')
@@ -218,6 +218,20 @@ export function communityBuilding(land){
     }
     for(let i=-14;i<=14;i++){const y=9.3+.003*i*i;b(i*.86,y,19,.88,.032,.032,dark);if(i%2===0)b(i*.86,y-.12,19,.13,.18,.13,'!#ffd18a')}
   })
+  // Three selectable editions per shelf row, three physical copies per edition.
+  for(const v of shelfVolumes(COMMUNITY_SOLIDS.filter(s=>s.kind==='bookshelf'))){
+    action(v.x,v.y,v.z,'libraryBook:'+v.book.id,b=>{
+      for(let k=0;k<3;k++){
+        const w=.22+(k%2)*.035,h=.34+k*.045,u=(k-1)*.31
+        b(u,h/2,0,w,h,.28,v.book.color)
+        b(u,h/2,-.015,w-.045,h-.045,.25,cream)
+        for(const side of [-1,1])b(u+side*(w/2-.018),h/2,0,.035,h,.30,v.book.color)
+        b(u,h/2,.146,w,h,.036,v.book.color)
+        for(const yy of [.055,h-.065])b(u,yy,.168,w*.82,.024,.012,gold)
+        b(u,h*.56,.17,w*.45,.07,.016,gold)
+      }
+    },v.yaw)
+  }
   for(const s of COMMUNITY_SEATS){
     const y=communityFloorHeight(s.floor)+.18,g=group(root,x(s.x),y,s.z,s.yaw)
     g.userData.action='campSeat:'+s.id

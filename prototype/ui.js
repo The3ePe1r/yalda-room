@@ -11,6 +11,7 @@ import {catalog} from './magic.js'
 import {dressHands,titles} from './models.js'
 import {CAMPS} from './city.js'
 import {COMMUNITY_FLOORS} from './community.js'
+import {LIBRARY_BOOKS,libraryBook,libraryPage} from './library-books.js'
 import {communityGoFloor,communityLiftAvailable,communityLocation} from './room.js'
 import {readChatHistory,saveChatHistory,mergeChatHistory} from './chat-history.js'
 import {mayorPanel} from './mayor-panel.js'
@@ -541,6 +542,39 @@ function openCampMusic(){
   $('#campMusicStop').onclick=()=>{music.stop();refresh()}
   refresh()
 }
+// Read locally; no account secrets or progress sent to the server.
+function readingKey(id){return 'yaldane-reading:'+state.actor+':'+id}
+function savedPage(book){try{return libraryPage(book,Number(localStorage.getItem(readingKey(book.id))??0))}catch{return 0}}
+function openLibrary(id){
+  if(communityLocation()?.room!=='library')return note('برای مطالعه وارد کتابخانه شو.')
+  const book=libraryBook(id)
+  if(!book){
+    show('کتابخانهٔ هزار و یک شب','<p class="library-intro">هر جلد یک حکایت مستقل · برای خواندن انتخاب کن.</p><div id="libraryCatalog"></div>',null,null,'library-catalog')
+    const shelf=$('#libraryCatalog')
+    for(const item of LIBRARY_BOOKS){
+      const b=document.createElement('button');b.type='button';b.className='library-cover';b.style.setProperty('--cover',item.color)
+      const title=document.createElement('strong');title.textContent=item.title
+      const series=document.createElement('small');series.textContent='هزار و یک شب'
+      const progress=document.createElement('small');progress.textContent='صفحهٔ '+(savedPage(item)+1).toLocaleString('fa')+' از '+item.pages.length.toLocaleString('fa')
+      b.append(series,title,progress);b.onclick=()=>openLibrary(item.id);shelf.append(b)
+    }
+    return
+  }
+  const actor=state.actor
+  let page=savedPage(book)
+  show(book.title,'<div class="library-reader" dir="rtl"><div class="library-edition">هزار و یک شب · بازگویی فارسی</div><article id="libraryText" tabindex="0"></article><div class="library-nav"><button type="button" id="libraryPrev">صفحهٔ قبل</button><b id="libraryPage" aria-live="polite"></b><button type="button" id="libraryNext">صفحهٔ بعد</button></div><div class="library-tools"><button type="button" id="libraryBack">فهرست کتاب‌ها</button><button type="button" id="librarySize">اندازهٔ متن</button></div><small class="library-credit">بازگویی آزاد از روایت کلاسیک؛ متن کامل ترجمهٔ تاریخی نیست.</small></div>',null,null,'library-reader')
+  let size=17
+  const render=()=>{
+    page=libraryPage(book,page);$('#libraryText').textContent=book.pages[page];$('#libraryPage').textContent=(page+1).toLocaleString('fa')+' / '+book.pages.length.toLocaleString('fa')
+    $('#libraryPrev').disabled=page===0;$('#libraryNext').disabled=page===book.pages.length-1
+    try{if(state?.actor===actor)localStorage.setItem(readingKey(book.id),String(page))}catch{}
+    dialogContent.scrollTop=0
+  }
+  $('#libraryPrev').onclick=()=>{page--;render()};$('#libraryNext').onclick=()=>{page++;render()}
+  $('#libraryBack').onclick=()=>openLibrary();$('#librarySize').onclick=()=>{size=size===17?20:size===20?23:17;$('#libraryText').style.fontSize=size+'px'}
+  const source=document.createElement('a');source.href=book.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='منبع روایت کلاسیک';source.className='library-source';dialogContent.querySelector('.library-credit').after(source)
+  render()
+}
 async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
@@ -551,6 +585,8 @@ async function use(kind){
     return note(state.doors?.[target]?'از در باز عبور کن.':'در خانه بسته است.')
   }
   if(type==='walkLeave')return leaveVisit(true)
+  if(type==='libraryBook')return openLibrary(id)
+  if(type==='libraryCatalog')return openLibrary()
   if(type==='communityLift'){
     if(!communityLiftAvailable())return note('به آسانسور نزدیک شو و ابتدا بلند شو.')
     show('آسانسور خانهٔ انار','<div class="community-floor-list">'+COMMUNITY_FLOORS.map((name,i)=>'<label class="card"><input type="radio" name="floor" value="'+i+'" '+(i===(communityLocation()?.floor??0)?'checked':'')+'><strong>'+['همکف','طبقهٔ اول','پشت‌بام'][i]+'</strong><small>'+name+'</small></label>').join('')+'</div>','رفتن به طبقه',async f=>{if(!communityGoFloor(Number(f.get('floor'))))throw Error('به آسانسور نزدیک‌تر شو.')})
@@ -715,9 +751,10 @@ function refreshOwnDoor(){
 }
 ownDoorButton.onclick=()=>{if(ownDoorAccess()&&state?.actor===Number(state.home??state.actor))use('door')}
 setInterval(refreshOwnDoor,200)
-const liftButton=$('#communityLiftButton'),hallHint=$('#communityHallHint')
+const liftButton=$('#communityLiftButton'),hallHint=$('#communityHallHint'),libraryButton=$('#communityLibraryButton')
+libraryButton.onclick=()=>use('libraryCatalog')
 liftButton.onclick=()=>use('communityLift')
-setInterval(()=>{const loc=state&&$('#menu').hidden&&!document.querySelector('dialog[open]')&&!document.body.classList.contains('photo')?communityLocation():null;liftButton.hidden=!loc||!communityLiftAvailable();hallHint.hidden=!loc;if(loc){hallHint.textContent=loc.room==='tea'?'چایخانه · روی استکان یا قند بزن':loc.room==='event'?'اتاق رویداد · برای نشستن روی صندلی بزن؛ سن از سمت راهرو پله دارد':['همکف','طبقهٔ اول','پشت‌بام'][loc.floor]+' · آسانسور در انتهای راهروی مرکزی'}},200)
+setInterval(()=>{const loc=state&&$('#menu').hidden&&!document.querySelector('dialog[open]')&&!document.body.classList.contains('photo')?communityLocation():null;liftButton.hidden=!loc||!communityLiftAvailable();libraryButton.hidden=loc?.room!=='library';hallHint.hidden=!loc;if(loc){hallHint.textContent=loc.room==='library'?'کتابخانه · روی کتاب‌ها بزن یا فهرست را باز کن':loc.room==='tea'?'چایخانه · روی استکان یا قند بزن':loc.room==='event'?'اتاق رویداد · برای نشستن روی صندلی بزن؛ سن از سمت راهرو پله دارد':['همکف','طبقهٔ اول','پشت‌بام'][loc.floor]+' · آسانسور در انتهای راهروی مرکزی'}},200)
 $('#act').onclick=()=>use('slot')
 window.addEventListener('hashchange',()=>location.reload())
 installHomeEditor({getState:()=>state,allowed:()=>hosted&&!!state&&state.home===state.actor&&canEditHome(),preview:previewHomeDecor,getDecor:homePreviewDecor,save:async input=>{civicRevision++;try{return await api('saveHomeLayout',input)}finally{civicRevision++}},committed:layout=>{if(state&&state.home===state.actor){state={...state,homeLayout:layout};update(state)}},unlock:unlockForUI,lock,note})

@@ -726,6 +726,7 @@ function hit(x,y,expected){
           if(camera.position.distanceTo(counter)>4.5||tea.busy||!table.sample(action,counter))return
         }
         if(action.startsWith('campSeat:')&&h.distance>3.7)return
+        if(action.startsWith('libraryBook:')&&(communityLocation()?.room!=='library'||communityLevel!==1||h.distance>3.7))return
         if(action==='communityMayor'&&(communityLevel!==1||communityLocation()?.room!=='mayor'||h.distance>3.5))return
         if(action==='sit'){
           if(camera.position.y>1.63 || camera.userData.seat || h.distance>3.7)return

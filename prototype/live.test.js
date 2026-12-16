@@ -2117,7 +2117,7 @@ test('community architecture shares partition data with geometry and emits finit
   const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm'),plan=await import('./community.js')
   const code=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
   let count=0
-  const context={...plan,wood:'#854035',dark:'#3b2030',gold:'#e49548',cream:'#ffda91',red:'#aa2138',blue:'#116477',snow:'#dce7ff',lamp(){},jewel(){},vase(){},arch(){},group:()=>({userData:{}}),build:(p,draw)=>draw((...a)=>{assert.ok(a.slice(0,6).every(Number.isFinite));assert.ok(a.slice(3,6).every(n=>n>0));assert.match(a[6],/^!?#[0-9a-f]{6}$/i);count++})}
+  const context={...plan,...await import('./library-books.js'),wood:'#854035',dark:'#3b2030',gold:'#e49548',cream:'#ffda91',red:'#aa2138',blue:'#116477',snow:'#dce7ff',lamp(){},jewel(){},vase(){},arch(){},group:()=>({userData:{}}),build:(p,draw)=>draw((...a)=>{assert.ok(a.slice(0,6).every(Number.isFinite));assert.ok(a.slice(3,6).every(n=>n>0));assert.match(a[6],/^!?#[0-9a-f]{6}$/i);count++})}
   runInNewContext(code.replace(/^import .*$/gm,'').replace('export function','function')+'\ncommunityBuilding({})',context)
   assert.ok(count>1400&&count<6500,'bounded detailed building geometry: '+count)
   assert.match(code,/for\(const w of COMMUNITY_WALLS\)/)
@@ -2177,4 +2177,25 @@ test('side screens close the two scenery gaps without blocking the forecourt ent
   assert.equal(COMMUNITY_SIDE_SCREENS.length,2)
   for(const screen of COMMUNITY_SIDE_SCREENS)for(let x=screen.x-screen.w/2;x<=screen.x+screen.w/2;x+=.1)assert.equal(communityWalkable(x,screen.z,0,true),false)
   for(let z=12;z<=17;z+=.1)assert.ok(communityWalkable(55,z,0))
+})
+
+test('Anar library contains twelve complete readable retellings with bounded pages and physical shelf copies',async()=>{
+  const {LIBRARY_BOOKS,libraryBook,libraryPage,shelfVolumes}=await import('./library-books.js')
+  const {COMMUNITY_SOLIDS,communityRoomAt}=await import('./community.js')
+  assert.equal(LIBRARY_BOOKS.length,12)
+  assert.equal(new Set(LIBRARY_BOOKS.map(b=>b.id)).size,12)
+  for(const b of LIBRARY_BOOKS){assert.equal(libraryBook(b.id),b);assert.equal(b.pages.length,3);assert.ok(b.pages.every(p=>p.length>100));assert.equal(libraryPage(b,-10),0);assert.equal(libraryPage(b,99),2);assert.equal(libraryPage(b,NaN),0)}
+  const volumes=shelfVolumes(COMMUNITY_SOLIDS.filter(s=>s.kind==='bookshelf'))
+  assert.equal(volumes.length,36)
+  assert.equal(new Set(volumes.map(v=>v.book.id)).size,12)
+  for(const v of volumes)assert.equal(communityRoomAt(v.x,v.z,1)?.id,'library')
+})
+test('library book actions are local to the library and reader is included in build',async()=>{
+  const {readFileSync}=await import('node:fs'),read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./community-building.js'),/libraryBook:'/)
+  assert.match(read('./room.js'),/action.startsWith\('libraryBook:'\)/)
+  assert.match(read('./ui.js'),/libraryPage\(book,page\)/)
+  assert.match(read('./ui.js'),/libraryText'\)\.textContent=book.pages\[page\]/)
+  assert.match(read('./index.html'),/id="communityLibraryButton"/)
+  assert.match(read('./build-live.js'),/'library-books'/)
 })
