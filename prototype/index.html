@@ -101,7 +101,7 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
     <div id="account" hidden>
       <div class="modes">
         <button id="newHome" aria-pressed="true" aria-controls="createPane">خانهٔ من</button>
-        <button id="oldHome" aria-pressed="false" aria-controls="restore">ورود با کلید</button>
+        <button id="oldHome" aria-pressed="false" aria-controls="restore">خانهٔ قبلی</button>
       </div>
       <div id="createPane">
         <label for="nickname">نام نمایشی</label>
@@ -109,9 +109,12 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
         <button class="primary" id="register">خانه‌ام رو بساز</button>
       </div>
       <div id="restore" hidden>
-        <label for="privateKey">کلید خصوصی خانه</label>
-        <input type="password" dir="ltr" id="privateKey" placeholder="کلیدت رو اینجا وارد کن" autocomplete="off">
+        <div id="recoveryPlateRow"><label for="recoveryPlate">شمارهٔ پلاک خانه</label>
+          <input id="recoveryPlate" type="text" dir="ltr" inputmode="numeric" maxlength="12" placeholder="مثلاً 101" autocomplete="off"></div>
+        <label id="recoveryKeyLabel" for="privateKey">کد بازیابی ۶ رقمی</label>
+        <input type="password" dir="ltr" id="privateKey" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="off">
         <button class="primary" id="recover">ورود به خانهٔ قبلی</button>
+        <button type="button" id="legacyRecovery">ورود با کلید قدیمی</button>
       </div>
       <p id="accountError" role="alert"></p>
     </div>
@@ -192,9 +195,13 @@ header span:first-child{max-width:38vw;overflow:hidden;text-overflow:ellipsis;wh
       <label>موسیقی و صدای محیط<input type="checkbox" name="sound"></label><label>صدای قدم دیگران<input type="checkbox" name="remoteSteps"></label><small>بقیهٔ افکت‌های صوتی موقتاً غیرفعال‌اند.</small>
       <label>حرکت‌های تزئینی<input type="checkbox" name="motion"></label>
     </details>
-      <details id="identity" hidden><summary>حساب و کلید خصوصی</summary>
-        <p>کلید خصوصی برای ورود از دستگاه دیگه‌ست. هر کسی این کلید رو داشته باشه به نامه‌هات دسترسی داره.</p>
-        <button id="backup">کپی کلید خصوصی</button>
+      <details id="identity" hidden><summary>حساب و کد بازیابی</summary>
+        <p>برای ورود از دستگاه دیگر، شمارهٔ پلاک و کد ۶ رقمی را نگه دار. این کد مثل رمز عبور خصوصی است.</p>
+        <button id="backup" type="button">ساخت کد بازیابی ۶ رقمی</button>
+        <output id="recoveryCode" dir="rtl" hidden></output>
+        <button id="copyRecovery" type="button" hidden>کپی پلاک و کد بازیابی</button>
+        <p id="recoveryStatus" role="status"></p>
+        <button id="backupLegacy" type="button">کپی کلید خصوصی قدیمی (پشتیبان)</button>
         <button id="logout">خروج از حساب</button>
       </details>
     <details id="helpMenu"><summary>راهنمای کوچه</summary>

@@ -805,3 +805,5 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #homeEdit{position:fixed;z-index:5;left:50%;bottom:var(--ui-bottom,12px);transform:translateX(-50%);min-height:44px;padding:8px 14px;background:#254b47;color:#ffe1a0;border-color:#e7bd72;touch-action:manipulation;white-space:nowrap;font-size:13px;gap:7px}
 #homeEdit svg{pointer-events:none}
 #homeEdit[hidden],body.photo #homeEdit,body.placing #homeEdit,body:has(#menu:not([hidden])) #homeEdit,body:has(dialog[open]) #homeEdit{display:none!important}
+
+#recoveryCode:not([hidden]){display:block;text-align:center;direction:rtl;padding:13px 8px;margin:8px 0;background:#183b3a;color:#c9fff1;border:1px solid #75c5b8;border-radius:12px;font:600 19px system-ui,sans-serif;overflow-wrap:anywhere}#recoveryCode[hidden],#copyRecovery[hidden],#recoveryPlateRow[hidden]{display:none!important}#recoveryPlate,#privateKey[inputmode=numeric]{font-variant-numeric:tabular-nums;letter-spacing:2px}#recoveryStatus{font-size:12px;line-height:1.65}

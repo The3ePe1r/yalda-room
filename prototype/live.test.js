@@ -1993,3 +1993,66 @@ test('home editor trigger is independent of hidden gift footer and has desktop s
   assert.match(html,/<dt><kbd>Z<\/kbd><\/dt><dd>شخصی‌سازی/)
   assert.doesNotMatch(controls,/KeyC:'#homeEdit'/)
 })
+
+test('six digit recovery preserves original credentials, hides PIN and rate limits per plate',async()=>{
+  const {createHash}=await import('node:crypto')
+  let now=10000000
+  const world=[]
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,now)
+  const owner=run('owner','join',{name:'آوا'}).data
+  const guest=run('guest','join',{name:'کیان'}).data
+  world[0].theme=3
+  world[0].inbox.push({id:'kept',body:'secret',gift:1})
+  assert.equal(run('stranger','createRecoveryPin'),undefined)
+  const {pin}=run('owner','createRecoveryPin').data
+  assert.match(pin,/^\d{6}$/)
+  assert.notEqual(world[0].recovery.digest,pin)
+  assert.equal(run('guest','state').data.recovery,undefined)
+  const wrong=pin==='123456'?'654321':'123456'
+  for(let i=0;i<5;i++)assert.equal(run('attacker'+i,'recoverHome',{plate:owner.actor,pin:wrong}).save,true)
+  assert.equal(run('attacker','recoverHome',{plate:owner.actor,pin}).data.code,'RECOVERY_DENIED')
+  assert.equal(run('guest','recoverHome',{plate:guest.actor,pin}).data.code,'RECOVERY_DENIED')
+  now+=86400001
+  const recovered=run('new','recoverHome',{plate:owner.actor,pin}).data
+  assert.match(recovered.token,/^[a-f0-9-]{36}$/)
+  const h=createHash('sha256').update('Bearer '+recovered.token).digest('hex')
+  assert.equal(run(h,'state').data.actor,owner.actor)
+  assert.equal(run(h,'state').data.inbox[0].id,'kept')
+  assert.equal(run(h,'state').data.themes[owner.actor],3)
+  assert.equal(run('owner','state').data.actor,owner.actor)
+  const previous=world[0].recovery.digest
+  run('owner','createRecoveryPin')
+  assert.notEqual(world[0].recovery.digest,previous)
+  assert.equal(run(h,'state').data.actor,owner.actor)
+  assert.equal(world.length,2)
+})
+test('PIN recovery HTTP persists failed attempts and grants new device access through presence without changing old account',async()=>{
+  let data=[],version=0
+  const files=new Map()
+  const read=async k=>k==='village-v1.json'?{stream:JSON.stringify(data),blob:{etag:'v'+version}}:files.has(k)?{stream:files.get(k),blob:{etag:'v'}}:null
+  const write=async(k,body,opts)=>{
+    if(k==='village-v1.json'){
+      if(opts.ifMatch!=='v'+version){const e=new Error('ETag mismatch');e.name='BlobPreconditionFailedError';throw e}
+      data=JSON.parse(body);version++
+    }else files.set(k,body)
+  }
+  const handler=createHandler({read,write,wait:async()=>{}})
+  const call=async(token,body)=>{
+    const res={code:200,setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+    await handler({method:'POST',headers:{authorization:'Bearer '+token},body},res)
+    return res
+  }
+  const original=crypto.randomUUID(),other=crypto.randomUUID()
+  const actor=(await call(original,{action:'join',name:'آوا'})).body.actor
+  const pin=(await call(original,{action:'createRecoveryPin'})).body.pin
+  const wrong=pin==='111111'?'222222':'111111'
+  await Promise.all([call(other,{action:'recoverHome',plate:actor,pin:wrong}),call(crypto.randomUUID(),{action:'recoverHome',plate:actor,pin:wrong})])
+  assert.equal(data[0].recovery.failures,2)
+  const restored=(await call(other,{action:'recoverHome',plate:actor,pin})).body
+  assert.equal((await call(restored.token,{action:'state'})).body.actor,actor)
+  assert.equal((await call(restored.token,{action:'playerDirectory'})).code,200)
+  assert.equal((await call(restored.token,{action:'presence',x:0,z:7})).code,200)
+  assert.equal((await call(original,{action:'state'})).body.actor,actor)
+  assert.equal((await call(other,{action:'state'})).code,409)
+  assert.equal(data.length,1)
+})

@@ -347,9 +347,22 @@ if(hosted){
     $('#oldHome').setAttribute('aria-pressed',String(recover))
     $('#newHome').setAttribute('aria-pressed',String(!recover))
     $('#accountError').textContent=''
-    $('#welcome').textContent=recover?'کلید خصوصی رو از تنظیمات دستگاه قبلی کپی کن.':$('#welcome').dataset.intro
-    if(!recover)$('#privateKey').value=''
+    $('#welcome').textContent=recover?'شمارهٔ پلاک و کد ۶ رقمی خانهٔ قبلی‌ات را وارد کن.':$('#welcome').dataset.intro
+    if(!recover){$('#privateKey').value='';$('#recoveryPlate').value='';setLegacy(false)}
   }
+  let legacy=false
+  const asciiDigits=s=>s.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632)))
+  function setLegacy(value){
+    legacy=value
+    $('#recoveryPlateRow').hidden=value
+    $('#recoveryKeyLabel').textContent=value?'کلید خصوصی قدیمی':'کد بازیابی ۶ رقمی'
+    $('#privateKey').inputMode=value?'text':'numeric'
+    $('#privateKey').maxLength=value?36:6
+    $('#privateKey').placeholder=value?'کلید قدیمی را وارد کن':'••••••'
+    $('#privateKey').value=''
+    $('#legacyRecovery').textContent=value?'ورود با کد ۶ رقمی':'ورود با کلید قدیمی'
+  }
+  $('#legacyRecovery').onclick=()=>setLegacy(!legacy)
   $('#oldHome').onclick=()=>mode(true)
   $('#newHome').onclick=()=>mode(false)
   $('#register').onclick=async()=>{
@@ -364,20 +377,54 @@ if(hosted){
     finally{$('#register').disabled=false}
   }
   $('#recover').onclick=async()=>{
-    const key=$('#privateKey').value.trim()
+    const value=$('#privateKey').value.trim()
+    const button=$('#recover');button.disabled=true
     try{
-      if(!/^[a-f0-9-]{36}$/.test(key))throw Error()
-      await api('state',{},key)
+      let key
+      if(legacy){
+        if(!/^[a-f0-9-]{36}$/.test(value))throw Error('کلید قدیمی معتبر نیست.')
+        await api('state',{},value)
+        key=value
+      }else{
+        const pin=asciiDigits(value),plate=Number(asciiDigits($('#recoveryPlate').value.trim()))
+        if(!/^\d{6}$/.test(pin)||!Number.isSafeInteger(plate)||plate<101)throw Error('پلاک و کد ۶ رقمی را کامل وارد کن.')
+        const result=await api('recoverHome',{plate,pin})
+        if(result.error||!(/^[a-f0-9-]{36}$/).test(result.token||''))throw Error(result.error||'بازیابی انجام نشد.')
+        key=result.token
+      }
       localStorage.setItem('alley-key',key)
       location.reload()
-    }catch{$('#accountError').textContent='ورود انجام نشد. کلید خصوصی و اتصال اینترنت رو بررسی کن.'}
+    }catch(e){$('#accountError').textContent=e.message||'ورود انجام نشد. اتصال اینترنت را بررسی کن.'}
+    finally{button.disabled=false}
   }
+  let displayedPin=''
   $('#backup').onclick=async()=>{
-    try{await navigator.clipboard.writeText(token);$('#backup').textContent='کلید کپی شد، جای امن نگهش دار'}
-    catch{prompt('کلید خصوصی رو در جای امن ذخیره کن',token)}
+    if(!state)return
+    if(!confirm('کد ۶ رقمی جدید بسازم؟ اگر کد قبلی داری، دیگر معتبر نخواهد بود.'))return
+    const button=$('#backup');button.disabled=true
+    try{
+      const result=await api('createRecoveryPin')
+      if(!/^\d{6}$/.test(result.pin||'')||result.actor!==state?.actor)throw Error('کد ساخته نشد.')
+      displayedPin=result.pin
+      $('#recoveryCode').textContent='پلاک '+result.actor+'  |  کد '+result.pin
+      $('#recoveryCode').hidden=false
+      $('#copyRecovery').hidden=false
+      $('#recoveryStatus').textContent='کد را در جای امن ذخیره کن. بعد از ساخت کد جدید، کد قبلی معتبر نیست.'
+    }catch(e){$('#recoveryStatus').textContent=e.message}
+    finally{button.disabled=false}
+  }
+  $('#copyRecovery').onclick=async()=>{
+    if(!displayedPin||!state)return
+    const value='پلاک '+state.actor+' — کد بازیابی '+displayedPin
+    try{await navigator.clipboard.writeText(value);$('#recoveryStatus').textContent='پلاک و کد کپی شد.'}
+    catch{prompt('پلاک و کد بازیابی را ذخیره کن',value)}
+  }
+  $('#backupLegacy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(await deviceToken());$('#recoveryStatus').textContent='کلید قدیمی کپی شد.'}
+    catch{prompt('کلید خصوصی رو در جای امن ذخیره کن',await deviceToken())}
   }
   $('#logout').onclick=()=>{
-    if(confirm('کلید خصوصی رو ذخیره کردی؟ بدون اون برگشت به خانه ممکن نیست.')){
+    if(confirm('کد ۶ رقمی و پلاک یا کلید خصوصی قدیمی رو ذخیره کردی؟ بدون آن‌ها بازگشت به خانه ممکن نیست.')){
       localStorage.removeItem('alley-key')
       location.reload()
     }

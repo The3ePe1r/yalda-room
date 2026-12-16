@@ -2,7 +2,7 @@ import {updatePresence} from '../presence.js'
 import {readLayout,saveLayout} from '../home-layout.js'
 import {validLook} from '../appearance.js'
 import {get,put} from '@vercel/blob'
-import {createHash,randomUUID} from 'node:crypto'
+import {createHash,randomUUID,randomInt,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto'
 import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
 
 const key='village-v1.json'
@@ -84,10 +84,41 @@ function expireDoors(world,now){
   return changed
 }
 
+// Recovery PINs are separate from high-entropy device credentials. Never use a PIN as a bearer token.
+const RECOVERY_LIMIT=5,RECOVERY_WINDOW=86400000
+const accountHash=token=>createHash('sha256').update('Bearer '+token).digest('hex')
+const matchesAccount=(p,hash)=>p.hash===hash||(Array.isArray(p.deviceHashes)&&p.deviceHashes.includes(hash))
+const pinDigest=(pin,salt)=>scryptSync(pin,salt,32)
+const badRecovery=()=>({save:false,data:{error:'پلاک یا کد بازیابی نادرست است، یا مهلت تلاش‌ها تمام شده است.',code:'RECOVERY_DENIED'}})
+function recoverAccount(world,input,now){
+  if(!Number.isSafeInteger(input.plate)||input.plate<101||typeof input.pin!=='string'||!/^\d{6}$/.test(input.pin))return badRecovery()
+  const p=world.find(p=>p.actor===input.plate&&p.personal),r=p?.recovery
+  if(!r||playerBlock(p,now)||typeof r.salt!=='string'||!(/^[a-f0-9]{32}$/).test(r.salt)||typeof r.digest!=='string'||!(/^[a-f0-9]{64}$/).test(r.digest))return badRecovery()
+  // Persist the attempt budget with the same CAS as account data: cold starts, different IPs
+  // and concurrent requests cannot reset it. Only authenticated PIN replacement can reset it.
+  const current=Number.isFinite(r.window)&&now>=r.window&&now-r.window<RECOVERY_WINDOW
+  const attempts=current?(Number.isSafeInteger(r.failures)?r.failures:0):0
+  if(attempts>=RECOVERY_LIMIT)return badRecovery()
+  if(!timingSafeEqual(pinDigest(input.pin,r.salt),Buffer.from(r.digest,'hex'))){
+    r.window=current?r.window:now;r.failures=attempts+1
+    return {...badRecovery(),save:true}
+  }
+  const token=randomUUID()
+  p.deviceHashes=[...(Array.isArray(p.deviceHashes)?p.deviceHashes:[]),accountHash(token)].slice(-20)
+  r.failures=0;delete r.window
+  return {save:true,data:{token,actor:p.actor}}
+}
 export function change(world,hash,action,input,ready,now=Date.now(),context={}){
-  let player=world.find(p=>p.hash===hash),fresh=false
+  if(action==='recoverHome')return recoverAccount(world,input,now)
+  let player=world.find(p=>matchesAccount(p,hash)),fresh=false
   const blocked=playerBlock(player,now)
   if(blocked)return {save:false,data:blocked}
+  if(action==='createRecoveryPin'){
+    if(!player?.personal)return
+    const pin=String(randomInt(100000,1000000)),salt=randomBytes(16).toString('hex')
+    player.recovery={salt,digest:pinDigest(pin,salt).toString('hex'),failures:0}
+    return {save:true,data:{pin,actor:player.actor}}
+  }
   if(action==='mayorStatus')return isMayor(player)?{save:false,data:mayorPrivate(world,player,now)}:undefined
   if(action==='mayorCommand'){
     const result=mayorCommand(world,player,input,now,randomUUID)
@@ -230,7 +261,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       // Read-only, authenticated directory. No keys, positions or private messages.
       const accounts=await read(key,{access:'private',useCache:false})
       const world=accounts?await new Response(accounts.stream).json():[]
-      const player=world.find(p=>p.hash===hash&&p.personal)
+      const player=world.find(p=>matchesAccount(p,hash)&&p.personal)
       if(!player||prohibitedName(player.name))return res.status(403).end()
       const blocked=playerBlock(player,Date.now())
       if(blocked)return res.status(403).json(blocked)
@@ -244,7 +275,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     if(input.action==='voiceConfig'){
       const accounts=await read(key,{access:'private',useCache:false})
       const world=accounts?await new Response(accounts.stream).json():[]
-      const player=world.find(p=>p.hash===hash&&p.personal)
+      const player=world.find(p=>matchesAccount(p,hash)&&p.personal)
       if(!player||prohibitedName(player.name))return res.status(403).end()
       const blocked=playerBlock(player,Date.now())
       if(blocked)return res.status(403).json(blocked)
@@ -263,13 +294,13 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     if(input.action==='presence'){
       const accounts=await read(key,{access:'private',useCache:false})
       accountsWorld=accounts?await new Response(accounts.stream).json():[]
-      player=accountsWorld.find(p=>p.hash===hash)
+      player=accountsWorld.find(p=>matchesAccount(p,hash))
       if(!player||prohibitedName(player.name))return res.status(403).end()
       const blocked=playerBlock(player,Date.now())
       if(blocked)return res.status(403).json(blocked)
       // Derived exclusively from authenticated account and persisted settings.
       player={actor:player.actor,name:player.name, ...(isMayor(player)?{mayor:true,powers:normalizePowers(player.townSettings?.powers)}:{})}
-      const account=accountsWorld.find(p=>p.hash===hash)
+      const account=accountsWorld.find(p=>matchesAccount(p,hash))
       player.pairAllowed=new Set(accountsWorld.filter(p=>p.personal&&!prohibitedName(p.name)&&!playerBlock(p,Date.now())&&(input.home==null||p.actor===input.home||p.visitingHome===input.home)).map(p=>p.actor))
       if(input.home!=null){
         const host=Number.isSafeInteger(input.home)&&accountsWorld.find(p=>p.actor===input.home)
@@ -282,7 +313,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     if(input.action==='saveHomeLayout'){
       const accounts=await read(key,{access:'private',useCache:false})
       const world=accounts?await new Response(accounts.stream).json():[]
-      const account=world.find(p=>p.hash===hash&&p.personal)
+      const account=world.find(p=>matchesAccount(p,hash)&&p.personal)
       if(!account||account.actor!==input.home||account.visitingHome!=null)return res.status(403).json({code:'LAYOUT_FORBIDDEN'})
       const f=await read('street-presence-v1.json',{access:'private',useCache:false})
       const rows=f?await new Response(f.stream).json():[]
