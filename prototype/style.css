@@ -758,7 +758,7 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #photoView{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:grab;outline:none}
 #photoView:active{cursor:grabbing}
 .photo-frame{position:absolute;inset:12% 9% 21%;pointer-events:none}
-.photo-frame i{position:absolute;width:26px;height:26px;border-color:#fff8e7;border-style:solid;border-width:0;display:block}
+.photo-frame i{position:absolute;inset:auto;width:26px;height:26px;background:none;box-shadow:none;border-color:#fff8e7;border-style:solid;border-width:0;display:block}
 .photo-frame i:nth-of-type(1){top:0;left:0;border-top-width:2px;border-left-width:2px}
 .photo-frame i:nth-of-type(2){top:0;right:0;border-top-width:2px;border-right-width:2px}
 .photo-frame i:nth-of-type(3){bottom:0;left:0;border-bottom-width:2px;border-left-width:2px}
@@ -779,3 +779,5 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #photoStatus{flex-basis:100%;text-align:center;font-size:11px;color:#ffefcf;text-shadow:0 2px 5px #000}
 .photo-result-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 @media(max-height:420px){.photo-frame{inset:11% 10% 27%}.photo-bottom{gap:8px;bottom:5px}.photo-top{top:5px}.photo-directions button{width:30px;height:30px}#photoShutter{width:48px;height:48px}#photoShutter span{width:32px;height:32px}}
+
+#photoStatus,#photoShutter span{box-shadow:none;border:0;padding:0;background:transparent}#photoShutter span{background:#fff7e6}.photo-zoom label,.photo-zoom input{margin:0}.photo-zoom input{padding:0}

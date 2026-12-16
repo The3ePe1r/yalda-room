@@ -1901,3 +1901,10 @@ test('camera mode has live controls and the mayor shortcut checks authenticated 
   ctx.state={actor:101,mayor:true};handler(event);assert.equal(opened,1);assert.equal(prevented,1)
   handler({...event,target:{tagName:'INPUT'}});handler({...event,ctrlKey:true});assert.equal(opened,1)
 })
+
+test('photo mode refuses a view too close to the avatar and does not raycast every frame',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const r=readFileSync(new URL('./room.js',import.meta.url),'utf8')
+ assert.match(r,/if\(pose\.distance>=1\.15\)Object\.assign\(photoSession/)
+ assert.match(r,/const pose=session\.pose/)
+})

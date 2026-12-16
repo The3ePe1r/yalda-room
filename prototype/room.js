@@ -819,14 +819,18 @@ export function beginGroupPhoto(person){
   if(photoSession||!layout||paused()||document.hidden||delivery.placing||camera.userData.taxiRide||table.busy||tea.busy)return null
   const anchor=photoAnchor(),allowed=p=>photoAllowed(anchor,p)
   const orbit=initialPhotoOrbit(anchor,camera.rotation.y,allowed)
-  if(photoCameraPose(anchor,orbit,allowed).distance<.75)return null
+  const pose=photoCameraPose(anchor,orbit,allowed)
+  if(pose.distance<1.15)return null
   const avatar=photoAvatar(scene,person)
-  photoSession={avatar,orbit,homeAt:layout.homeAt,outside:anchor.z>=3.35}
+  photoSession={avatar,orbit,pose,anchor,offset,homeAt:layout.homeAt,outside:anchor.z>=3.35}
   return {...orbit}
 }
 export function changeGroupPhoto(change){
   if(!photoSession)return null
-  photoSession.orbit=photoOrbit(photoSession.orbit,change)
+  const orbit=photoOrbit(photoSession.orbit,change),anchor=photoAnchor()
+  const pose=photoCameraPose(anchor,orbit,p=>photoAllowed(anchor,p))
+  // Retain the last usable view instead of putting the camera in the avatar.
+  if(pose.distance>=1.15)Object.assign(photoSession,{orbit,pose,anchor,offset})
   return {...photoSession.orbit}
 }
 export function endGroupPhoto(){
@@ -846,8 +850,15 @@ function renderGroupPhoto(){
   avatar.body.rotation.y=camera.rotation.y+Math.PI
   const sit=seated();avatar.body.position.y=sit?-.15:0
   for(const {limb,arm} of avatar.limbs)limb.rotation.x=sit?(arm?-.31:-1.35):0
-  const pose=photoCameraPose(anchor,session.orbit,p=>photoAllowed(anchor,p))
-  photoCamera.aspect=camera.aspect;photoCamera.updateProjectionMatrix()
+  if(session.offset!==offset||Math.hypot(anchor.x-session.anchor.x,anchor.y-session.anchor.y,anchor.z-session.anchor.z)>.03){
+    const allowed=p=>photoAllowed(anchor,p)
+    let orbit=session.orbit,pose=photoCameraPose(anchor,orbit,allowed)
+    if(pose.distance<1.15){orbit=initialPhotoOrbit(anchor,camera.rotation.y,allowed);pose=photoCameraPose(anchor,orbit,allowed)}
+    if(pose.distance<1.15){endGroupPhoto();document.dispatchEvent(new Event('groupPhotoEnded'));drawWorld(prefs.quality);return}
+    Object.assign(session,{orbit,pose,anchor,offset})
+  }
+  const pose=session.pose
+  if(photoCamera.aspect!==camera.aspect){photoCamera.aspect=camera.aspect;photoCamera.updateProjectionMatrix()}
   photoCamera.position.set(pose.x,pose.y,pose.z)
   photoCamera.lookAt(anchor.x,anchor.y,anchor.z)
   photoCamera.updateMatrixWorld()
