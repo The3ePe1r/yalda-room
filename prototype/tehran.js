@@ -17,3 +17,21 @@ export function ticker(){
     return ring?{...time,ring:true}:reading
   }
 }
+
+// Approximate solar position over Tehran (35.69 N, 51.39 E), using UTC
+// and the equation of time. Local browser time zones never enter the calculation.
+export function tehranSun(ms){
+  const rad=Math.PI/180,lat=35.69*rad
+  const days=ms/86400000-10957.5 // J2000
+  const mean=(280.46+.9856474*days)*rad,g=(357.528+.9856003*days)*rad
+  const longitude=mean+(1.915*Math.sin(g)+.02*Math.sin(2*g))*rad
+  const tilt=(23.439-.0000004*days)*rad
+  const dec=Math.asin(Math.sin(tilt)*Math.sin(longitude))
+  const ra=Math.atan2(Math.cos(tilt)*Math.sin(longitude),Math.cos(longitude))
+  const hour=(ms%86400000/240000+51.39-180)*rad+mean-ra
+  const x=-Math.cos(dec)*Math.sin(hour)
+  const y=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour)
+  const z=Math.sin(lat)*Math.cos(dec)*Math.cos(hour)-Math.cos(lat)*Math.sin(dec)
+  const ramp=(a,b)=>{const t=Math.min(1,Math.max(0,(y-a)/(b-a)));return t*t*(3-2*t)}
+  return {x,y,z,day:ramp(-.115,.15),dusk:ramp(-.17,-.015)*(1-ramp(.01,.29)),night:1-ramp(-.165,.025)}
+}

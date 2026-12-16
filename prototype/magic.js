@@ -24,12 +24,12 @@ export function catalog(){
   return atlas
 }
 export function heavens(scene){
-  const time={value:0}
+  const time={value:0},sunDir={value:new T.Vector3(0,-1,0)},daylight={value:0},twilight={value:0}
   const sky=new T.Mesh(new T.SphereGeometry(76,32,20),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,uniforms:{time},
+    side:T.BackSide,depthWrite:false,uniforms:{time,sunDir,daylight,twilight},
     vertexShader:`varying vec3 dir;
     void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float time;varying vec3 dir;
+    fragmentShader:`uniform float time,daylight,twilight;uniform vec3 sunDir;varying vec3 dir;
     void main(){
       vec3 d=normalize(dir);
       float a=atan(d.x,-d.z),y=max(d.y,0.);
@@ -38,6 +38,14 @@ export function heavens(scene){
       vec3 color=mix(vec3(.67,.34,.54),vec3(.044,.045,.22),smoothstep(.0,.32,y));
       color+=stream*vec3(.08,.38,.38)+vec3(.28,.11,.44)*exp(-abs(band-.125)*14.);
       color+=vec3(.53,.32,.095)*exp(-length(d-normalize(vec3(4.,8.,-53.)))*17.);
+      float radius=length(d-sunDir);
+      vec3 noon=mix(vec3(.82,.9,.98),vec3(.18,.48,.83),smoothstep(.0,.68,y));
+      vec3 evening=mix(vec3(1.,.51,.27),vec3(.16,.18,.45),smoothstep(.0,.44,y));
+      color=mix(mix(color,noon,daylight),evening,.86*twilight);
+      color+=twilight*exp(-radius*3.)*vec3(.46,.22,.07);
+      float halo=exp(-radius*8.)*.68+exp(-radius*29.)*.35;
+      color+=halo*vec3(1.,.84,.49)*smoothstep(-.09,.04,sunDir.y);
+      color=mix(color,vec3(1.,.99,.85),(1.-smoothstep(.037,.041,radius))*smoothstep(-.02,.022,d.y));
       gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(2.2)),1.);
       #include <colorspace_fragment>
     }`
@@ -59,9 +67,14 @@ export function heavens(scene){
     star.children[0].material.fog=false
     glints.add(star)
   }
-  return (pos,t)=>{
+  return (pos,t,sun)=>{
+    if(sun){
+      sunDir.value.set(sun.x,sun.y,sun.z)
+      daylight.value=sun.day;twilight.value=sun.dusk
+      glints.visible=sun.night>0
+    }
     sky.position.copy(pos);glints.position.copy(pos);time.value=t
-    glints.children.forEach((g,i)=>g.scale.setScalar(.85+.42*Math.sin(t*1.6+i)))
+    if(glints.visible)glints.children.forEach((g,i)=>g.scale.setScalar((sun?.night??1)*(.85+.42*Math.sin(t*1.6+i))))
   }
 }
 

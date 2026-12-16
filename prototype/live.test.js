@@ -2351,8 +2351,12 @@ test('shared snowman stages are idempotent and can restart after thaw',()=>{
 })
 test('cinema validates URLs, shares one timeline and allows only the mayor to change it',async()=>{
   const {youtubeId}=await import('./mayor.js')
-  const {outdoorWalkable}=await import('./street.js')
-  for(let z=9;z<24;z+=.1)assert.ok(outdoorWalkable(-20,z))
+  const {outdoorWalkable,CINEMA_X}=await import('./street.js')
+  const {taxiPreview}=await import('./city.js')
+  assert.equal(taxiPreview(55,CINEMA_X,CINEMA_X-4,84).to,CINEMA_X)
+  assert.ok(CINEMA_X<=-70)
+  assert.equal(outdoorWalkable(-20,17),false)
+  for(let z=9;z<24;z+=.1)assert.ok(outdoorWalkable(CINEMA_X,z))
   assert.equal(outdoorWalkable(-14,21),false)
   const world=[],now=123000,run=(h,a,d={},ms=0)=>change(world,h,a,d,false,now+ms)?.data
   run('a','join',{name:'سپهر'});run('b','join',{name:'بهار'})
@@ -2366,4 +2370,19 @@ test('cinema validates URLs, shares one timeline and allows only the mayor to ch
   assert.equal(run('b','state',{},43200000).town.cinema,undefined)
   run('a','mayorCommand',{...cmd,stop:true,requestId:crypto.randomUUID()},70000)
   assert.equal(run('b','state',{},71000).town.cinema,undefined)
+})
+test('Tehran daylight follows the seasons and fades continuously into night',async()=>{
+  const {tehranSun,tehran}=await import('./tehran.js')
+  const winter=Date.UTC(2026,11,21),summer=Date.UTC(2026,5,21)
+  const at=(d,h)=>tehranSun(d+h*3600000)
+  assert.equal(tehran(winter+8.5*3600000).label,'۱۲:۰۰')
+  assert.equal(at(winter,8.5).day,1)
+  assert.equal(at(winter,20.5).night,1)
+  assert.ok(at(winter,13.4).dusk>.9)
+  assert.ok(at(winter,2.5).y<0&&at(summer,2.5).y>0)
+  for(const d of [winter,summer])for(let i=0;i<1440;i++){
+    const s=at(d,i/60),next=at(d,(i+1)/60)
+    assert.ok(Math.abs(Math.hypot(s.x,s.y,s.z)-1)<1e-6)
+    assert.ok(Math.abs(s.day-next.day)<.04&&Math.abs(s.night-next.night)<.04)
+  }
 })

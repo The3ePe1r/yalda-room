@@ -1,7 +1,7 @@
 import {mist,hearthShape,fire as hearthFire} from './effects.js'
 import {communityBuilding} from './community-building.js'
 import {COMMUNITY,communityPlot} from './community.js'
-import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
+import {roadSamples,ROAD_STEP,CAMP_AREA,CINEMA_X} from './street.js'
 import {SQUARE_FIRES,COMPLEX} from './city.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
@@ -626,7 +626,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<90;j++){
       const x=rnd()*123-61,z=j%2?-13-rnd()*23:24+rnd()*14,h=z<0?1.3+rnd()*.85+Math.abs(z)*.04:2+rnd()*4+Math.abs(z)*.08
-      if(z>0&&Math.abs(x+20)<7&&z<28||z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&(Math.abs(x-CAMP_AREA.x)<19||Math.abs(x-55)<23))continue
+      if(z>0&&Math.abs(x-CINEMA_X)<7&&z<28||z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&(Math.abs(x-CAMP_AREA.x)<19||Math.abs(x-55)<23))continue
       b(x,h/2,z,4,h,4,plaster[j%5])
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
@@ -655,7 +655,7 @@ export function landscape(scene,offset,solid,vents){
     // The street continues into streamed lots beyond the original boundaries.
   })
   for(let i=-7;i<=7;i++){
-    if(i===-2||i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i))continue
+    if(i*10===CINEMA_X||i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i))continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
   cinema(land,offset,solid)
@@ -694,7 +694,7 @@ export function landscape(scene,offset,solid,vents){
       if(i*i+j*j<=100 && (i-4)**2+(j-3)**2>77)b(4+i*.24,8+j*.24,-53,.25,.25,.57,'!#ffe5a0')
     }
   })
-  sky.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.fog=false}})
+  sky.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.fog=false;o.material.transparent=true;o.material.depthWrite=false}})
   const baseFlakes=matchMedia("(pointer:coarse)").matches?760:1480
   const flakes=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff}),Math.ceil(baseFlakes*1.45))
   flakes.frustumCulled=false;flakes.raycast=()=>{}
@@ -713,12 +713,17 @@ export function landscape(scene,offset,solid,vents){
   for(let i=0;i<96;i++)fireworks.setColorAt(i,flakeColor.set(['#ffcc6d','#ee7297','#79e2cd','#f4eaff'][i%4]))
   fireworks.instanceColor.needsUpdate=true
   scene.add(fireworks)
-  const animate=(pos,t,time,heating,town,realNow=Date.now())=>{
+  const animate=(pos,t,time,heating,town,realNow=Date.now(),night=1)=>{
     // The clock is viewed from negative Z.
     minute.rotation.z=time.minute
     hour.rotation.z=time.hour
     for(const update of campAnimations)update(pos,t)
     sky.position.copy(pos)
+    if(sky.userData.night!==night){
+      sky.visible=night>0
+      sky.traverse(o=>{if(o.isMesh)o.material.opacity=night})
+      sky.userData.night=night
+    }
     let count=0
     if(t>0)for(const [x,y,z,own] of vents){
       if((own&&!heating)||Math.abs(x-pos.x)>38)continue
@@ -1314,7 +1319,7 @@ function complexCamp(land,offset,solid){
 
 // Moonlight cinema. The numbered home lots on the opposite sidewalk stay intact.
 function cinema(land,offset,solid){
-  const hall=group(land,-20,0,0),velvet='#8c203b',ink='#242139',trim='!#ffcb78'
+  const hall=group(land,CINEMA_X,0,0),velvet='#8c203b',ink='#242139',trim='!#ffcb78'
   build(hall,b=>{
     b(0,0,19,9.6,.16,12.5,ink)
     b(0,.09,18.75,2.38,.03,12.6,velvet)
@@ -1352,7 +1357,7 @@ function cinema(land,offset,solid){
     for(let i=-6;i<=6;i++)b(i*.67,5.18,24.47,.69,.49+.009*i*i,.32,velvet)
   })
   for(const s of [-1,1])for(const z of [15.7,18.35,21]){
-    solid(-20-offset+s*2.6,z,2.78,1)
+    solid(CINEMA_X-offset+s*2.6,z,2.78,1)
     build(screen,b=>{
       for(let j=-1;j<=1;j++){
         const x=s*2.6+j*.92

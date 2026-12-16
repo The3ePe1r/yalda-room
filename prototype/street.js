@@ -7,8 +7,9 @@ export function campWalkable(x,z){
     Math.abs(x-c.entryX)<=3.4&&z>=11.5&&z<=c.minZ+.5||
     x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ)
 }
+export const CINEMA_X=-70
 export function cinemaWalkable(x,z){
-  return Number.isFinite(x)&&Number.isFinite(z)&&z>=12&&z<=24.28&&Math.abs(x+20)<=(z<14?1.64:4.29)
+  return Number.isFinite(x)&&Number.isFinite(z)&&z>=12&&z<=24.28&&Math.abs(x-CINEMA_X)<=(z<14?1.64:4.29)
 }
 export function outdoorWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(

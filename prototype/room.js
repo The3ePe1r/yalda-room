@@ -1,6 +1,6 @@
 import {servingHand} from './models.js'
 import {mist} from './effects.js'
-import {ticker} from './tehran.js'
+import {ticker,tehranSun} from './tehran.js'
 import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,COMMUNITY_TEA,communityGround,communityRoomAt,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
 import {crowd,photoAvatar,localPet} from './people.js'
 import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
@@ -14,7 +14,7 @@ import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelo
 import {furnish} from './house.js'
 import {readLayout,floorBounds} from './home-layout.js'
 import {renderHomeDecor} from './home-decor.js'
-import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,cinemaWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,CINEMA_X,cinemaWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,homeSofaSeat,homeSofaSeats,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -114,8 +114,29 @@ function campEntranceSign(parent){
     }
   })
 }
-scene.add(new T.HemisphereLight(0xffe6f4,0xba8ba8,1.28))
-put(new T.DirectionalLight(0xaccaff,1.05),-6,9,5)
+const ambient=put(new T.HemisphereLight(0xffe6f4,0xba8ba8,1.28),0,1,0)
+const sunlight=put(new T.DirectionalLight(0xaccaff,1.05),-6,9,5)
+const moonDirection=new T.Vector3(-6,9,4.2).normalize(),direction=new T.Vector3()
+const noonFog=new T.Color('#b6d6ee'),warmFog=new T.Color('#e49b85')
+const white=new T.Color('#fff5df'),apricot=new T.Color('#ff9c55'),blueSky=new T.Color('#d7edff')
+let sunSecond,solar
+function updateDaylight(ms){
+  const second=Math.floor(ms/1000)
+  if(sunSecond===second&&scene.fog===solar.fog)return solar
+  sunSecond=second
+  solar=tehranSun(ms)
+  const {x,y,z,day,dusk,night}=solar
+  direction.set(x,Math.max(.22,y),z).normalize()
+  sunlight.position.copy(moonDirection).lerp(direction,1-night).normalize().multiplyScalar(23)
+  scene.userData.shadowLight=sunlight.position
+  sunlight.color.setHex(0xaccaff).lerp(white,day).lerp(apricot,dusk)
+  sunlight.intensity=1.05+.77*day-.26*dusk
+  ambient.color.setHex(0xffe6f4).lerp(blueSky,day)
+  ambient.intensity=1.28+.49*day
+  solar.fog=scene.fog
+  if(scene.fog)scene.fog.color.setHex(0x586799).lerp(noonFog,day).lerp(warmFog,dusk*.8)
+  return solar
+}
 put(new T.PointLight(0xffbc75,15,7),0,2.7,.2)
 for(const s of [-1,1])put(new T.PointLight(0xff9238,3.8,3.6),s*1.52,2.49,-2.04)
 
@@ -188,7 +209,7 @@ function neighborhood(data){
   publicLayouts=data.homeLayouts||{}
   layout=street(data)
   // The camp stays reachable even when few accounts have registered.
-  layout.left=Math.min(layout.left,-5)
+  layout.left=Math.min(layout.left,CINEMA_X/10)
   layout.right=Math.max(layout.right,8)
   if(previousHome!==layout.homeAt)guestEntered=false
   showShelfDecor(guestDecor,layout.home!==data.actor?publicDecor[layout.home]:[])
@@ -210,7 +231,7 @@ function neighborhood(data){
     }
     for(const cup of COMMUNITY_TEA)tea.addCampCup(cup.x-offset,cup.y,cup.z,cup.side)
     for(const [y,z,title] of [[3.48,12.76,'سینما مهتاب'],[2.62,24.51,'برای تماشا بزن']]){
-      const marker=group(-20-offset,y,z)
+      const marker=group(CINEMA_X-offset,y,z)
       exteriorMarkers.push(marker)
       marker.rotation.y=Math.PI
       const titleBoard=sign(0,0,0,title,marker)
@@ -625,6 +646,7 @@ export function snowStage(){return buildState.until>Date.now()+serverOffset?buil
 export function campActivity(action){return weather?.campActivity?.(action,camera.position)??false}
 function destinationX(place){
   if(!layout)return null
+  if(place==='cinema')return CINEMA_X
   if(place==='square')return 20
   if(place==='community')return COMMUNITY.x
   if(place==='home')return layout.origin*10
@@ -639,7 +661,7 @@ export function taxiQuote(place){
   let reason=''
   if(taxi.active())reason='یک تاکسی هنوز در حال انجام سفر است.'
   else if(camera.position.z<3.35)reason='برای درخواست، اول از خانه بیرون بیا.'
-  else if(camera.position.z>12.24&&(campWalkable(from,camera.position.z)||communityArea(from,camera.position.z)))reason='به خیابان اصلی برگرد.'
+  else if(camera.position.z>12.24&&(campWalkable(from,camera.position.z)||cinemaWalkable(from,camera.position.z)||communityArea(from,camera.position.z)))reason='به خیابان اصلی برگرد.'
   else if(camera.userData.mayorPowers?.fly||camera.userData.mayorPowers?.invisible)reason='برای تاکسی اول پرواز یا حالت نامرئی رو خاموش کن.'
   else if(seated()||table.busy||tea.busy||delivery.placing)reason='اول کار فعلی را تمام کن و بلند شو.'
   else if(place!=null&&!preview)reason='مقصد در دسترس نیست.'
@@ -1057,14 +1079,14 @@ renderer.setAnimationLoop(now=>{
   door.rotation.y=ease(door.rotation.y,doorOpen||guestExitDoor()?-Math.PI/2:0)
   for(const [at,house] of built)if(house.remoteDoor)house.remoteDoor.rotation.y=ease(house.remoteDoor.rotation.y,layout.homes.get(at)?.open?-Math.PI/2:0)
   panes.forEach((p,i)=>p.rotation.y=ease(p.rotation.y,windowOpen?(i?1:-1)*1.48:0))
-  sky(camera.position,still?0:ms*.001)
+  const realNow=townNow(),sun=updateDaylight(realNow)
+  sky(camera.position,still?0:ms*.001,sun)
   delivery.animate(now,still,windowOpen)
-  const realNow=Date.now()+serverOffset
-  const time=readClock(realNow+(townView?.clockOffset||0)*60000)
+  const time=readClock(realNow)
   if(displayTime.textContent!==time.label)displayTime.textContent=time.label
   if(time.ring&&!paused()&&!document.hidden)document.dispatchEvent(new CustomEvent('gameSound',{detail:'tower'}))
   weather?.snowBuild(snowStage(),buildState.until-realNow)
-  weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow)
+  weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow,sun.night)
   clock.value=still?0:ms*.001
   if(photoSession)renderGroupPhoto()
   else{
