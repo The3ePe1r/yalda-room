@@ -3,7 +3,7 @@ import * as T from './three.module.js'
 // Use object-space coordinates so the grain stays attached to moving blocks.
 export const clock={value:0}
 const shadow={value:null},projection={value:new T.Matrix4()},shadeStrength={value:0}
-export function surfaces(shader){
+export function surfaces(shader,isAsphalt=false){
   Object.assign(shader.uniforms,{castDepth:shadow,castProjection:projection,shadeStrength})
   shader.uniforms.lanternTime=clock
   shader.vertexShader='varying vec3 blockPos, blockNormal, world, face, pigment;\n'+shader.vertexShader.replace(
@@ -16,7 +16,7 @@ export function surfaces(shader){
     blockNormal=abs(normal);
     blockPos=position*vec3(length(basis[0].xyz),length(basis[1].xyz),length(basis[2].xyz));
     `)
-  shader.fragmentShader=`
+  shader.fragmentShader=(isAsphalt?'#define YALDA_ASPHALT\n':'')+`
     varying vec3 blockPos,blockNormal,world,face,pigment;
     uniform float lanternTime,plaza,shadeStrength;
     uniform mat4 castProjection;
@@ -51,6 +51,36 @@ export function surfaces(shader){
       a+=dot(a,a.yzx+33.33);
       return fract((a.x+a.y)*a.z);
     }
+    #ifdef YALDA_ASPHALT
+    // Stable world-space texture, including after the player's room is rebased.
+    // Quantize the detail to chunky pixels and fade high frequencies in the distance.
+    float roadNoise(vec2 p){
+      vec2 i=floor(p),f=fract(p);
+      f=f*f*(3.-2.*f);
+      return mix(mix(cell(i),cell(i+vec2(1.,0.)),f.x),
+        mix(cell(i+vec2(0.,1.)),cell(i+vec2(1.,1.)),f.x),f.y);
+    }
+    vec3 asphaltSurface(vec3 c){
+      vec2 p=world.xz+vec2(20.-plaza,0.);
+      vec2 pixel=floor(p*32.)/32.;
+      float footprint=length(fwidth(p));
+      float fine=1.-smoothstep(.012,.065,footprint);
+      float medium=1.-smoothstep(.045,.22,footprint);
+      float patch=roadNoise(pixel*.83);
+      float chip=cell(floor(p*32.));
+      float grit=cell(floor(p*15.)+vec2(47.,19.));
+      vec2 seam=vec2(pixel.x*.69+pixel.y*.47,pixel.y*.82-pixel.x*.25);
+      seam+=vec2(roadNoise(pixel*2.7),roadNoise(pixel*2.2+17.))*.19;
+      float fissure=(1.-smoothstep(.018,.056,abs(fract(seam.x)-.5)))
+        *smoothstep(.72,.86,roadNoise(seam*1.6+7.));
+      float wear=(patch-.5)*.28+(grit-.5)*.16*medium+(chip-.5)*.22*fine;
+      c*=1.+wear-.32*fissure*medium;
+      float frost=smoothstep(.72,.94,patch)*smoothstep(.78,.97,grit)*medium;
+      c=mix(c,c*1.30+vec3(.014,.025,.041),frost*.68);
+      float glint=smoothstep(.965,.997,chip)*smoothstep(.52,.9,patch)*fine;
+      return c+vec3(.038,.048,.065)*glint;
+    }
+    #endif
     vec3 surface(vec3 c){
       vec2 uv=blockPos.xy*blockNormal.z+blockPos.xz*blockNormal.y+blockPos.zy*blockNormal.x;
       float farFade=1.-smoothstep(.012,.06,length(fwidth(uv)));
@@ -59,7 +89,12 @@ export function surfaces(shader){
       bool timber=pigment.r>pigment.g*1.9 && pigment.g>pigment.b*.84 && pigment.r<.62;
       float grain=cell(floor((tile+vec2(0.,2.*sin(tile.x*.11+tile.y*.21)))/vec2(7.,1.)))-.5;
       float detail=timber?grain*.21+dust*.10:dust*.14;
+      #ifdef YALDA_ASPHALT
+      if(face.y>.99)c=asphaltSurface(c);
+      else c*=1.+detail*farFade;
+      #else
       c*=1.+detail*farFade;
+      #endif
       vec3 v=normalize(cameraPosition-world);
       // Candle pools, cool window light and warm reflections from the embers.
       vec3 local=world;

@@ -1235,3 +1235,33 @@ test('both square fires and the camp use the same batched detailed fire and actu
   assert.match(m,/shader\.uniforms\.campLights=campLights/)
   assert.match(m,/campLights\[i\]\.w\*falloff/)
 })
+
+test('asphalt is batched, world-locked and continuous through streamed road tiles',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const {roadSamples,ROAD_STEP}=await import('./street.js')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const context={roadSamples,ROAD_STEP,snow:'#dce7ff'}
+  runInNewContext(read('./village.js').replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.road=road',context)
+  function draw(origin,left,right){
+    const rows=[]
+    context.road((...a)=>rows.push([a[0]+origin,...a.slice(1)]),origin,left,right)
+    return rows
+  }
+  for(const start of [-85,-5,75]){
+    const a=draw(0,start,start+20)
+    const b=[...draw(start+5,start,start+10),...draw(start+15,start+10,start+20)]
+    assert.deepEqual(a,b)
+    const asphalt=a.filter(x=>x[10]===true)
+    assert.equal(asphalt.length,32)
+    assert.ok(asphalt.every(x=>x[3]>=ROAD_STEP&&x[5]===4.95))
+    for(let i=1;i<asphalt.length;i++)assert.equal(asphalt[i][0]-asphalt[i-1][0],ROAD_STEP)
+    assert.ok(a.length<32*16)
+  }
+  const m=read('./models.js'),s=read('./lighting.js')
+  assert.match(m,/batches\[glow\?1:isAsphalt\?2:0\]/)
+  assert.match(m,/asphalt\.onBeforeCompile=shader=>compileSurface\(shader,true\)/)
+  assert.match(s,/world\.xz\+vec2\(20\.-plaza,0\.\)/)
+  assert.match(s,/#ifdef YALDA_ASPHALT/)
+  assert.match(s,/fwidth\(p\)/)
+})

@@ -378,10 +378,17 @@ function winterHomes(b){
 function road(b,origin,left,right){
   for(const {x,z:curve,n} of roadSamples(left,right)){
     const u=x-origin,distance=Math.abs(x-20),rnd=random(Math.imul(n,2654435761)^451)
+    // One uninterrupted asphalt strip per sample, with a world-space pixel
+    // surface instead of the old checkerboard of nine flat colored blocks.
+    b(u,.018,curve,ROAD_STEP+.018,.05,4.95,'#8b91a5',0,0,0,true)
     for(let j=-4;j<=4;j++){
-      const z=curve+j*.55
-      b(u,.018,z,ROAD_STEP+.018,.05,.55,['#797fa1','#8990ae','#919abb'][Math.floor(rnd()*3)])
-      if(rnd()<.42)b(u,.051,z,ROAD_STEP*(.38+.62*rnd()),.025,.47,snow)
+      const edge=Math.abs(j)/4
+      if(rnd()<.035+.60*edge**4){
+        const w=ROAD_STEP*(.28+.67*rnd()),d=.13+.33*rnd()
+        b(u+(rnd()-.5)*(ROAD_STEP-w),.05,curve+j*.55+(rnd()-.5)*.11,
+          w,.014,d,edge>.75?'#b9c9e5':'#9baecb')
+        if(edge>.75&&rnd()<.44)b(u,.067,curve+j*.55,w*.61,.018,d*.58,snow)
+      }
     }
     for(const side of [-1,1]){
       if(side===1&&distance<9.9)continue
@@ -818,10 +825,15 @@ function complexCamp(land,offset,solid){
   // An enclosed snowy garden with a short, detailed alley entrance.
   build(root,b=>{
     b(0,-.43,2,28.6,.80,20.8,'#a8b9dc')
-    for(let i=0;i<15;i++)for(let j=-5;j<=5;j++){
-      const z=-15.5+i*.625,x=j*.55
-      b(x,.018,z,.55,.05,.643,['#797fa1','#8990ae','#919abb'][Math.floor(rand()*3)])
-      if(rand()<.38)b(x,.051,z,.47,.025,.44,snow)
+    for(let i=0;i<15;i++){
+      const z=-15.5+i*.625
+      b(0,.018,z,6.05,.05,.643,'#8b91a5',0,0,0,true)
+      for(let j=-5;j<=5;j++){
+        // Preserve the original garden's random sequence for later scenery.
+        const variation=rand(),chance=rand(),edge=Math.abs(j)/5
+        if(chance<.035+.62*edge**4)
+          b(j*.55,.05,z,.22+.27*variation,.014,.21+.23*variation,edge>.75?'#bacbe7':'#9baecb')
+      }
     }
     for(const s of [-1,1]){
       for(let z=-14;z<-8;z+=.75)b(s*3.13,.08,z,.28,.16,.77,snow)

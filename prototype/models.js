@@ -15,7 +15,7 @@ export const plaza={value:20}
 export const ownHomeX={value:-1e8}
 // Three fixed-size, viewer-local camp light uniforms (two square fires and one camp).
 export const campLights={value:Array.from({length:3},()=>new T.Vector4(0,0,0,0))}
-stone.onBeforeCompile=shader=>{
+function compileSurface(shader,isAsphalt=false){
   shader.uniforms.plaza=plaza
   shader.uniforms.heat=heat
   shader.uniforms.ownHomeX=ownHomeX
@@ -51,25 +51,29 @@ stone.onBeforeCompile=shader=>{
     }
     vColor.rgb*=light;
   `)
-  surfaces(shader)
+  surfaces(shader,isAsphalt)
 }
-const materials=[stone,new T.MeshBasicMaterial()]
+stone.onBeforeCompile=shader=>compileSurface(shader)
+const asphalt=new T.MeshBasicMaterial()
+asphalt.onBeforeCompile=shader=>compileSurface(shader,true)
+asphalt.customProgramCacheKey=()=> 'yalda-asphalt-v1'
+const materials=[stone,new T.MeshBasicMaterial(),asphalt]
 // Compose in local coordinates and batch repeated solids per movable object.
 export function build(p,draw){
-  const batches=[[],[]]
+  const batches=[[],[],[]]
   const m=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler()
-  function b(x,y,z,w,h,d,c,roll=0,yaw=0,pitch=0){
+  function b(x,y,z,w,h,d,c,roll=0,yaw=0,pitch=0,isAsphalt=false){
     const glow=c.startsWith('!')
     q.setFromEuler(e.set(pitch,yaw,roll))
     m.compose(v.set(x,y,z),q,v.clone().set(w,h,d))
-    batches[+glow].push([m.clone(),new T.Color(glow?c.slice(1):c)])
+    batches[glow?1:isAsphalt?2:0].push([m.clone(),new T.Color(glow?c.slice(1):c)])
   }
   draw(b)
   batches.forEach((batch,j)=>{
     if(!batch.length)return
     const mesh=new T.InstancedMesh(cube,materials[j],batch.length)
     batch.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
-    if(j===0)mesh.layers.enable(2)
+    if(j!==1)mesh.layers.enable(2)
     p.add(mesh)
   })
   return p
