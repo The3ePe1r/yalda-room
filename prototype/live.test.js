@@ -1989,5 +1989,5 @@ test('home editor trigger is independent of hidden gift footer and has desktop s
   assert.match(html,/<\/footer>\s*<button id="homeEdit"/)
   assert.doesNotMatch(html,/<footer>[^]*?id="homeEdit"[^]*?<\/footer>/)
   assert.match(css,/#homeEdit\{position:fixed/)
-  assert.match(controls,/KeyO:'#homeEdit'/)
+  assert.match(controls,/KeyC:'#homeEdit'/)
 })
