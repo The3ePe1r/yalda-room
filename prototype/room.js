@@ -210,7 +210,7 @@ function neighborhood(data){
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
     for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور',marker).userData.action='communityLift'}
     const notice=group(55-offset,2.75,28.15);exteriorMarkers.push(notice);notice.rotation.y=Math.PI;sign(0,0,0,'تابلوی اعلانات',notice).userData.action='communityNotice'
-    const office=group(67-offset,5.98,21.82);exteriorMarkers.push(office);office.rotation.y=Math.PI;sign(0,0,0,'دفتر شهردار',office)
+    const officeSign=group(67-offset,5.98,21.82);exteriorMarkers.push(officeSign);officeSign.rotation.y=Math.PI;sign(0,0,0,'دفتر شهردار',officeSign)
     const campSign=group(CAMP_AREA.x-offset,3.62,13.1);exteriorMarkers.push(campSign)
     campSign.rotation.y=Math.PI
     campEntranceSign(campSign)
@@ -347,7 +347,7 @@ let snowPeers=[]
 export function showNeighbors(players,taxis=[]){snowPeers=players;otherTaxis.update(taxis);people.update(players,offset)}
 export function cancelUnconfirmedCampSeat(){
   const active=camera.userData.seat
-  if(active?.optimistic&&active.campSeat?.startsWith('yalda-')){
+  if(active?.optimistic&&(active.campSeat?.startsWith('yalda-')||active.campSeat?.startsWith('community-'))){
     active.leaving=true
     pendingCampSeat=null
   }
@@ -584,6 +584,7 @@ export function travel(place){
 export function outsideDoor(host){
   const slot=layout?.plates.get(String(host))
   if(slot==null)return false
+  communityLevel=0
   taxi.abort()
   delete camera.userData.seat
   camera.position.set(slot*10-offset,1.59,3.8)
@@ -593,8 +594,8 @@ export function outsideDoor(host){
 }
 export function restoreOwnInterior(){
   const spawn=ownInteriorSpawn(layout,offset)
-  communityLevel=0
   if(!spawn||table.busy||tea.busy||delivery.placing)return false
+  communityLevel=0
   taxi.abort();delete camera.userData.seat;pendingCampSeat=null
   camera.position.set(spawn.x,spawn.y,spawn.z)
   camera.rotation.set(-.164,0,0,'YXZ')
@@ -614,6 +615,7 @@ export function canWalkEntry(host){
 }
 export function enterHouse(){
   if(!layout)return false
+  communityLevel=0
   taxi.abort()
   delete camera.userData.seat
   windowOpen=true
@@ -656,7 +658,7 @@ export function setMayorState(data){
     // Land at a free public road point instead of inside a solid object.
     const x=Math.max(layout.left*10-3,Math.min(layout.right*10+3,camera.position.x+offset))
     for(const dx of [0,.8,-.8,1.6,-1.6,2.4,-2.4]){
-      if(free(x+dx-offset,8)){camera.position.set(x+dx-offset,1.59,8);break}
+      if(free(x+dx-offset,8)){communityLevel=0;camera.position.set(x+dx-offset,1.59,8);break}
     }
   }
 }

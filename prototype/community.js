@@ -33,6 +33,8 @@ export function communityWalkable(x,z,floor=0,mayor=false){
     return z<15.68||Math.abs(x-55)<1.65
   }
   if(!communityFloorAllowed(x,z,floor,mayor))return false
+  if(Math.abs(x-55)<1.42&&z>27.48&&z<27.99)return false
+  if(floor===2&&Math.abs(x-55)>13.3&&z>16.45&&z<19.75)return false
   if(floor===1){
     if(Math.abs(x-63.9)<.28&&z>21.8)return false
     if(Math.abs(z-22)<.28&&x>63.7&&Math.abs(x-67)>1.15)return false

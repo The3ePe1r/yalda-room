@@ -1,5 +1,5 @@
 import {snowballPath,outdoorWalkable,EMOTES} from './street.js'
-import {communityInterior,communityFloorAllowed,nearCommunityLift} from './community.js'
+import {communityInterior,communityFloorAllowed} from './community.js'
 import {claimCampSeat,validateTaxi} from './city.js'
 import {updatePair,pairNearby} from './pair-actions.js'
 // A short-lived snapshot, completely separate from letters and house records.
@@ -53,11 +53,11 @@ export function updatePresence(rows,player,input,now){
   if(previous&&now-previous.at<6500)self.emote=previous
   if(!hidden&&typeof input.emote==='string'&&Object.hasOwn(EMOTES,input.emote)&&now-(previous?.at??-Infinity)>=1000)
     self.emote={kind:input.emote,at:now}
-  self.snowballs=indoors?[]:(old?.home==null?old?.snowballs||[]:[]).filter(s=>now-s.at<7000)
+  self.snowballs=indoors||inHall?[]:(old?.home==null&&old?.communityFloor==null?old?.snowballs||[]:[]).filter(s=>now-s.at<7000)
   const shot=input.snowball
   if(!hidden&&!indoors&&!inHall&&!self.seated&&shot&&typeof shot.id==='string'&&/^[a-f0-9-]{36}$/.test(shot.id)&&Number.isFinite(shot.pitch)&&
     !self.snowballs.some(s=>s.id===shot.id)&&now-(self.snowballs.at(-1)?.at??-Infinity)>=1000){
-    const path=snowballPath(x,z,Number.isFinite(shot.yaw)?shot.yaw%(2*Math.PI):yaw,shot.pitch,visibleOthers.filter(p=>p.home==null))
+    const path=snowballPath(x,z,Number.isFinite(shot.yaw)?shot.yaw%(2*Math.PI):yaw,shot.pitch,visibleOthers.filter(p=>p.home==null&&p.communityFloor==null))
     self.snowballs=[...self.snowballs.slice(-4),{...path,id:shot.id,at:now}]
   }
   self.voice=!hidden&&/^[a-f0-9-]{36}$/.test(String(input.voice))&&typeof input.voice==='string'?input.voice:null
@@ -84,7 +84,7 @@ export function updatePresence(rows,player,input,now){
       return {...p,...(pairInvite?.to===actor&&now-pairInvite.at<10000&&pairNearby(self,p)?{pairInvite}:{}),...(gesture&&now-gesture.at<2800?{pair:{...gesture,remaining:2800-(now-gesture.at)}}:{}),snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
     })
-  const taxis=indoors?[]:visibleOthers.filter(p=>p.home==null&&p.taxi&&now-p.taxi.at<12000&&Math.hypot(p.taxi.x-self.x,p.taxi.z-self.z)<62)
+  const taxis=indoors||inHall?[]:visibleOthers.filter(p=>p.home==null&&p.taxi&&now-p.taxi.at<12000&&Math.hypot(p.taxi.x-self.x,p.taxi.z-self.z)<62)
     .sort((a,b)=>Math.hypot(a.taxi.x-self.x,a.taxi.z-self.z)-Math.hypot(b.taxi.x-self.x,b.taxi.z-self.z)).slice(0,24).map(p=>({...p.taxi,actor:p.actor}))
   return {rows:[...others,self],save,players,taxis,campSeat:self.campSeat??null,...(chatAck?{chatAck}:{}),...(pair.ack?{pairAck:pair.ack}:{}),...(self.pair?{selfPair:{...self.pair,remaining:2800-(now-self.pair.at)}}:{})}
 }

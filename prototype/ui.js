@@ -971,7 +971,7 @@ if(hosted){
     historyKey='alley-chat-v1:'+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
     history=readChatHistory(localStorage,historyKey)
   }catch{historySaved=false}
-  const scopeName=loc=>loc==='street'?'کوچه':loc!=null?'خانهٔ '+(state?.homes?.[loc]||Number(loc).toLocaleString('fa')):'گفت‌وگو'
+  const scopeName=loc=>loc==='street'?'کوچه':typeof loc==='string'&&/^community:[0-2]$/.test(loc)?'خانهٔ انار · '+COMMUNITY_FLOORS[Number(loc.at(-1))]:loc!=null?'خانهٔ '+(state?.homes?.[loc]||Number(loc).toLocaleString('fa')):'گفت‌وگو'
   function renderHistory(forceBottom=false){
     const atBottom=chatList.scrollHeight-chatList.scrollTop-chatList.clientHeight<60
     const top=chatList.scrollTop
@@ -1274,7 +1274,7 @@ if(hosted){
       if(!location){clearStreet();return}
       if(packet.campSeat){
         const wasSeated=location.seated,ok=confirmCampSeat(packet.campSeat,data.campSeat)
-        if(packet.campSeat.startsWith('yalda-')){
+        if(packet.campSeat.startsWith('yalda-')||packet.campSeat.startsWith('community-')){
           if(data.campSeat!==packet.campSeat)note('این صندلی پر شده؛ یه جای دیگه رو امتحان کن.')
         }else if(!wasSeated)note(ok?'کنار آتش خوش بگذره! برای بلند شدن حرکت کن.':'این جایگاه آزاد نیست یا از آن دور شدی.')
       }

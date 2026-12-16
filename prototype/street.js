@@ -1,4 +1,4 @@
-import {communityArea} from './community.js'
+import {communityArea,communityInterior} from './community.js'
 // One public recreation complex off the original street. No housing coordinates change.
 export const CAMP_AREA=Object.freeze({id:'yalda',name:'کمپ شب‌نشینی',x:-40,z:28,entryX:-40,entryZ:12.24,minX:-54,maxX:-26,minZ:20,maxZ:40})
 export function campWalkable(x,z){
@@ -56,7 +56,7 @@ export function snowballPath(x,z,yaw,pitch,players=[]){
   let duration=.05,target=null,endX=x,endZ=z,endY=y
   for(let i=1;i<=24;i++){
     const t=i*.05,px=x+vx*t,pz=z+vz*t,py=y+vy*t-7*t*t
-    if(!outdoorWalkable(px,pz))break
+    if(!outdoorWalkable(px,pz)||communityInterior(px,pz))break
     duration=t;endX=px;endZ=pz;endY=Math.max(.08,py)
     if(py<=.08)break
     if(t>=.1&&py<1.95){

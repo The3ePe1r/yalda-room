@@ -2074,3 +2074,18 @@ test('community presence isolates floors, rejects non-mayor office and allows ex
   assert.equal(seat.campSeat,s.id)
   assert.equal(updatePresence(seat.rows,c,packet,1400).campSeat,null)
 })
+
+test('community chat history preserves separate floors without accepting unknown scopes',async()=>{
+  const {mergeChatHistory}=await import('./chat-history.js')
+  const entry={actor:101,name:'A',text:'سلام',at:1000}
+  assert.deepEqual(mergeChatHistory([],['community:0','community:1','community:2','community:3','office'].map(scope=>({...entry,scope}))).map(m=>m.scope),['community:0','community:1','community:2'])
+})
+test('community hall is integrated into the decorative frontage, not a separate mayor building',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./village.js'),/communityPlot\(i\)\)continue/)
+  assert.match(read('./village.js'),/communityBuilding\(land\)/)
+  assert.match(read('./community-building.js'),/communityMayor/)
+  assert.match(read('./room.js'),/const officeSign=group/)
+  assert.match(read('./ui.js'),/communityGoFloor\(Number/)
+})
