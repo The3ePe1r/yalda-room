@@ -1245,7 +1245,7 @@ test('asphalt is batched, world-locked and continuous through streamed road tile
   runInNewContext(read('./village.js').replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.road=road',context)
   function draw(origin,left,right){
     const rows=[]
-    context.road((...a)=>rows.push([a[0]+origin,...a.slice(1)]),origin,left,right)
+    context.road((...a)=>rows.push([Math.round((a[0]+origin)*1e9)/1e9,...a.slice(1)]),origin,left,right)
     return rows
   }
   for(const start of [-85,-5,75]){

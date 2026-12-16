@@ -66,18 +66,18 @@ export function surfaces(shader,isAsphalt=false){
       float footprint=length(fwidth(p));
       float fine=1.-smoothstep(.012,.065,footprint);
       float medium=1.-smoothstep(.045,.22,footprint);
-      float patch=roadNoise(pixel*.83);
+      float weathering=roadNoise(pixel*.83);
       float chip=cell(floor(p*32.));
       float grit=cell(floor(p*15.)+vec2(47.,19.));
       vec2 seam=vec2(pixel.x*.69+pixel.y*.47,pixel.y*.82-pixel.x*.25);
       seam+=vec2(roadNoise(pixel*2.7),roadNoise(pixel*2.2+17.))*.19;
       float fissure=(1.-smoothstep(.018,.056,abs(fract(seam.x)-.5)))
         *smoothstep(.72,.86,roadNoise(seam*1.6+7.));
-      float wear=(patch-.5)*.28+(grit-.5)*.16*medium+(chip-.5)*.22*fine;
+      float wear=(weathering-.5)*.28+(grit-.5)*.16*medium+(chip-.5)*.22*fine;
       c*=1.+wear-.32*fissure*medium;
-      float frost=smoothstep(.72,.94,patch)*smoothstep(.78,.97,grit)*medium;
+      float frost=smoothstep(.72,.94,weathering)*smoothstep(.78,.97,grit)*medium;
       c=mix(c,c*1.30+vec3(.014,.025,.041),frost*.68);
-      float glint=smoothstep(.965,.997,chip)*smoothstep(.52,.9,patch)*fine;
+      float glint=smoothstep(.965,.997,chip)*smoothstep(.52,.9,weathering)*fine;
       return c+vec3(.038,.048,.065)*glint;
     }
     #endif
