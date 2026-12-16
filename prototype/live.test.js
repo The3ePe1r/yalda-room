@@ -1552,3 +1552,20 @@ test('all emotes use unique vector icons and plain text labels',async()=>{
   for(const [id,label] of Object.entries(EMOTES)){assert.match(icons[id],/<(?:path|circle) /);assert.doesNotMatch(label,/\p{Extended_Pictographic}/u)}
   assert.ok(source.includes('emoteIcon(id)'))
 })
+
+
+test('character customization persists only for the authenticated account with validated options',async()=>{
+  const {normalizeAvatar,validAvatar}=await import('./street.js')
+  const world=[]
+  const run=(hash,action,input={})=>change(world,hash,action,input,false,100000)?.data
+  const a=run('a','join',{name:'آوا'}),b=run('b','join',{name:'کیان'})
+  assert.deepEqual(a.avatar,normalizeAvatar(null,a.actor))
+  const avatar={coat:7,scarf:4,skin:3,hair:2,hat:3}
+  assert.equal(validAvatar(avatar),true)
+  assert.deepEqual(run('a','avatar',{avatar,actor:b.actor}).avatar,avatar)
+  assert.deepEqual(run('a','state').avatar,avatar)
+  assert.deepEqual(run('b','state').avatar,b.avatar)
+  for(const invalid of [{...avatar,hat:99},{...avatar,skin:-1},{...avatar,coat:'7'},{...avatar,extra:true},null])assert.equal(run('a','avatar',{avatar:invalid}),undefined)
+  assert.deepEqual(run('a','state').avatar,avatar)
+  assert.deepEqual(normalizeAvatar(null,102),{coat:2,scarf:0,skin:0,hair:0,hat:0})
+})

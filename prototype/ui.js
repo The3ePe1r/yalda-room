@@ -1,5 +1,5 @@
 import {TRACKS,createCampMusic} from './camp-music.js'
-import {campWalkable,EMOTES} from './street.js'
+import {campWalkable,EMOTES,normalizeAvatar,AVATAR_OPTIONS} from './street.js'
 import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
@@ -216,6 +216,32 @@ async function leaveVisit(walking=false){
   }catch(err){note(err.message)}
   finally{busy=false;visitChanging=false;doorRevision++}
 }
+
+function openAvatar(){
+  if(!hosted||!state||busy||dialog.open)return
+  let draft=normalizeAvatar(state.avatar,state.actor)
+  const fields={coat:'رنگ لباس',scarf:'رنگ شال‌گردن',skin:'رنگ پوست',hair:'رنگ مو',hat:'مدل کلاه'}
+  const colorNames={coat:['فیروزه‌ای','اناری','نیلی','سبز','بنفش','عسلی','زغالی','صورتی'],scarf:['قرمز','نارنجی','کرم','فیروزه‌ای','بنفش','نقره‌ای','سرمه‌ای','صورتی'],skin:['هلویی','روشن','گندمی','برنزه','قهوه‌ای'],hair:['قهوه‌ای تیره','مشکی','قهوه‌ای','طلایی','مسی']}
+  const markup='<div class="avatar-editor"><div class="avatar-preview"><svg viewBox="0 0 120 150" role="img" aria-label="پیش‌نمایش کاراکتر"><rect x="28" y="58" width="64" height="48" rx="8" fill="#252134"/><rect x="36" y="57" width="48" height="48" rx="5" data-av="coat"/><rect x="45" y="105" width="13" height="28" rx="3" fill="#30263f"/><rect x="62" y="105" width="13" height="28" rx="3" fill="#30263f"/><path d="M37 67v29m46-29v29" stroke="#382838" stroke-width="2"/><rect x="40" y="21" width="40" height="40" rx="7" data-av="skin"/><path d="M40 23h40v12H40Z" data-av="hair"/><path d="M50 43h3m14 0h3m-14 8h8" stroke="#382838" stroke-width="2" stroke-linecap="round"/><rect x="34" y="59" width="52" height="10" rx="3" data-av="scarf"/><rect x="41" y="66" width="10" height="23" rx="2" data-av="scarf"/><g data-hat="0"><path d="M37 29v-7q0-12 23-12t23 12v7Z" data-av="coat"/><rect x="35" y="24" width="50" height="7" rx="2" fill="#ffda91"/><circle cx="60" cy="8" r="5" fill="#ffda91"/></g><g data-hat="1"><path d="M38 27v-8q0-9 22-9t22 9v8Z" data-av="coat"/><rect x="33" y="25" width="55" height="5" rx="2" fill="#3b2030"/></g><g data-hat="2"><path d="M37 39V23a23 23 0 0 1 46 0v16" fill="none" stroke="#e49548" stroke-width="5"/><rect x="32" y="34" width="12" height="18" rx="5" data-av="scarf"/><rect x="76" y="34" width="12" height="18" rx="5" data-av="scarf"/></g></svg><small>پیش‌نمایش ظاهر</small></div><div class="avatar-fields">'+Object.entries(fields).map(([key,title])=>'<fieldset><legend>'+title+'</legend><div class="avatar-options">'+AVATAR_OPTIONS[key].map((v,i)=>'<button type="button" data-avatar-field="'+key+'" data-avatar-index="'+i+'" aria-pressed="false" aria-label="'+(key==='hat'?v:colorNames[key][i])+'" title="'+(key==='hat'?v:colorNames[key][i])+'"'+(key==='hat'?'> '+v:' class="avatar-swatch" style="--swatch:'+v+'">')+'</button>').join('')+'</div></fieldset>').join('')+'<button type="button" id="avatarReset">ظاهر اولیه</button></div></div>'
+  show('تغییر کاراکتر',markup,'ذخیرهٔ ظاهر',async()=>{
+    const result=await api('avatar',{avatar:draft})
+    if(!result.avatar)throw Error('ظاهر ذخیره نشد.')
+    state.avatar=result.avatar
+    note('ظاهر کاراکتر ذخیره شد.')
+  },'avatar')
+  const refresh=()=>{
+    for(const node of dialogContent.querySelectorAll('[data-av]')){
+      const k=node.dataset.av;node.setAttribute('fill',AVATAR_OPTIONS[k][draft[k]])
+    }
+    for(const node of dialogContent.querySelectorAll('[data-hat]'))node.style.display=Number(node.dataset.hat)===draft.hat?'':'none'
+    for(const b of dialogContent.querySelectorAll('[data-avatar-field]'))b.setAttribute('aria-pressed',String(draft[b.dataset.avatarField]===Number(b.dataset.avatarIndex)))
+  }
+  for(const b of dialogContent.querySelectorAll('[data-avatar-field]'))b.onclick=()=>{draft[b.dataset.avatarField]=Number(b.dataset.avatarIndex);refresh()}
+  $('#avatarReset').onclick=()=>{draft=normalizeAvatar(null,state.actor);refresh()}
+  refresh()
+}
+$('#avatarMenu').onclick=openAvatar
+
 $('#leaveVisit').onclick=()=>{if(state&&state.home!==state.actor){$('#start').click();note('از در خانه بیرون برو.')}}
 function bag(){
   show('کیف','<div id="inventory"></div>',null,null,'inventory')
@@ -427,6 +453,7 @@ async function sync(){
       $('#account').hidden=true
       $('#start').hidden=$('#copyPlate').hidden=false
       $('#identity').hidden=!hosted
+      $('#avatarMenu').hidden=!hosted
       $('#routes').hidden=false
       $('#playersMenu').hidden=!hosted
       $('#start').disabled=false

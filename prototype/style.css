@@ -730,3 +730,17 @@ body.photo #ownDoorButton,body.placing #ownDoorButton,body:has(#menu:not([hidden
 .emote-grid button[data-emote="angry"] .emote-icon{color:#eaa18c}
 @media(prefers-reduced-motion:reduce){.emote-grid button{transition:none}}
 @media(max-height:420px){.emote-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.emote-grid button{min-height:54px}}
+
+/* Avatar editor stays inside the existing scrollable dialog. */
+#gameDialog[data-panel="avatar"]{width:min(590px,94vw)}
+.avatar-editor{display:grid;grid-template-columns:minmax(105px,.75fr) minmax(0,1.4fr);gap:12px;align-items:start}
+.avatar-preview{position:sticky;top:0;display:grid;gap:4px;text-align:center;padding:8px;border:1px solid #e8b77a55;background:#251d31;border-radius:12px}
+.avatar-preview svg{width:100%;max-height:180px}
+.avatar-fields{min-width:0;display:grid;gap:8px}
+.avatar-fields fieldset{margin:0;padding:5px;border:1px solid #a87b6255;border-radius:10px;min-width:0}
+.avatar-fields legend{font-size:12px;color:#edc58b}
+.avatar-options{display:flex;flex-wrap:wrap;gap:6px}
+.avatar-options button{min-height:36px;font-size:12px;padding:4px 8px;touch-action:manipulation}
+.avatar-options .avatar-swatch{width:34px;height:34px;min-height:34px;padding:0;background:var(--swatch);border:2px solid #5b475d;border-radius:9px}
+.avatar-options button[aria-pressed="true"]{border:2px solid #ffe4a3;outline:1px solid #ffe4a3;outline-offset:1px}
+@media(max-width:370px){.avatar-editor{grid-template-columns:1fr}.avatar-preview{position:static}.avatar-preview svg{height:90px}}
