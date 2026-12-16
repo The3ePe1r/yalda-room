@@ -383,16 +383,18 @@ function road(b,origin,left,right){
     b(u,.018,curve,ROAD_STEP+.018,.05,4.95,'#8b91a5',0,0,0,true)
     for(let j=-4;j<=4;j++){
       const edge=Math.abs(j)/4
-      if(rnd()<.035+.60*edge**4){
-        const w=ROAD_STEP*(.28+.67*rnd()),d=.13+.33*rnd()
-        b(u+(rnd()-.5)*(ROAD_STEP-w),.05,curve+j*.55+(rnd()-.5)*.11,
-          w,.014,d,edge>.75?'#b9c9e5':'#9baecb')
-        if(edge>.75&&rnd()<.44)b(u,.067,curve+j*.55,w*.61,.018,d*.58,snow)
+      // Packed snow in the wheel paths; thicker, stepped drifts at the edges.
+      if(rnd()<.18+.72*edge**2){
+        const w=ROAD_STEP*(.55+.43*rnd()),d=.22+.29*rnd(),h=.018+.035*edge*rnd()
+        const sx=u+(rnd()-.5)*(ROAD_STEP-w),sz=curve+j*.55+(rnd()-.5)*.07
+        b(sx,.044+h/2,sz,w,h,d,edge>.7?snow:'#b9c9e5')
+        if(edge>.75&&rnd()<.36)b(sx,.044+h+.013,sz,w*.66,.026,d*.66,snow)
       }
     }
     for(const side of [-1,1]){
       if(side===1&&distance<9.9)continue
-      b(u,.01,curve+side*2.8,ROAD_STEP+.02,.155,.31,snow)
+      b(u,.028,curve+side*2.8,ROAD_STEP+.02,.19,.38,snow)
+      if(rnd()<.38)b(u,.135,curve+side*2.82,ROAD_STEP*.76,.07,.29,snow)
       b(u,.005,curve+side*3.08,ROAD_STEP+.02,.014,.29,'#8e9dc0')
       if(n%11!==0)b(u,.03,8+side*4.44,ROAD_STEP+.03,rnd()*.23,.76,snow)
     }
@@ -556,6 +558,24 @@ function campScene(land,camp,offset,solid){
   return update
 }
 
+// Camera-following snowfall uses absolute coordinates so rebasing does not
+// restart the storm. All particles have bounded, deterministic lifetimes.
+export function snowflakePose(i,t,px,pz,offset,out){
+  const wrap=(v,m)=>v-Math.floor(v/m)*m
+  const seed=wrap(i*.61803398875,1),phase=i*2.399963
+  const speed=.36+seed*.8
+  const drift=.19*t+.32*Math.sin(t*.72+phase)+.12*Math.sin(t*1.6+phase)
+  const x=px+wrap(i*5.371+drift-px+12,24)-12
+  const z=pz+wrap(i*7.837+.17*t+.28*Math.sin(t*.57+phase)-pz+12,24)-12
+  const y=wrap(i*3.153-t*speed,10)
+  const localX=wrap(x+5,10)-5
+  const inside=z>-3.28&&z<3.28&&Math.abs(localX)<4.8
+  out.x=x-offset;out.y=inside?-2:y;out.z=z
+  out.size=.014+.025*seed*seed
+  out.angle=t*(.35+seed*.6)+phase
+  return out
+}
+
 export function landscape(scene,offset,solid,vents){
   const rnd=random(451)
   scene.background=new T.Color('#14204e')
@@ -656,10 +676,15 @@ export function landscape(scene,offset,solid,vents){
     }
   })
   sky.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.fog=false}})
-  const flakes=new T.InstancedMesh(new T.BoxGeometry(.023,.023,.023),new T.MeshBasicMaterial({color:0xffffff}),matchMedia("(pointer:coarse)").matches?620:1150)
+  const flakes=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff}),matchMedia("(pointer:coarse)").matches?760:1480)
   flakes.frustumCulled=false;flakes.raycast=()=>{}
+  flakes.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const flakeColor=new T.Color(),flakeObject=new T.Object3D(),flakePose={}
+  for(let i=0;i<flakes.count;i++){
+    flakes.setColorAt(i,flakeColor.set(['#e3efff','#f4f8ff','#ffffff','#c8dbf5'][i%4]))
+  }
+  flakes.instanceColor.needsUpdate=true
   scene.add(flakes)
-  const m=new T.Matrix4()
   const animate=(pos,t,time,heating)=>{
     // The clock is viewed from negative Z.
     minute.rotation.z=time.minute
@@ -682,12 +707,14 @@ export function landscape(scene,offset,solid,vents){
     smoke.geometry.attributes.density.needsUpdate=true
     smoke.count=count
     smoke.instanceMatrix.needsUpdate=true
+    const offset=-land.position.x,px=pos.x+offset
     for(let i=0;i<flakes.count;i++){
-      const x=pos.x+((i*5.37+Math.sin(t+i)-pos.x+120)%24)-12
-      const z=pos.z+((i*7.83-pos.z+120)%24)-12
-      const y=(i*3.153-t*(.51+i%7*.09)+1e6)%10
-      const inside=z>-3.28&&z<3.28&&Math.abs(x)<4.8
-      flakes.setMatrixAt(i,m.makeTranslation(x,inside?-2:y,z))
+      const p=snowflakePose(i,t,px,pos.z,offset,flakePose)
+      flakeObject.position.set(p.x,p.y,p.z)
+      flakeObject.scale.set(p.size,p.size*(i%3===0?1.65:.9),p.size)
+      flakeObject.rotation.set(p.angle*.37,p.angle,p.angle*.6)
+      flakeObject.updateMatrix()
+      flakes.setMatrixAt(i,flakeObject.matrix)
     }
     flakes.instanceMatrix.needsUpdate=true
   }
@@ -831,8 +858,10 @@ function complexCamp(land,offset,solid){
       for(let j=-5;j<=5;j++){
         // Preserve the original garden's random sequence for later scenery.
         const variation=rand(),chance=rand(),edge=Math.abs(j)/5
-        if(chance<.035+.62*edge**4)
-          b(j*.55,.05,z,.22+.27*variation,.014,.21+.23*variation,edge>.75?'#bacbe7':'#9baecb')
+        if(chance<.23+.72*edge**2){
+          const h=.018+.028*edge
+          b(j*.55,.044+h/2,z,.30+.23*variation,h,.32+.26*variation,edge>.65?snow:'#b9c9e5')
+        }
       }
     }
     for(const s of [-1,1]){

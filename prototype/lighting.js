@@ -66,6 +66,7 @@ export function surfaces(shader,isAsphalt=false){
       float footprint=length(fwidth(p));
       float fine=1.-smoothstep(.012,.065,footprint);
       float medium=1.-smoothstep(.045,.22,footprint);
+      vec3 roadLight=c/max(pigment,vec3(.05));
       float weathering=roadNoise(pixel*.83);
       float chip=cell(floor(p*32.));
       float grit=cell(floor(p*15.)+vec2(47.,19.));
@@ -78,7 +79,23 @@ export function surfaces(shader,isAsphalt=false){
       float frost=smoothstep(.72,.94,weathering)*smoothstep(.78,.97,grit)*medium;
       c=mix(c,c*1.30+vec3(.014,.025,.041),frost*.68);
       float glint=smoothstep(.965,.997,chip)*smoothstep(.52,.9,weathering)*fine;
-      return c+vec3(.038,.048,.065)*glint;
+      c+=vec3(.038,.048,.065)*glint;
+      // Coherent snow fields survive distance filtering. Exposed tire paths
+      // retain the previous asphalt detail instead of a uniform white road.
+      float bend=clamp((abs(p.x-20.)-10.)/6.,0.,1.);
+      float center=8.+.94*sin(p.x*.18/.87)*bend;
+      bool entrance=p.y>12.2&&abs(p.x+40.)<3.3;
+      float across=entrance?p.x+40.:p.y-center;
+      float edge=smoothstep(.9,2.38,abs(across));
+      float track=1.-smoothstep(.20,.52,abs(abs(across)-.79));
+      vec2 snowUV=mix(floor(p*16.)/16.,p,1.-medium);
+      float drift=.7*roadNoise(snowUV*1.3+31.)+.3*roadNoise(snowUV*3.1+9.);
+      float cover=smoothstep(.44,.62,drift+.31*edge-.13*track);
+      float packed=smoothstep(.32,.68,cover);
+      vec3 powder=roadLight*vec3(.70,.80,.97);
+      powder*=.92+.10*weathering+.11*(chip-.5)*fine;
+      c*=1.-.10*(1.-abs(2.*cover-1.));
+      return mix(c,powder,packed*.95);
     }
     #endif
     vec3 surface(vec3 c){
@@ -95,6 +112,17 @@ export function surfaces(shader,isAsphalt=false){
       #else
       c*=1.+detail*farFade;
       #endif
+      // Pixel granules and compacted drifts on existing bright outdoor snow.
+      // No new mesh/material is needed for roofs, ground or snowbanks.
+      if(world.z>3.35&&face.y>.55&&pigment.b>.68&&pigment.r>.30
+          &&pigment.g>pigment.r*1.04&&pigment.b>pigment.g*1.08){
+        vec2 snowCoord=world.xz+vec2(20.-plaza,0.);
+        float snowFade=1.-smoothstep(.012,.085,length(fwidth(snowCoord)));
+        float snowGrit=cell(floor(snowCoord*27.));
+        float packedSnow=cell(floor(snowCoord*6.));
+        c*=.98+.10*(packedSnow-.5)+.19*(snowGrit-.5)*snowFade;
+        c+=vec3(.025,.036,.049)*smoothstep(.96,.995,snowGrit)*snowFade;
+      }
       vec3 v=normalize(cameraPosition-world);
       // Candle pools, cool window light and warm reflections from the embers.
       vec3 local=world;

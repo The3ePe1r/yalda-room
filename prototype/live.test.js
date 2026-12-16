@@ -1265,3 +1265,47 @@ test('asphalt is batched, world-locked and continuous through streamed road tile
   assert.match(s,/#ifdef YALDA_ASPHALT/)
   assert.match(s,/fwidth\(p\)/)
 })
+
+
+test('winter snowfall remains bounded, varied and stable across world rebases',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const s=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+  const ctx={}
+  runInNewContext(s.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.pose=snowflakePose',ctx)
+  const sizes=new Set()
+  for(const px of [-10000000,-1000,0,1000,10000000])for(const time of [0,1.3,1e7]){
+    for(let i=0;i<150;i++){
+      const a=ctx.pose(i,time,px,8,px,{}),b=ctx.pose(i,time,px,8,px+10,{})
+      assert.ok(Object.values(a).every(Number.isFinite))
+      assert.ok(Math.abs(a.x)<=12.000001&&Math.abs(a.z-8)<=12.000001)
+      assert.ok(a.y===-2||(a.y>=0&&a.y<10))
+      assert.ok(a.size>=.014&&a.size<=.039)
+      assert.ok(Math.abs(a.x-b.x-10)<1e-8)
+      assert.equal(a.y,b.y);assert.equal(a.z,b.z)
+      sizes.add(a.size)
+    }
+  }
+  assert.ok(sizes.size>100)
+  assert.match(s,/\?760:1480/)
+  assert.match(s,/flakes\.instanceMatrix\.setUsage\(T\.DynamicDrawUsage\)/)
+})
+test('snow coverage is visibly increased without changing road width or hiding all asphalt',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const {roadSamples,ROAD_STEP}=await import('./street.js')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const s=read('./village.js'),ctx={roadSamples,ROAD_STEP,snow:'#dce7ff'}
+  runInNewContext(s.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.road=road',ctx)
+  const rows=[]
+  ctx.road((...a)=>rows.push(a),0,-75,75)
+  const area=rows.filter(a=>a[1]>.044&&a[1]<.10&&['#dce7ff','#b9c9e5'].includes(a[6])).reduce((sum,a)=>sum+a[3]*a[5],0)
+  assert.ok(area>60)
+  assert.ok(area<150*4.95*.65)
+  assert.equal(rows.filter(a=>a[10]===true).length,240)
+  assert.ok(rows.length<240*16)
+  const shader=read('./lighting.js')
+  assert.match(shader,/float cover=smoothstep\(\.44,\.62,drift\+\.31\*edge-\.13\*track\)/)
+  assert.match(shader,/return mix\(c,powder,packed\*\.95\)/)
+  assert.match(shader,/snowGrit/)
+})
