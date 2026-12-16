@@ -398,9 +398,9 @@ const civicPanel=mayorPanel({api,eligible:()=>hosted&&state?.mayor===true,telepo
   if(ok&&!$('#menu').hidden)$('#start').click()
   return ok
 },refreshState:sync,currentState:()=>state,applyState:municipal=>{
-  if(!state?.mayor||!municipal?.powers||!municipal?.town)return
+  if(!state?.mayor||!municipal?.powers||!municipal?.town||municipal.revision<(state.mayorRevision??0))return
   civicRevision++
-  state={...state,mayorPowers:municipal.powers,town:municipal.town}
+  state={...state,mayorPowers:municipal.powers,mayorRevision:municipal.revision,town:municipal.town}
   setMayorState(state);updateTownUI()
 },unlock:unlockForUI,lock,titles,notify:note,callTaxi:()=>{
   if(!$('#menu').hidden)$('#start').click()

@@ -153,7 +153,7 @@ export function change(world,hash,action,input,ready,now=Date.now()){
     return result({
       live:true,actor,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,look:validLook(player.look)?player.look:actor%5,
       ...(publicTown(world,now)?{town:publicTown(world,now)}:{}),
-      ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers)}:{}),
+      ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers),mayorRevision:mayorPrivate(world,player,now).revision}:{}),
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
       inbox:visible,doors,decor,doorOpen:!!host.doorOpen
     },fresh||entered||!!renewed)
@@ -279,7 +279,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
         change(world,hash,input.action,input,now>=release,now)
       if(!result)return res.status(input.action==='mayorStatus'||input.action==='mayorCommand'?403:409).json({})
       if(result.data.code==='TOWN_BLOCKED')return res.status(403).json(result.data)
-      if(input.action==='mayorStatus'){
+      if(input.action==='mayorStatus'&&input.map!==false){
         // A missing/unavailable presence feed must not disable municipal commands.
         try{
           const file=await read('street-presence-v1.json',{access:'private',useCache:false})

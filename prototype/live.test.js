@@ -1557,6 +1557,65 @@ test('mayor API never acknowledges a command when persistent storage fails',asyn
   assert.equal(original[0].townSettings,undefined)
 })
 
+
+test('real mayor panel controls save automatically, refresh saves drafts, closing waits and reopening restores persisted powers',async()=>{
+  const {mayorPanel}=await import('./mayor-panel.js')
+  const {normalizePowers}=await import('./mayor.js')
+  const {createHash}=await import('node:crypto')
+  const token=crypto.randomUUID(),hash=createHash('sha256').update('Bearer '+token).digest('hex')
+  let world=[{actor:101,name:'سپهر',personal:true,hash,inbox:[],sent:[]}],version=1,commands=0,fail=false,holdStatus=true,releaseStatus
+  const handler=createHandler({
+    read:async key=>key==='village-v1.json'?{stream:JSON.stringify(world),blob:{etag:'"v'+version+'"'}}:null,
+    write:async(key,body)=>{if(fail)throw Error('offline');world=JSON.parse(body);version++},
+    wait:async()=>{}
+  })
+  async function api(action,data={}){
+    const res={code:200,setHeader(){},status(code){this.code=code;return this},json(body){this.body=body;return this},end(){return this}}
+    if(action==='mayorCommand')commands++
+    await handler({method:'POST',headers:{authorization:'Bearer '+token},body:{...data,action}},res)
+    if(action==='mayorStatus'&&holdStatus){holdStatus=false;await new Promise(r=>{releaseStatus=r})}
+    if(res.code>=400)throw Error('storage error')
+    return res.body
+  }
+  const nodes=new Map(),events={},oldDocument=globalThis.document,oldInterval=globalThis.setInterval
+  function element(){return {value:'',checked:false,hidden:false,append(){},replaceChildren(){},setAttribute(){}}}
+  const panel={...element(),open:false,querySelector(s){if(!nodes.has(s))nodes.set(s,element());return nodes.get(s)},querySelectorAll(){return []},
+    showModal(){this.open=true},close(){this.open=false;events.close?.()},addEventListener(n,f){events[n]=f}}
+  let current=await api('state'),applied
+  globalThis.document={querySelector:s=>s==='#mayorPanel'?panel:null,createElement:element,createElementNS:element}
+  globalThis.setInterval=()=>0
+  try{
+    const civic=mayorPanel({api,eligible:()=>true,teleport:()=>true,refreshState:async()=>{},applyState:m=>{applied=m;current={...current,mayorPowers:m.powers,town:m.town}},unlock(){},lock(){},titles:[],notify(){},callTaxi(){},currentState:()=>current})
+    const q=s=>panel.querySelector(s)
+    civic.open()
+    q('#mpFly').checked=true;q('#mpFly').oninput();await q('#mpFly').onchange()
+    assert.equal(world[0].townSettings.powers.fly,true)
+    assert.equal(commands,1)
+    // The delayed status was read before the write; it may not restore old powers.
+    releaseStatus?.();await Promise.resolve();await Promise.resolve()
+    q('#mpSpeed').value='3';q('#mpSpeed').oninput()
+    await q('#mpRefresh').onclick()
+    assert.equal(world[0].townSettings.powers.speed,3)
+    q('#mpJump').value='2.5';q('#mpJump').oninput()
+    await q('#mayorClose').onclick()
+    assert.equal(panel.open,false)
+    assert.equal(world[0].townSettings.powers.jump,2.5)
+    assert.equal(applied.powers.jump,2.5)
+    current=await api('state');civic.open()
+    assert.equal(Number(q('#mpSpeed').value),3);assert.equal(q('#mpFly').checked,true)
+    q('#mpAltitude').value='7';q('#mpAltitude').oninput()
+    fail=true;await q('#mayorClose').onclick()
+    assert.equal(panel.open,true);assert.equal(Number(q('#mpAltitude').value),7)
+    assert.notEqual(world[0].townSettings.powers.altitude,7)
+    fail=false;await q('#mayorClose').onclick()
+    assert.equal(panel.open,false);assert.equal(world[0].townSettings.powers.altitude,7)
+    current=await api('state');civic.open();await q('#mpReset').onclick()
+    assert.deepEqual(world[0].townSettings.powers,normalizePowers())
+    assert.deepEqual((await api('state')).mayorPowers,normalizePowers())
+    assert.equal(world[0].townSettings.audit.length,5)
+  }finally{globalThis.document=oldDocument;globalThis.setInterval=oldInterval}
+})
+
 test('municipal UI rejects stale responses after a newer server revision',async()=>{
   const {acceptsMunicipalRevision}=await import('./mayor-panel.js')
   assert.equal(acceptsMunicipalRevision(4,4),true)
