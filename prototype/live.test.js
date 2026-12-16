@@ -814,7 +814,7 @@ test('shared game dialogs write their title and content only inside the actual d
   const title={},content={},installGate={innerHTML:'install preserved'},submit={},close={},alert={},form={},dialog={dataset:{},open:false,querySelector:()=>alert,showModal(){this.open=true},close(){this.open=false}}
   let unlocked=0,saved=false
   const fn=source.slice(source.indexOf('let dialogRevision=0'),source.indexOf("$('#close').onclick"))
-  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,$:id=>id==='#submit'?submit:id==='#close'?close:installGate,unlockForUI:()=>unlocked++,FormData:class{},sync:async()=>{}}
+  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,doorRevision:0,$:id=>id==='#submit'?submit:id==='#close'?close:installGate,unlockForUI:()=>unlocked++,FormData:class{},sync:async()=>{}}
   runInNewContext(fn,ctx)
   for(const [name,markup] of [['chat','<textarea name="text"></textarea>'],['gift','<input name="gift">'],['letter','<textarea name="body"></textarea>'],['inventory','<div id="inventory"></div>']]){
     ctx.show(name,markup,'send',async()=>{saved=true})
@@ -1108,7 +1108,7 @@ test('dialog save disables duplicate submission and restores controls after fail
   const s=readFileSync(new URL('./ui.js',import.meta.url),'utf8')
   const src=s.slice(s.indexOf('let dialogRevision=0'),s.indexOf("$('#close').onclick"))
   const title={},content={},submit={},close={},alert={},form={},dialog={dataset:{},open:false,querySelector:()=>alert,showModal(){this.open=true},close(){this.open=false}}
-  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,$:id=>id==='#submit'?submit:close,unlockForUI(){},FormData:class{},sync:async()=>{},note(){}}
+  const ctx={dialog,dialogTitle:title,dialogContent:content,form,busy:false,doorRevision:0,$:id=>id==='#submit'?submit:close,unlockForUI(){},FormData:class{},sync:async()=>{},note(){}}
   runInNewContext(src,ctx)
   let calls=0,reject
   ctx.show('test','body','save',()=>{calls++;return new Promise((resolve,r)=>{reject=r})})
