@@ -1000,3 +1000,38 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
  .identity-option em{min-height:25px;padding:3px 5px}
  .identity-hint{display:none}
 }
+
+
+/* Compact classic wardrobe controls, upgraded with searchable categories. */
+.identity-editor{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;text-align:right}
+#identitySearch{width:100%;margin:0;padding:8px 10px;border:1px solid #a86e52;border-radius:10px;background:#ffedc9;color:#482433;font:12px body}
+.identity-tabs{position:relative!important;inset:auto!important;display:flex!important;flex-wrap:nowrap;gap:5px;width:100%;max-width:100%;overflow-x:auto;padding:2px 1px 6px;transform:none!important;scrollbar-width:thin;scrollbar-color:#b87855 transparent}
+.identity-tab{flex:none;padding:6px 9px!important;border-radius:999px!important;font-size:11px!important;white-space:nowrap;background:#25182d!important;border:1px solid #ffffff35!important;box-shadow:none!important}
+.identity-tab.active{background:#17635f!important;border-color:#ffd389!important;color:#ffe9bb!important}
+.identity-controls{width:100%;min-width:0;max-height:min(39dvh,310px);overflow:auto;overscroll-behavior:contain;padding:2px;text-align:right;scrollbar-color:#b87855 transparent}
+.identity-option-group{margin:0;padding:4px 2px;border:0;text-align:right;min-width:0}
+.identity-option-group legend{padding:0 4px;color:#ffd799;font-size:12px}
+.identity-options{display:flex;flex-wrap:wrap;gap:5px}
+.identity-option{display:inline-block!important;position:relative;width:auto!important;margin:2px!important;cursor:pointer}
+.identity-option em{display:grid;place-items:center;min-width:32px;min-height:32px;padding:4px 8px;border-radius:10px;background:#1a1025;color:#ffe7c0;font:11px/1.35 body;box-shadow:inset 0 0 0 1px #ffffff42;overflow-wrap:anywhere;max-width:100%}
+.identity-option input{position:absolute!important;opacity:0!important;inset:0;width:100%!important;height:100%!important;margin:0!important;cursor:pointer}
+.identity-option input:checked+em{outline:2px solid #ffd389;outline-offset:1px;color:#ffdd96;background:#285b56}
+.identity-option input:focus-visible+em{outline:3px solid white}
+.identity-option[hidden]{display:none!important}
+.identity-hint{margin:4px 0;color:#8ed8ca;font-size:10px}
+@media(max-width:520px){
+ .identity-closet{gap:7px}
+ .identity-closet #mirror{width:100%;max-width:100%}
+ .identity-closet #mirror canvas{height:clamp(125px,25dvh,180px)!important;max-height:180px}
+ .identity-editor{width:100%;flex:none}
+ .identity-tabs{gap:4px}
+ .identity-tab{padding:5px 8px!important;font-size:10px!important}
+ .identity-controls{max-height:30dvh}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .identity-closet{flex-wrap:nowrap}
+ .identity-closet #mirror{width:auto;max-width:42%}
+ .identity-closet #mirror canvas{height:35dvh!important;max-height:170px}
+ .identity-editor{width:auto;flex:1}
+ .identity-controls{max-height:27dvh}
+}
