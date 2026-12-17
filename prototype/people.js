@@ -386,11 +386,11 @@ export function outfitPicker(person,show,save){
     ['body','مدل بدن',bodyTypes],['skin','رنگ پوست',tones],['hair','مدل مو',hairStyles],['hairColor','رنگ مو',hairColors],
     ['top','بالاتنه',tops],['bottom','پایین‌تنه',bottoms],['outerwear','لباس رویی',outerwear],['shoes','کفش',shoes],
     ['hat','کلاه',hats],['glasses','عینک',glassesOptions],['scarf','شال و روسری',scarfOptions],
-    ['accessory','اکسسوری',accessories],['expression','حالت چهره',expressions],['pet','همراه', ['بدون همراه','گربه','خرگوش','هاسکی']]
+    ['accessory','اکسسوری',accessories],['expression','حالت چهره',expressions],['pet','همراه',['بدون همراه','گربه','خرگوش','هاسکی']]
   ]
-  const controls=fields.map(([name,title,items])=>`<label class="identity-field"><span>${title}</span><select name="${name}">${items.map((item,i)=>`<option value="${i}" ${i===current[name]?'selected':''}>${item}</option>`).join('')}</select></label>`).join('')
-  const read=f=>encodeIdentity(Object.fromEntries(fields.map(([name])=>[name,Number(f.get(name))])))
-  show('اتاق پرو یلدانه',`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-controls">${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
+  const controls=fields.map(([name,title,items])=>`<fieldset class="identity-option-group"><legend>${title}</legend><div class="identity-options">${items.map((item,i)=>`<label class="identity-option"><input type="radio" name="${name}" value="${i}" ${i===current[name]?'checked':''}><em>${item}</em></label>`).join('')}</div></fieldset>`).join('')
+  const read=f=>encodeIdentity(Object.fromEntries(fields.map(([name])=>[name,Number(f.get(name)??current[name]??0)])))
+  show('کاراکتر من',`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-controls">${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
   const box=document.querySelector('#closet')
   if(!box)return
   try{mirror??=new T.WebGLRenderer({alpha:true,antialias:true})}catch{
@@ -401,28 +401,24 @@ export function outfitPicker(person,show,save){
   box.firstChild.append(canvas)
   mirror.setPixelRatio(Math.min(devicePixelRatio||1,1.5))
   mirror.setSize(300,420,false)
-  const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.12,-1.12,.1,15)
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.18,-1.18,.1,15)
   camera.position.set(0,1.48,5);camera.lookAt(0,.95,0)
   scene.add(new T.HemisphereLight(0xffe6f4,0x76566b,2))
   const light=new T.DirectionalLight(0xffffff,2);light.position.set(-3,5,4);scene.add(light)
   let model,angle=.38,lastX=null
   function clear(){if(!model)return;model.removeFromParent();model.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose()}});model=null}
-  function draw(){
-    if(!model)return
-    model.rotation.y=angle
-    mirror.render(scene,camera)
-  }
+  function draw(){if(!model)return;model.rotation.y=angle;mirror.render(scene,camera)}
   function preview(){
     clear()
     const form=box.closest('form')
-    const look=read(new FormData(form))
-    model=neighbor(scene,{actor:person.actor,look},true).root
+    const values=Object.fromEntries(fields.map(([name])=>[name,Number(new FormData(form).get(name)??current[name]??0)]))
+    model=neighbor(scene,{actor:person.actor,look:encodeIdentity(values)},true).root
     draw()
   }
   box.onchange=preview
   preview()
   canvas.onpointerdown=e=>{lastX=e.clientX;canvas.setPointerCapture(e.pointerId)}
-  canvas.onpointermove=e=>{if(lastX!==null&&canvas.hasPointerCapture(e.pointerId)){angle+=(e.clientX-lastX)*.018;lastX=e.clientX;draw()}}
+  canvas.onpointermove=e=>{if(lastX!==null&&canvas.hasPointerCapture(e.pointerId)){angle+=(e.clientX-lastX)*.025;lastX=e.clientX;draw()}}
   canvas.onpointerup=canvas.onpointercancel=()=>{lastX=null}
   box.closest('dialog').addEventListener('close',()=>{
     clear();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
