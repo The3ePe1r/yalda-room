@@ -996,7 +996,7 @@ export function beginGroupPhoto(person,privateAnar=false){
   let orbit=initialPhotoOrbit(anchor,camera.rotation.y,allowed)
   if(privateAnar){
     // A close three-quarter view on the glove side avoids wall hangings.
-    const close=photoOrbit({yaw:camera.rotation.y+Math.PI+.56,pitch:.11,distance:2})
+    const close=photoOrbit({yaw:camera.rotation.y+Math.PI+1.17,pitch:.27,distance:2})
     orbit=photoCameraPose(anchor,close,allowed).distance>=1.55?close:photoOrbit(orbit,{distance:2})
   }
   const pose=photoCameraPose(anchor,orbit,allowed)
