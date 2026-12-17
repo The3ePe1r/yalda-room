@@ -49,11 +49,10 @@ function disposeTag(label){
 function companion(parent,kind,scarf){
   if(!kind)return null
   const pet=group(parent),body=group(pet),tail=group(body,0,.254,-.193)
-  const fur=['','#d98643','#fff1d2','#9caac2'][kind],ink='#382334',white='#ffebcc'
+  const fur=['','#d98643','#fff1d2','#9caac2'][kind],ink='#382334',white='#ffebcc',hasScarf=!!scarf&&scarf!=='#00000000'
   build(body,b=>{
     b(0,.224,0,.272,.236,.425,fur)
-    b(0,.296,.14,.302,.073,.181,scarf)
-    b(0,.27,.239,.04,.05,.028,gold)
+    if(hasScarf){b(0,.296,.14,.302,.073,.181,scarf);b(0,.27,.239,.04,.05,.028,gold)}
     b(0,.435,.169,.341,.302,.306,fur)
     b(0,.39,.33,.204,.105,.05,white)
     b(0,.42,.366,.047,.034,.027,kind===2?'#ee8e94':ink)
@@ -92,8 +91,8 @@ export function localPet(scene,camera,discard,free){
     change(person){
       const style=appearance(person),{pet}=style
       const scarf=style.legacy?scarves[style.scarf]:style.scarfColor
-      if(key===pet*5+(style.scarf||0))return
-      key=pet*5+(style.scarf||0)
+      if(key===pet*16+(style.scarf||0))return
+      key=pet*16+(style.scarf||0)
       if(friend)discard(friend.pet)
       friend=companion(scene,pet,scarf||'#00000000')
       if(friend)friend.pet.visible=false
@@ -512,7 +511,7 @@ export function outfitPicker(person,show,save){
   const search=box.querySelector('#identitySearch')
   search.addEventListener('input',()=>{
     const q=search.value.trim().toLocaleLowerCase()
-    if(!q){activate(tabButtons.find(b=>b.classList.contains('active'))?.dataset.tab||'body');return}
+    if(!q){box.querySelectorAll('.identity-option').forEach(o=>o.hidden=false);activate(tabButtons.find(b=>b.classList.contains('active'))?.dataset.tab||'body');return}
     const matches=groups.map(g=>({g,items:[...g.querySelectorAll('.identity-option')].filter(o=>o.textContent.toLocaleLowerCase().includes(q))})).filter(x=>x.items.length)
     groups.forEach(g=>g.hidden=true)
     tabButtons.forEach(b=>b.classList.remove('active'))
