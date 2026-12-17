@@ -90,11 +90,12 @@ export function localPet(scene,camera,discard,free){
   const target=new T.Vector3()
   return {
     change(person){
-      const {pet,scarf}=appearance(person)
-      if(key===pet*5+scarf)return
-      key=pet*5+scarf
+      const style=appearance(person),{pet}=style
+      const scarf=style.legacy?scarves[style.scarf]:style.scarfColor
+      if(key===pet*5+(style.scarf||0))return
+      key=pet*5+(style.scarf||0)
       if(friend)discard(friend.pet)
-      friend=companion(scene,pet,scarves[scarf])
+      friend=companion(scene,pet,scarf||'#00000000')
       if(friend)friend.pet.visible=false
     },
     tick(dt,still,ground){
@@ -496,11 +497,27 @@ export function outfitPicker(person,show,save){
     ['hat','کلاه',hats],['glasses','عینک',glassesOptions],['scarf','شال و روسری',scarfOptions],
     ['accessory','اکسسوری',accessories],['expression','حالت چهره',expressions],['pet','همراه',['بدون همراه','گربه','خرگوش','هاسکی']]
   ]
-  const controls=fields.map(([name,title,items])=>`<fieldset class="identity-option-group"><legend>${title}</legend><div class="identity-options">${items.map((item,i)=>`<label class="identity-option"><input type="radio" name="${name}" value="${i}" ${i===current[name]?'checked':''}><em>${item}</em></label>`).join('')}</div></fieldset>`).join('')
+  const controls=fields.map(([name,title,items],index)=>\`<fieldset class="identity-option-group" data-group="\${name}" \${index?'hidden':''}><legend>\${title}</legend><div class="identity-options">\${items.map((item,i)=>\`<label class="identity-option"><input type="radio" name="\${name}" value="\${i}" \${i===current[name]?'checked':''}><em>\${item}</em></label>\`).join('')}</div></fieldset>\`).join('')
+  const tabs=fields.map(([name,title],i)=>\`<button type="button" class="identity-tab \${i===0?'active':''}" data-tab="\${name}">\${title}</button>\`).join('')
   const read=f=>encodeIdentity(Object.fromEntries(fields.map(([name])=>[name,Number(f.get(name)??current[name]??0)])))
-  show('کاراکتر من',`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-controls">${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
+  show('کاراکتر من',\`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-editor"><input id="identitySearch" type="search" placeholder="جست‌وجو در گزینه‌ها…"><nav class="identity-tabs" aria-label="دسته‌بندی‌های شخصی‌سازی">\${tabs}</nav><div class="identity-controls">\${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div></div>\`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
   const box=document.querySelector('#closet')
   if(!box)return
+  const form=box.closest('form'),groups=[...box.querySelectorAll('[data-group]')],tabButtons=[...box.querySelectorAll('[data-tab]')]
+  function activate(name){
+    groups.forEach(g=>g.hidden=g.dataset.group!==name)
+    tabButtons.forEach(b=>b.classList.toggle('active',b.dataset.tab===name))
+  }
+  tabButtons.forEach(b=>b.addEventListener('click',()=>activate(b.dataset.tab)))
+  const search=box.querySelector('#identitySearch')
+  search.addEventListener('input',()=>{
+    const q=search.value.trim().toLocaleLowerCase()
+    if(!q){activate(tabButtons.find(b=>b.classList.contains('active'))?.dataset.tab||'body');return}
+    const matches=groups.map(g=>({g,items:[...g.querySelectorAll('.identity-option')].filter(o=>o.textContent.toLocaleLowerCase().includes(q))})).filter(x=>x.items.length)
+    groups.forEach(g=>g.hidden=true)
+    tabButtons.forEach(b=>b.classList.remove('active'))
+    matches.forEach(({g,items})=>{g.hidden=false;g.querySelectorAll('.identity-option').forEach(o=>o.hidden=!items.includes(o))})
+  })
   try{mirror??=new T.WebGLRenderer({alpha:true,antialias:true})}catch{
     box.firstChild.textContent='پیش‌نمایش سه‌بعدی روی این دستگاه در دسترس نیست.'
     return
@@ -518,7 +535,6 @@ export function outfitPicker(person,show,save){
   function draw(){if(!model)return;model.rotation.y=angle;mirror.render(scene,camera)}
   function preview(){
     clear()
-    const form=box.closest('form')
     const values=Object.fromEntries(fields.map(([name])=>[name,Number(new FormData(form).get(name)??current[name]??0)]))
     model=neighbor(scene,{actor:person.actor,look:encodeIdentity(values)},true).root
     draw()
