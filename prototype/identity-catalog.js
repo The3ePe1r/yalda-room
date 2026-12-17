@@ -22,8 +22,8 @@ export const palettes={
  bottom:['#252b3b','#37445c','#4d302c','#202020','#8a5264','#d2b88e','#314f50','#5d6879','#694b39','#b7a3a0'],
  outer:['#4a2639','#253a54','#7b3f42','#2c554e','#40364e','#8d6a4b','#25252d','#a05d55'],
 }
-const fields=['body','skin','hair','hairColor','top','bottom','outerwear','shoes','hat','glasses','scarf','accessory','expression']
-export const radices=[2,3,30,8,25,20,15,12,15,10,12,20,15]
+const fields=['body','skin','hair','hairColor','top','bottom','outerwear','shoes','hat','glasses','scarf','accessory','expression','pet']
+export const radices=[2,3,30,8,25,20,15,12,15,10,12,20,15,4]
 export const IDENTITY_BASE=1_000_000
 export function encodeIdentity(style){
  let n=0,m=1
@@ -38,4 +38,4 @@ export function decodeIdentity(id){
  for(let i=0;i<fields.length;i++){out[fields[i]]=n%radices[i];n=Math.floor(n/radices[i])}
  return out
 }
-export const defaultIdentity=()=>({body:0,skin:0,hair:0,hairColor:0,top:0,bottom:0,outerwear:0,shoes:0,hat:0,glasses:0,scarf:1,accessory:0,expression:1})
+export const defaultIdentity=()=>({body:0,skin:0,hair:0,hairColor:0,top:0,bottom:0,outerwear:0,shoes:0,hat:0,glasses:0,scarf:1,accessory:0,expression:1,pet:0})
