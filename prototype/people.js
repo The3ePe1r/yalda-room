@@ -496,10 +496,10 @@ export function outfitPicker(person,show,save){
     ['hat','کلاه',hats],['glasses','عینک',glassesOptions],['scarf','شال و روسری',scarfOptions],
     ['accessory','اکسسوری',accessories],['expression','حالت چهره',expressions],['pet','همراه',['بدون همراه','گربه','خرگوش','هاسکی']]
   ]
-  const controls=fields.map(([name,title,items],index)=>\`<fieldset class="identity-option-group" data-group="\${name}" \${index?'hidden':''}><legend>\${title}</legend><div class="identity-options">\${items.map((item,i)=>\`<label class="identity-option"><input type="radio" name="\${name}" value="\${i}" \${i===current[name]?'checked':''}><em>\${item}</em></label>\`).join('')}</div></fieldset>\`).join('')
-  const tabs=fields.map(([name,title],i)=>\`<button type="button" class="identity-tab \${i===0?'active':''}" data-tab="\${name}">\${title}</button>\`).join('')
+  const controls=fields.map(([name,title,items],index)=>`<fieldset class="identity-option-group" data-group="${name}" ${index?'hidden':''}><legend>${title}</legend><div class="identity-options">${items.map((item,i)=>`<label class="identity-option"><input type="radio" name="${name}" value="${i}" ${i===current[name]?'checked':''}><em>${item}</em></label>`).join('')}</div></fieldset>`).join('')
+  const tabs=fields.map(([name,title],i)=>`<button type="button" class="identity-tab ${i===0?'active':''}" data-tab="${name}">${title}</button>`).join('')
   const read=f=>encodeIdentity(Object.fromEntries(fields.map(([name])=>[name,Number(f.get(name)??current[name]??0)])))
-  show('کاراکتر من',\`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-editor"><input id="identitySearch" type="search" placeholder="جست‌وجو در گزینه‌ها…"><nav class="identity-tabs" aria-label="دسته‌بندی‌های شخصی‌سازی">\${tabs}</nav><div class="identity-controls">\${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div></div>\`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
+  show('کاراکتر من',`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-editor"><input id="identitySearch" type="search" placeholder="جست‌وجو در گزینه‌ها…"><nav class="identity-tabs" aria-label="دسته‌بندی‌های شخصی‌سازی">${tabs}</nav><div class="identity-controls">${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
   const box=document.querySelector('#closet')
   if(!box)return
   const form=box.closest('form'),groups=[...box.querySelectorAll('[data-group]')],tabButtons=[...box.querySelectorAll('[data-tab]')]
