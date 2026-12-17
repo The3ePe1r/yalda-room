@@ -49,7 +49,7 @@ function disposeTag(label){
 function companion(parent,kind,scarf){
   if(!kind)return null
   const pet=group(parent),body=group(pet),tail=group(body,0,.254,-.193)
-  const fur=['','#d98643','#fff1d2','#9caac2'][kind],ink='#382334',white='#ffebcc',hasScarf=!!scarf&&scarf!=='#00000000',hasScarf=!!scarf&&scarf!=='#00000000'
+  const fur=['','#d98643','#fff1d2','#9caac2'][kind],ink='#382334',white='#ffebcc',hasScarf=!!scarf&&scarf!=='#00000000'
   build(body,b=>{
     b(0,.224,0,.272,.236,.425,fur)
     if(hasScarf){b(0,.296,.14,.302,.073,.181,scarf);b(0,.27,.239,.04,.05,.028,gold)}
