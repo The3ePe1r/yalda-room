@@ -12,7 +12,7 @@ export function appearance({actor=0,look}={}){
   const s=decodeIdentity(look)
   return {...s,coat:palettes.top[s.top%palettes.top.length],skin:tones[s.skin],hairColor:hairColors[s.hairColor],
    scarfColor:['#00000000','#f3953a','#ef4658','#48c9b0','#ffe2ab','#ad80e1','#287b61','#8d3446','#31516f','#b4a07d','#d66b80','#b52d43'][s.scarf],
-   glasses:s.glasses,hat:s.hat,pet:0,legacy:false}
+   glasses:s.glasses,hat:s.hat,pet:s.pet,legacy:false}
  }
  const legacy=!validLook(look)||look<100
  const id=validLook(look)?legacy?look:look-100:actor%5
