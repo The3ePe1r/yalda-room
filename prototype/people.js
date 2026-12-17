@@ -163,10 +163,10 @@ function neighbor(scene,person,preview=false){
       if(style.hair===7||style.hair===9)for(const s of [-1,1])b(s*.14,-.27,.05,.09,.28,.11,hc)\n    }
     b(0,.22,0,.47,.21,.435,coat)
     b(0,.15,0,.51,.084,.47,cream)
-    if(!style.legacy&&style.hat>0){\n      b(0,.34,0,.48,.11,.44,['#493022','#75452c','#211713','#8e466d'][style.hat%4])\n      if(style.hat%3===0)b(0,.43,0,.27,.12,.25,gold)\n    }else if(hat===0){
+    if(!style.legacy&&style.hat>0){\n      b(0,.34,0,.48,.11,.44,['#493022','#75452c','#211713','#8e466d'][style.hat%4])\n      if(style.hat%3===0)b(0,.43,0,.27,.12,.25,gold)\n    }else if(style.legacy && hat===0){
       b(0,.34,0,.31,.06,.33,coat)
       b(0,.408,0,.115,.115,.12,cream)
-    }else if(hat===1){
+    }else if(style.legacy && hat===1){
       for(const s of [-1,1]){
         b(s*.166,.35,0,.115,.135,.17,coat)
         b(s*.175,.43,0,.075,.05,.12,coat)
