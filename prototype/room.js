@@ -424,18 +424,6 @@ scene.add(fragments)
 const snowHand=group(0,0,0),heldSnow=new T.Mesh(snowGeometry,snowMaterial)
 const palmLayer=group(0,0,0)
 const palm=servingHand(palmLayer,camera)
-let ornament=null
-export function installAnar(module){
-  ornament?.view.clear()
-  ornament=module?{view:module.createAnar(T,scene),peers:new Map(),self:false}:null
-  return ornament
-}
-function drawAnar(dt,still,time){
-  if(!ornament)return
-  ornament.view.draw({dt,still,time,camera,palm,peer:people.peer,photo:photoSession,
-    self:ornament.self,peers:ornament.peers,
-    blocked:packedSnow||releaseTime>0||tea.busy||table.busy||delivery.placing||camera.userData.taxiRide})
-}
 heldSnow.position.y=.083
 snowHand.add(heldSnow)
 snowHand.visible=false
@@ -990,19 +978,14 @@ function photoAllowed(anchor,p){
   // subject (e.g. a seat) is ignored so the camera can move away from it.
   return ![...obstacles,...customBounds].some(([x,z,w,d])=>Math.abs(p.x-x)<w+.08&&Math.abs(p.z-z)<d+.08&&!(Math.abs(anchor.x-x)<w&&Math.abs(anchor.z-z)<d))
 }
-export function beginGroupPhoto(person,privateAnar=false){
+export function beginGroupPhoto(person){
   if(photoSession||!layout||paused()||document.hidden||delivery.placing||camera.userData.taxiRide||table.busy||tea.busy)return null
   const anchor=photoAnchor(),allowed=p=>photoAllowed(anchor,p)
-  let orbit=initialPhotoOrbit(anchor,camera.rotation.y,allowed)
-  if(privateAnar){
-    // A close three-quarter view on the glove side avoids wall hangings.
-    const close=photoOrbit({yaw:camera.rotation.y+Math.PI+1.17,pitch:.27,distance:2})
-    orbit=photoCameraPose(anchor,close,allowed).distance>=1.55?close:photoOrbit(orbit,{distance:2})
-  }
+  const orbit=initialPhotoOrbit(anchor,camera.rotation.y,allowed)
   const pose=photoCameraPose(anchor,orbit,allowed)
   if(pose.distance<1.15)return null
   const avatar=photoAvatar(scene,person)
-  photoSession={privateAnar,avatar,orbit,pose,anchor,offset,homeAt:layout.homeAt,outside:anchor.z>=3.35}
+  photoSession={avatar,orbit,pose,anchor,offset,homeAt:layout.homeAt,outside:anchor.z>=3.35}
   return {...orbit}
 }
 export function changeGroupPhoto(change){
@@ -1024,7 +1007,7 @@ export function captureGroupPhoto(){
     photoJob={resolve,reject,timer}
   })
 }
-function renderGroupPhoto(dt,still,time){
+function renderGroupPhoto(){
   const session=photoSession,anchor=photoAnchor(),avatar=session.avatar
   avatar.root.position.set(anchor.x,anchor.ground,anchor.z)
   avatar.body.rotation.y=camera.rotation.y+Math.PI
@@ -1042,7 +1025,6 @@ function renderGroupPhoto(dt,still,time){
   photoCamera.position.set(pose.x,pose.y,pose.z)
   photoCamera.lookAt(anchor.x,anchor.y,anchor.z)
   photoCamera.updateMatrixWorld()
-  drawAnar(dt,still,time)
   const snowVisible=snowHand.visible
   palmLayer.visible=false
   snowHand.visible=false
@@ -1057,7 +1039,7 @@ function renderGroupPhoto(dt,still,time){
         const context=snapshot.getContext('2d')
         if(!context)throw Error('ساخت تصویر ممکن نشد.')
         context.drawImage(canvas,0,0)
-        snapshot.toBlob(blob=>blob?job.resolve({blob,selfIncluded:true,privateAnar:session.privateAnar}):job.reject(Error('ساخت فایل عکس ناموفق بود.')),'image/png')
+        snapshot.toBlob(blob=>blob?job.resolve({blob,selfIncluded:true}):job.reject(Error('ساخت فایل عکس ناموفق بود.')),'image/png')
       }catch(e){job.reject(e)}
     }
   }finally{snowHand.visible=snowVisible;palmLayer.visible=true}
@@ -1106,9 +1088,8 @@ renderer.setAnimationLoop(now=>{
   weather?.snowBuild(snowStage(),buildState.until-realNow)
   weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow,sun.night)
   clock.value=still?0:ms*.001
-  if(photoSession)renderGroupPhoto(dt,still,ms*.001)
+  if(photoSession)renderGroupPhoto()
   else{
-    drawAnar(dt,still,ms*.001)
     drawWorld(prefs.quality)
     if(!tea.busy&&!table.busy)delivery.overlay(renderer)
   }

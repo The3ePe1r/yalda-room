@@ -1,6 +1,6 @@
 import {mkdirSync,copyFileSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
-for(const file of ['anar','library-books','community','community-building','home-themes','home-layout','home-decor','home-preview','home-editor','release-update','live-connection','pair-actions','photo-orbit','chat-history','mayor','mayor-panel','pwa','voice','tehran','appearance','people','remote-motion','street','city','taxi','controls','effects','feast','house','lighting','magic','models','room','sounds','camp-music','ui','village','winter'].map(f=>f+'.js').concat(['app.webmanifest','index.html','logo.svg','style.css','sw.js','refresh.html','install.html']))copyFileSync(file,'dist/'+file)
+for(const file of ['library-books','community','community-building','home-themes','home-layout','home-decor','home-preview','home-editor','release-update','live-connection','pair-actions','photo-orbit','chat-history','mayor','mayor-panel','pwa','voice','tehran','appearance','people','remote-motion','street','city','taxi','controls','effects','feast','house','lighting','magic','models','room','sounds','camp-music','ui','village','winter'].map(f=>f+'.js').concat(['app.webmanifest','index.html','logo.svg','style.css','sw.js','refresh.html','install.html']))copyFileSync(file,'dist/'+file)
 for(const name of ['core','module'])copyFileSync('node_modules/three/build/three.'+name+'.js','dist/three.'+name+'.js')
 for(const name of ['body','title'])copyFileSync('fonts/'+name+'.woff2','dist/'+(name==='body'?'font':'title')+'.woff2')
 import {readFileSync,writeFileSync} from 'node:fs'

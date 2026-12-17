@@ -350,7 +350,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       else{disposeTag(p.label);discard(p.root);peers.delete(id)}
     }
   }
-  return {tick,update,rebase,peer:id=>peers.get(id)}
+  return {tick,update,rebase}
 }
 
 

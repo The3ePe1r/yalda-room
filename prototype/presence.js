@@ -26,8 +26,6 @@ export function updatePresence(rows,player,input,now){
   const old=active.find(p=>p.actor===actor)
   const taxi=!inHall&&validateTaxi(input.taxi,self,old,now)
   if(taxi){self.taxi=taxi;if(powers?.taxi)self.taxi.mayor=true;delete self.elevation}
-  if(player.anar&&input.anar===true&&!hidden&&!taxi)
-    self.anarAt=old?.anarAt||now
   const reserved=!hidden&&!taxi&&(indoors?claimHomeSofaSeat(input.campSeat,home,x,z,others,old):claimCampSeat(input.campSeat,x,z,others,old,inHall?floor:undefined))
   if(reserved){self.campSeat=reserved.id;self.x=round(reserved.x);self.z=round(reserved.z);self.seated=true;if(indoors)self.yaw=round(reserved.yaw);delete self.elevation}
   else if(input.campSeat!=null)self.seated=false
@@ -75,13 +73,13 @@ export function updatePresence(rows,player,input,now){
         self.signals.push({to:s.to,session:s.session,type:s.type,sdp:s.sdp,...(typeof s.exchange==='string'&&/^[a-f0-9-]{36}$/.test(s.exchange)?{exchange:s.exchange}:{})})
     }
   }
-  const changed=old&&(old.anarAt!==self.anarAt||old.invisible!==self.invisible||old.elevation!==self.elevation||JSON.stringify(old.taxi)!==JSON.stringify(self.taxi)||old.campSeat!==self.campSeat||old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||old.communityFloor!==self.communityFloor||
+  const changed=old&&(old.invisible!==self.invisible||old.elevation!==self.elevation||JSON.stringify(old.taxi)!==JSON.stringify(self.taxi)||old.campSeat!==self.campSeat||old.jump!==self.jump||old.voice!==self.voice||old.voiceMic!==self.voiceMic||old.home!==self.home||old.communityFloor!==self.communityFloor||
     JSON.stringify(old.emote)!==JSON.stringify(self.emote)||
     JSON.stringify(old.snowballs||[])!==JSON.stringify(self.snowballs)||
     JSON.stringify(old.messages)!==JSON.stringify(self.messages)||JSON.stringify(old.signals)!==JSON.stringify(self.signals))
   const save=pair.changed||changed||!old||now-old.at>=6000||['x','z','yaw','seated'].some(k=>self[k]!==old[k])
   const players=visibleOthers.filter(p=>indoors?p.home===home:p.home==null&&p.communityFloor===self.communityFloor&&distance(p)<48)
-    .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({anarAt,signals,voice,voiceMic,pairInvite,pair:gesture,...p})=>{
+    .sort((a,b)=>distance(a)-distance(b)).slice(0,20).map(({signals,voice,voiceMic,pairInvite,pair:gesture,...p})=>{
       const audible=canTalk({voice,voiceMic})&&distance(p)<18&&voice
       return {...p,...(pairInvite?.to===actor&&now-pairInvite.at<10000&&pairNearby(self,p)?{pairInvite}:{}),...(gesture&&now-gesture.at<2800?{pair:{...gesture,remaining:2800-(now-gesture.at)}}:{}),snowballs:indoors?[]:(p.snowballs||[]).filter(s=>now-s.at<7000),emote:p.emote&&now-p.emote.at<6500?{...p.emote,remaining:6500-(now-p.emote.at)}:null,messages:p.messages?.filter(m=>now-m.at<15000),voice:audible||null,voiceMic:!!audible&&voiceMic!==false,
         signal:audible?signals?.find(s=>s.to===actor&&s.session===self.voice):undefined}
