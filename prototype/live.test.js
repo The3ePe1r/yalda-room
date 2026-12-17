@@ -1723,17 +1723,27 @@ test('original wardrobe restores all 45 looks and persists only authenticated se
   run('a','look',{look:30});assert.equal(legacy.avatar,undefined)
   assert.equal(run('a','state').look,30)
 })
-test('restored closet uses original 3D geometry and three original hat choices',async()=>{
+test('expanded identity creator preserves legacy looks and companion encoding',async()=>{
   const {readFileSync}=await import('node:fs')
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
-  const people=read('./people.js'),ui=read('./ui.js')
-  assert.ok(people.includes("['منگوله','گربه‌ای','گوش‌دار']"))
-  assert.ok(people.includes('b(s*.175,.43,0,.075,.05,.12,coat)'))
-  assert.ok(people.includes('b(s*.30,.055,0,.025,.104,.104,gold,0,0,.785)'))
+  const people=read('./people.js'),ui=read('./ui.js'),catalog=read('./identity-catalog.js')
+  assert.ok(people.includes('hairStyles')&&people.includes('accessories'))
   assert.ok(people.includes('new T.WebGLRenderer({alpha:true,antialias:true})'))
+  assert.ok(people.includes('encodeIdentity(Object.fromEntries'))
   assert.ok(ui.includes("api('look',{look})"))
   assert.ok(!ui.includes('avatar-editor'))
-  assert.ok(read('./build-live.js').includes("'appearance'"))
+  assert.ok(read('./build-live.js').includes("'identity-catalog'"))
+  const {validLook,appearance}=await import('./appearance.js')
+  const {encodeIdentity,decodeIdentity,defaultIdentity,radices}=await import('./identity-catalog.js')
+  const old=[0,22,44,100,2799]
+  for(const look of old)assert.equal(validLook(look),true)
+  const style={...defaultIdentity(),body:1,hair:29,hairColor:7,top:24,bottom:19,outerwear:14,shoes:11,hat:14,glasses:9,scarf:11,accessory:19,expression:14,pet:3}
+  const look=encodeIdentity(style)
+  assert.equal(validLook(look),true)
+  assert.deepEqual(decodeIdentity(look),style)
+  assert.equal(appearance({actor:1,look:22}).legacy,true)
+  assert.equal(appearance({actor:1,look}).pet,3)
+  assert(radices.reduce((a,b)=>a*b,1)<Number.MAX_SAFE_INTEGER)
 })
 
 test('remote player snapshots interpolate continuously at irregular arrival intervals',async()=>{
