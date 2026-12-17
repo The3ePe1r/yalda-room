@@ -182,8 +182,7 @@ function identityNeighbor(scene,person,style,preview=false){
     const outer=group(body)
     build(outer,b=>{
       const long=[1,2,6,7,14].includes(style.outerwear)
-      b(0,long?.83:.94,0,.515,long?.85:.58,.39,outerColor)
-      b(0,long?.83:.405:.94,.52,long?.85:.08,.035,outerColor)
+      b(0,long ? .83 : .94,0,.515,long ? .85 : .58,.39,outerColor)
       b(0,1.23,.02,.54,.07,.42,outerColor)
       for(const x of [-.19,.19]){
         b(x,.82,.22,.055,.055,.025,gold)
