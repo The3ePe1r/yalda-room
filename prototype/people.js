@@ -122,7 +122,7 @@ export function localPet(scene,camera,discard,free){
 
 function identityNeighbor(scene,person,style,preview=false){
   const root=group(scene),body=group(root),head=group(body,0,1.42,0)
-  const skin=tones[style.skin]||tones[0]
+  const skin=style.skin||tones[0]
   const friend=companion(root,style.pet,style.scarfColor)
   const bodyScale=style.body===1?1.06:.96
   const topColor=palettes.top[style.top%palettes.top.length]
@@ -545,7 +545,7 @@ export function outfitPicker(person,show,save){
   scene.add(new T.HemisphereLight(0xffe6f4,0x76566b,2))
   const light=new T.DirectionalLight(0xffffff,2);light.position.set(-3,5,4);scene.add(light)
   let model,angle=.38,lastX=null
-  function clear(){if(!model)return;model.removeFromParent();model.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose()}});model=null}
+  function clear(){if(!model)return;model.removeFromParent();model=null}
   function draw(){if(!model)return;model.rotation.y=angle;mirror.render(scene,camera)}
   function preview(){
     clear()
