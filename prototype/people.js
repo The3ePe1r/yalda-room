@@ -1,7 +1,8 @@
 import {taxiPassengerPose} from './city.js'
 import {remotePosition,remoteSnapshot,remoteYaw} from './remote-motion.js'
 import {extraEmotePose} from './street.js'
-import {appearance,coats,tones,validLook,scarves} from './appearance.js'
+import {appearance,coats,tones,validLook,scarves,decodeIdentity,defaultIdentity} from './appearance.js'
+import {encodeIdentity,bodyTypes,hairStyles,hairColors,tops,bottoms,outerwear,shoes,hats,glasses as glassesOptions,scarves as scarfOptions,accessories,expressions,palettes} from './identity-catalog.js'
 import * as T from './three.module.js'
 import {communityGround} from './community.js'
 import {build,group,cream,gold,dark} from './models.js'
@@ -129,7 +130,7 @@ function neighbor(scene,person,preview=false){
     b(0,.615,0,.52,.094,.36,dark)
     b(0,.68,0,.51,.052,.355,gold)
     for(let i=0;i<3;i++)b(0,.78+i*.12,.18,.04,.04,.025,cream,.785)
-    b(0,1.22,0,.54,.145,.42,scarf)
+    b(0,1.22,0,.54,.145,.42,style.legacy?scarf:style.scarfColor)
     b(-.15,1.05,.2,.125,.32,.052,scarf)
     b(-.15,.93,.201,.132,.045,.056,cream)
   })
@@ -149,10 +150,10 @@ function neighbor(scene,person,preview=false){
         b(s*.1+.069*a,.02,.236,.014,.12,.021,frame)
       }
     }
-    b(0,-.074,.2,.078,.018,.018,dark)
+    b(0,-.074,.2,.078,.018,.018,dark)\n    if(!style.legacy){\n      const hc=style.hairColor\n      const h=hairStyles[style.hair]\n      b(0,.225,-.015,.48,.18,.43,hc)\n      if([1,2,3,4,7,8,9,14,17,18,19,20,21,23,24,25,28,29].includes(style.hair))b(0,-.035,-.16,.49,.38,.18,hc)\n      if([1,2,7,8,9,18,19,20,21,23,24,25,29].includes(style.hair))for(const s of [-1,1])b(s*.23,-.035,-.01,.12,.44,.17,hc,0,0,s*.08)\n      if([3,4,18,19,25,28].includes(style.hair))for(let i=-2;i<=2;i++)b(i*.085,.15,-.17,.1,.22,.13,hc,0,0,i*.09)\n      if([10,14,15,16,23].includes(style.hair))b(0,.035,.19,.46,.12,.09,hc)\n    }
     b(0,.22,0,.47,.21,.435,coat)
     b(0,.15,0,.51,.084,.47,cream)
-    if(hat===0){
+    if(!style.legacy&&style.hat>0){\n      b(0,.34,0,.48,.11,.44,['#493022','#75452c','#211713','#8e466d'][style.hat%4])\n      if(style.hat%3===0)b(0,.43,0,.27,.12,.25,gold)\n    }else if(hat===0){
       b(0,.34,0,.31,.06,.33,coat)
       b(0,.408,0,.115,.115,.12,cream)
     }else if(hat===1){
@@ -354,24 +355,20 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
 }
 
 
-// Original closet UI and voxel model from Yaldane-Character.zip.
-// The preview is rendered only on change or drag, not every world frame.
+// Expanded layered character creator. Legacy appearance IDs remain untouched.
 let mirror
 export function outfitPicker(person,show,save){
-  const options=(name,title,items,selected)=>`<fieldset><legend>${title}</legend>${items.map((item,i)=>
-    `<label><input type="radio" name="${name}" value="${i}" ${i===selected?'checked':''} aria-label="${title} ${i+1}"><em ${item.startsWith('#')?'style="background:'+item+'"':''}>${item.startsWith('#')?'':item}</em></label>`
-  ).join('')}</fieldset>`
-  const style=appearance(person)
-  const current=validLook(person.look)?person.look>=100?(person.look-100)%45:person.look:person.actor%5
-  const read=f=>Number(f.get('coat'))+5*Number(f.get('tone'))+15*Number(f.get('hat'))+100+45*Number(f.get('scarf'))+225*Number(f.get('glasses'))+675*Number(f.get('pet'))
-  show('کاراکتر من',`<div id="closet"><div id="mirror"></div><div>
-    ${options('coat','پالتو',coats,current%5)}
-    ${options('tone','رنگ پوست',tones,Math.floor(current/5)%3)}
-    ${options('hat','کلاه',['منگوله','گربه‌ای','گوش‌دار'],Math.floor(current/15))}
-    ${options('scarf','شال',scarves,style.scarf)}
-    ${options('glasses','عینک',['بدون','مشکی','طلایی'],style.glasses)}
-    ${options('pet','همراه',['ندارم','گربه','خرگوش','هاسکی'],style.pet)}
-    </div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
+  const legacy=appearance(person)
+  const current=decodeIdentity(person.look)||{...defaultIdentity(),skin:tones.indexOf(legacy.skin)<0?0:tones.indexOf(legacy.skin),scarf:legacy.scarf+1,glasses:legacy.glasses,hat:legacy.hat,pet:legacy.pet}
+  const fields=[
+    ['body','مدل بدن',bodyTypes],['skin','رنگ پوست',tones],['hair','مدل مو',hairStyles],['hairColor','رنگ مو',hairColors],
+    ['top','بالاتنه',tops],['bottom','پایین‌تنه',bottoms],['outerwear','لباس رویی',outerwear],['shoes','کفش',shoes],
+    ['hat','کلاه',hats],['glasses','عینک',glassesOptions],['scarf','شال و روسری',scarfOptions],
+    ['accessory','اکسسوری',accessories],['expression','حالت چهره',expressions],['pet','همراه', ['بدون همراه','گربه','خرگوش','هاسکی']]
+  ]
+  const controls=fields.map(([name,title,items])=>`<label class="identity-field"><span>${title}</span><select name="${name}">${items.map((item,i)=>`<option value="${i}" ${i===current[name]?'selected':''}>${item}</option>`).join('')}</select></label>`).join('')
+  const read=f=>encodeIdentity(Object.fromEntries(fields.map(([name])=>[name,Number(f.get(name))])))
+  show('اتاق پرو یلدانه',`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-controls">${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
   const box=document.querySelector('#closet')
   if(!box)return
   try{mirror??=new T.WebGLRenderer({alpha:true,antialias:true})}catch{
@@ -380,38 +377,33 @@ export function outfitPicker(person,show,save){
   }
   const canvas=mirror.domElement
   box.firstChild.append(canvas)
-  mirror.setSize(300,440,false)
-  const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.18,-1.18,.1,15)
-  camera.position.set(0,1.48,5)
-  camera.lookAt(0,.95,0)
+  mirror.setPixelRatio(Math.min(devicePixelRatio||1,1.5))
+  mirror.setSize(300,420,false)
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.12,-1.12,.1,15)
+  camera.position.set(0,1.48,5);camera.lookAt(0,.95,0)
+  scene.add(new T.HemisphereLight(0xffe6f4,0x76566b,2))
+  const light=new T.DirectionalLight(0xffffff,2);light.position.set(-3,5,4);scene.add(light)
   let model,angle=.38,lastX=null
-  function clear(){
-    if(!model)return
-    model.removeFromParent()
-    model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
-    model=null
-  }
+  function clear(){if(!model)return;model.removeFromParent();model.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose()}});model=null}
   function draw(){
     if(!model)return
     model.rotation.y=angle
     mirror.render(scene,camera)
   }
-  box.onchange=()=>{
+  function preview(){
     clear()
-    model=neighbor(scene,{actor:person.actor,look:read(new FormData(box.closest('form')))},true).root
+    const form=box.closest('form')
+    const look=read(new FormData(form))
+    model=neighbor(scene,{actor:person.actor,look},true).root
     draw()
   }
-  box.onchange()
+  box.onchange=preview
+  preview()
   canvas.onpointerdown=e=>{lastX=e.clientX;canvas.setPointerCapture(e.pointerId)}
-  canvas.onpointermove=e=>{
-    if(lastX!==null&&canvas.hasPointerCapture(e.pointerId)){angle+=(e.clientX-lastX)*.025;lastX=e.clientX;draw()}
-  }
+  canvas.onpointermove=e=>{if(lastX!==null&&canvas.hasPointerCapture(e.pointerId)){angle+=(e.clientX-lastX)*.018;lastX=e.clientX;draw()}}
   canvas.onpointerup=canvas.onpointercancel=()=>{lastX=null}
   box.closest('dialog').addEventListener('close',()=>{
-    clear()
-    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
-    mirror.renderLists.dispose()
-    canvas.remove()
-    box.remove()
+    clear();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+    mirror.renderLists.dispose();canvas.remove();box.remove()
   },{once:true})
 }
