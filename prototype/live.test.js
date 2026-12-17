@@ -2413,7 +2413,7 @@ test('play cameras respect obstacles, visibility and floors without moving playe
 })
 
 
-test('identity slots replace base garments and empty options render as empty',async()=>{
+test('identity avatars use replacement slots and never inherit legacy headwear or clothes',async()=>{
   const {readFileSync}=await import('node:fs')
   const people=readFileSync(new URL('./people.js',import.meta.url),'utf8')
   const {appearance}=await import('./appearance.js')
@@ -2423,13 +2423,16 @@ test('identity slots replace base garments and empty options render as empty',as
   assert.equal(style.hat,0)
   assert.equal(style.scarf,0)
   assert.equal(style.scarfColor,'#00000000')
-  assert.match(people,/if\(!legacy&&style\.hat>0\)/)
-  assert.match(people,/legacy\?dark:style\.hairColor/)
-  assert.match(people,/const topColor=legacy\?style\.coat:palettes\.top/)
-  assert.match(people,/const bottomColor=legacy\?dark:palettes\.bottom/)
-  assert.match(people,/if\(style\.outerwear>0\)/)
-  assert.match(people,/if\(style\.scarf>0\)/)
-  assert.match(people,/style\.shoes%6/)
-  assert.match(people,/data-group=/)
+  assert.match(people,/function identityNeighbor\\(/)
+  assert.match(people,/return style\\.legacy\\?legacyNeighbor\\(scene,person,preview\\):identityNeighbor/)
+  assert.match(people,/if\\(style\\.hat>0\\)/)
+  assert.match(people,/if\\(style\\.outerwear>0\\)/)
+  assert.match(people,/if\\(style\\.scarf>0\\)/)
+  assert.match(people,/const topGroup=group\\(body\\)/)
+  assert.match(people,/const bottomGroup=group\\(body\\)/)
+  assert.match(people,/const hair=group\\(head\\)/)
+  assert.match(people,/const topColor=palettes\\.top/)
+  assert.match(people,/const bottomColor=palettes\\.bottom/)
   assert.match(people,/identitySearch/)
+  assert.match(people,/if\\(hasScarf\\)/)
 })
