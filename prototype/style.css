@@ -885,3 +885,24 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #settings #viewMode{width:100%;padding:9px 12px;border:1px solid #bc9159;border-radius:12px;background:#28192e;color:#ffe1ad;font:inherit;touch-action:manipulation}
 #social #cycleView{display:inline-flex;gap:4px;justify-content:center;align-items:center;color:#ffdd9e}
 #cycleView span{font-variant-numeric:tabular-nums}
+
+/* Yaldane Identity Update — responsive wardrobe */
+.identity-closet{display:grid;grid-template-columns:minmax(180px,.9fr) minmax(0,1.1fr);gap:14px;align-items:start;direction:rtl}
+.identity-closet #mirror{width:100%;min-width:0;border-radius:26px 26px 12px 12px;background:radial-gradient(ellipse at 50% 30%,#71506b,#24182d 72%);border:1px solid #e8ad6177;overflow:hidden}
+.identity-closet #mirror canvas{display:block;width:100%!important;height:auto!important;aspect-ratio:5/7;cursor:grab;touch-action:pan-y}
+.identity-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:min(65dvh,520px);overflow:auto;padding:2px;scrollbar-color:#b87855 transparent}
+.identity-field{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0!important;color:#ffe1b2;font-size:12px}
+.identity-field select{width:100%;min-width:0;margin:0;padding:8px 7px;border:1px solid #9c684e;border-radius:9px;background:#201827;color:#ffebc9;font:inherit}
+.identity-field select:focus-visible{outline:2px solid #ffd389;outline-offset:1px}
+.identity-hint{grid-column:1/-1;color:#8ed8ca;font-size:11px;margin:4px 0}
+@media(max-width:680px){
+ .identity-closet{grid-template-columns:minmax(112px,.75fr) minmax(0,1.25fr);gap:8px}
+ .identity-controls{grid-template-columns:1fr;max-height:52dvh;gap:5px}
+ .identity-field{font-size:11px}
+ .identity-field select{padding:7px 5px}
+}
+@media(max-height:500px){
+ .identity-closet{grid-template-columns:minmax(115px,.7fr) minmax(0,1.3fr)}
+ .identity-controls{max-height:57dvh}
+ .identity-closet #mirror canvas{max-height:58dvh}
+}
