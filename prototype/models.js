@@ -503,7 +503,7 @@ export function servingHand(scene,camera){
     mesh.setColorAt(index++,c)
   }
   const shift=new T.Vector3(),relative=new T.Quaternion()
-  return (object,lift,grip=0,x=0,size=1)=>{
+  return (object,lift,grip=0,x=0,size=1,slender=false)=>{
     root.visible=lift>.18
     if(!root.visible)return
     const glass=object.userData.action==='tea'
@@ -542,6 +542,17 @@ export function servingHand(scene,camera){
       bone(.102,.003,.026,.067,.021,.072,.052,.045,skin)
       bone(.067,.021,.072,.012,.033,.078,.043,.038,warm)
       bone(.046,.026,.098,.022,.031,.099,.009,.023,tip)
+    }else if(slender){
+      bone(.045,-.061,.026,.043,.027,.008,.069,.078,skin)
+      for(let i=0;i<4;i++){
+        const y=.026-.023*i,z=-y*.58
+        const reach=.022*close
+        bone(.042,y,z-.025,-reach,y,z-.03,.025,.023,skin)
+        bone(-reach,y,z-.03,-reach-.012,y,z+.01,.023,.022,warm)
+        bone(-reach-.012,y,z+.01,.004,y,z+.03,.022,.021,warm)
+      }
+      bone(.06,-.03,.051,.041,.013,.043,.045,.04,skin)
+      bone(.041,.013,.043,.004,.03,.021,.036,.035,warm)
     }else{
       bone(.04,-.026,-.058,.04,-.025,.057,.118,.065,skin)
       for(let i=0;i<4;i++){

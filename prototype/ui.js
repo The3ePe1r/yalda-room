@@ -1,7 +1,7 @@
 import {TRACKS,createCampMusic} from './camp-music.js'
 import {campWalkable,EMOTES} from './street.js'
 import {youtubeId} from './mayor.js'
-import {townNow,changeCompanion,snowStage,setBuildState} from './room.js'
+import {installAnar,townNow,changeCompanion,snowStage,setBuildState} from './room.js'
 import {outfitPicker} from './people.js'
 import {appearance} from './appearance.js'
 import {voiceRoom} from "./voice.js"
@@ -262,6 +262,7 @@ $('#wardrobe').onclick=()=>{
 }
 
 $('#leaveVisit').onclick=()=>{if(state&&state.home!==state.actor){$('#start').click();note('از در خانه بیرون برو.')}}
+let anar=null,anarMenu=null
 function bag(){
   show('کیف','<div id="inventory"></div>',null,null,'inventory')
   const list=$('#inventory')
@@ -288,6 +289,7 @@ function bag(){
     list.append(el)
     return actions
   }
+  if(anar)anarMenu(card,choice)
   if(held){
     const actions=card('هدیه در دست','هدیه را روی طاقچه بگذار یا برگردان.')
     choice(actions,'گذاشتن روی طاقچه',()=>use(near()==='left'?'left':'shelf'))
@@ -746,6 +748,7 @@ async function use(kind){
     if(!r.collected)return note('اول بسته رو از صندوق کنار در بگیر')
     if(!r.opened && kind==='gift')return openGift(r)
     if(busy)return note('در حال ثبت هدیه…')
+    if(anar)anar.self=false
     play('pick');active=r.id;held=true;delivery.carry(r.id);inventory();note('به یکی از دو طاقچه نزدیک شو و روش بزن')
   }
   if(kind==='shelf'||kind==='left'){
@@ -1099,6 +1102,7 @@ if(hosted){
   const seenSnow=new Set()
   const snowButton=$('#snowball')
   function packSnow(value){
+    if(value&&anar)anar.self=false
     packed=value
     setPackedSnow(value)
     snowButton.setAttribute('aria-pressed',String(value))
@@ -1166,13 +1170,52 @@ if(hosted){
     endGroupPhoto();photoShutter.disabled=false
     if(relock)lock()
   }
-  function photo(){
+  let generation=0,expiry
+  function revokeAnar(){
+    generation++
+    clearTimeout(expiry)
+    if(anar){
+      anar=installAnar(null)
+      document.querySelector('#anarCard')?.remove()
+    }
+  }
+  async function receiveAnar(rows){
+    if(!Array.isArray(rows))return revokeAnar()
+    const ticket=++generation
+    clearTimeout(expiry)
+    expiry=setTimeout(revokeAnar,12000)
+    if(!anar){
+      const module=await import('./anar.js')
+      if(ticket!==generation||!state||document.hidden)return
+      anar=installAnar(module)
+      anarMenu=(card,choice)=>{
+        const actions=card('چوبِ شب‌انار','یادگار خصوصی · حباب‌های نور')
+        const box=actions.parentElement
+        box.id='anarCard'
+        box.style.background='linear-gradient(125deg,#47162f,#791933)'
+        box.style.borderColor='#d7a55c'
+        box.insertAdjacentHTML('afterbegin',module.wrapper)
+        choice(actions,anar.self?'کنار گذاشتن':'در دست گرفتن',()=>{
+          if(!anar)return
+          if(held||packed)return note('اول دستت را خالی کن.')
+          anar.self=!anar.self
+          presence()
+        })
+        choice(actions,'دوربین خصوصی',()=>{if(anar)photo(true)})
+      }
+    }
+    const now=performance.now()
+    anar.peers=new Map(rows.map(p=>[p.actor,now-p.age]))
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)revokeAnar()})
+  document.addEventListener('quiet',()=>{if(!state)revokeAnar()})
+  function photo(privateAnar=false){
     if(!photoMode.hidden||!state||paused()||delivery.placing)return
-    const orbit=beginGroupPhoto(state)
+    const orbit=beginGroupPhoto(state,privateAnar)
     if(!orbit){note('برای عکس گرفتن در جای بازتری بایست و از تاکسی پیاده شو.');return}
     photoGeneration++;photoMode.hidden=false;document.body.classList.add('group-photo')
     unlockForUI();photoZoom.value=orbit.distance;photoShutter.disabled=false
-    $('#photoStatus').textContent='زاویهٔ دوربین را تنظیم کن و شاتر را بزن.'
+    $('#photoStatus').textContent=privateAnar?'عکس خصوصی · فقط روی دستگاهت ذخیره می‌شود.':'زاویهٔ دوربین را تنظیم کن و شاتر را بزن.'
     photoView.focus({preventScroll:true})
   }
   function adjustPhoto(change){
@@ -1215,8 +1258,9 @@ if(hosted){
       const captured=await captureGroupPhoto()
       if(generation!==photoGeneration||photoMode.hidden)return
       const url=URL.createObjectURL(captured.blob)
-      show('عکس یادگاری','<div id="photoPreview"></div><div class="photo-result-actions"><a id="photoDownload" class="primary" download="yaldane-group.png">ذخیرهٔ عکس PNG</a><button type="button" id="photoRetake">بازگشت به دوربین</button></div>','',null,'photo')
+      show(captured.privateAnar?'عکس خصوصی':'عکس یادگاری','<div id="photoPreview"></div><div class="photo-result-actions"><a id="photoDownload" class="primary" download="yaldane-group.png">ذخیرهٔ عکس PNG</a><button type="button" id="photoRetake">بازگشت به دوربین</button></div>','',null,'photo')
       const image=document.createElement('img');image.src=url;image.alt='عکس ثبت‌شده در کوچهٔ انار';$('#photoPreview').append(image);$('#photoDownload').href=url
+      if(captured.privateAnar)$('#photoDownload').download='yaldane-private.png'
       $('#photoRetake').onclick=()=>dialog.close()
       dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
       $('#photoStatus').textContent='عکس ثبت شد. می‌توانی دوباره عکس بگیری.'
@@ -1254,6 +1298,7 @@ if(hosted){
       clearPair()
       packSnow(false)
       scope=current
+      anar?.peers.clear()
       showNeighbors([])
       updateComposer()
       if(chatPanel.open)renderHistory(true)
@@ -1314,6 +1359,7 @@ if(hosted){
     if(invisible)voice.stop()
     else if(location)voice.listen()
     const packet=location?{...location,...voice.data(),chat:sent?.text||'',...(sent?{chatId:sent.id}:{}),jump:outdoors&&jump,...(sentEmote?{emote:sentEmote.kind}:{}),...(sentSnow?{snowball:sentSnow}:{}),...(sentPair?{[sentPair.type]:sentPair.data}:{})}:{leave:true}
+    if(location&&anar?.self)packet.anar=true
     jump=false
     try{
       const data=await api('presence',packet)
@@ -1339,6 +1385,7 @@ if(hosted){
       if(sentPair&&pendingPair===sentPair&&data.pairAck?.id===sentPair.data.id){pendingPair=null;note(data.pairAck.ok?(sentPair.type==='pairInvite'?'درخواست ارسال شد.':data.pairAck.accepted?'درخواست پذیرفته شد.':'درخواست رد شد.'):'درخواست معتبر نیست یا دوستت از محدوده خارج شده.')}
       updatePairUI(data)
       showNeighbors(data.players,data.taxis||[])
+      if(!document.hidden)receiveAnar(data.anar).catch(revokeAnar)
       voice.update(state.actor,data.players)
       if(outdoors)for(const player of data.players)for(const shot of player.snowballs||[]){
         const key=player.actor+'-'+shot.id
@@ -1355,6 +1402,7 @@ if(hosted){
         if(rememberMessage({actor:player.actor,name:player.name,scope:current,id:m.id,at:m.at,text:m.text}))line(player.name,m.text)
       }
     }catch(err){
+      if(err.status===403)revokeAnar()
       if(!navigator.onLine)transport?.offline();else transport?.reconnecting()
       if(sent&&chat===sent){
         if(err.status===403||err.status===409||Date.now()-sent.started>12000)abandonChat('ارسال تأیید نشد؛ متن پیام محفوظ است.')

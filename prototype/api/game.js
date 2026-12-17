@@ -227,7 +227,13 @@ export const strongETag=etag=>etag.replace(/^W\//,'')
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const isConflict=error=>['BlobPreconditionFailedError','BlobAlreadyExistsError'].includes(error?.name)||
   /already exists|precondition failed|etag mismatch/i.test(error?.message||'')
-export function createHandler({read=get,write=put,wait=delay}={}){
+// Pins are scoped to production. Never ship account records or bearer hashes.
+export function hasAnar(account,pins=process.env.ANAR_ACCOUNT_PINS){
+  if(!account?.personal||![101,111].includes(account.actor)||!pins)return false
+  const pin=createHash('sha256').update('anar-v1:'+account.actor+':'+account.hash).digest('hex')
+  return pins.split(',').includes(pin)
+}
+export function createHandler({read=get,write=put,wait=delay,pins=process.env.ANAR_ACCOUNT_PINS}={}){
   return async function handle(req,res){
     res.setHeader('Cache-Control','private, no-store')
     const token=req.headers.authorization
@@ -277,7 +283,7 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       const blocked=playerBlock(player,Date.now())
       if(blocked)return res.status(403).json(blocked)
       // Derived exclusively from authenticated account and persisted settings.
-      player={actor:player.actor,name:player.name, ...(isMayor(player)?{mayor:true,powers:normalizePowers(player.townSettings?.powers)}:{})}
+      player={actor:player.actor,name:player.name,anar:hasAnar(player,pins), ...(isMayor(player)?{mayor:true,powers:normalizePowers(player.townSettings?.powers)}:{})}
       const account=accountsWorld.find(p=>p.hash===hash)
       player.pairAllowed=new Set(accountsWorld.filter(p=>p.personal&&!prohibitedName(p.name)&&!playerBlock(p,Date.now())&&(input.home==null||p.actor===input.home||p.visitingHome===input.home)).map(p=>p.actor))
       if(input.home!=null){
@@ -328,6 +334,13 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       if(player){
         const allowedNames=new Map(accountsWorld.filter(p=>!prohibitedName(p.name)&&!playerBlock(p,now)).map(p=>[p.actor,p]))
         result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)&&!p.invisible).map(p=>({...p,name:allowedNames.get(p.actor).name,look:validLook(allowedNames.get(p.actor).look)?allowedNames.get(p.actor).look:p.actor%5,mayor:isMayor(allowedNames.get(p.actor))}))
+        // Join only after room, visibility and moderation filtering. Public
+        // players, chat, taxi and directory responses never carry the field.
+        if(player.anar&&!input.leave){
+          const visible=new Set(result.data.players.map(p=>p.actor))
+          result.data.anar=nearby.rows.filter(p=>p.anarAt&&visible.has(p.actor)&&hasAnar(allowedNames.get(p.actor),pins))
+            .map(p=>({actor:p.actor,age:Math.max(0,now-p.anarAt)}))
+        }
         result.data.taxis=result.data.taxis.filter(t=>allowedNames.has(t.actor)).map(t=>({...t,mayor:isMayor(allowedNames.get(t.actor))&&t.mayor===true}))
       }
       if(result.save){
