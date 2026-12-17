@@ -202,11 +202,11 @@ function neighbor(scene,person,preview=false){
   })
   build(head,b=>{
     b(0,.025,0,.43,.39,.39,skin)
-    b(0,.08,-.075,.46,.39,.31,dark)
+    b(0,.08,-.075,.46,.39,.31,legacy?dark:style.hairColor)
     for(const side of [-1,1]){
       b(side*.099,.018,.2,.044,.055,.022,dark)
       b(side*.15,-.025,.2,.059,.028,.018,'#dc795e')
-      b(side*.22,.027,.02,.055,.145,.31,dark)
+      b(side*.22,.027,.02,.055,.145,.31,legacy?dark:style.hairColor)
     }
     // Eyes, mouth and brows.
     for(const side of [-1,1]){
