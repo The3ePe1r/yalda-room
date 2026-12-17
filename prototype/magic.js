@@ -78,7 +78,7 @@ export function heavens(scene){
   }
 }
 
-export function mail(scene,camera,canvas){
+export function mail(scene,camera,canvas,view=()=>camera){
   const boxes=new Map(), slots=[],ray=new T.Raycaster()
   let side=0,held,hover,ready=false,focus=false,selection=0,previous,armed=false,privateVisible=true
   const handScene=new T.Scene(),handCamera=new T.PerspectiveCamera(54,1,.01,4)
@@ -142,7 +142,7 @@ export function mail(scene,camera,canvas){
   }
   function aim(x,y){
     if(!privateVisible)return null
-    ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
+    ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},focus?camera:view())
     if(focus){
       const hit=ray.intersectObjects(slots.slice(side,side+12),false)[0]
       if(hit)selection=slots.indexOf(hit.object)
@@ -155,7 +155,7 @@ export function mail(scene,camera,canvas){
         if(ray.ray.distanceToPoint(letter.position)>1.41)continue
         const v=ray.ray.direction
         if(v.z>=0)continue
-        const pt=ray.ray.at((-2.94-camera.position.z)/v.z,new T.Vector3())
+        const pt=ray.ray.at((-2.94-ray.ray.origin.z)/v.z,new T.Vector3())
         if(Math.abs(pt.x)<.98 && pt.y>.75 && pt.y<2.67){hover=entry;return letter.userData.action}
       }
     }
@@ -234,6 +234,6 @@ export function mail(scene,camera,canvas){
     handCamera.aspect=camera.aspect;handCamera.updateProjectionMatrix()
     renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCamera);renderer.autoClear=true
   }
-  return {update,carry,placeMode,aim,animate,overlay,get placing(){return focus},get slot(){return selection},
+  return {update,carry,placeMode,aim,animate,overlay,get carrying(){return !!held},get placing(){return focus},get slot(){return selection},
     move:n=>selection=side+(selection+n+12)%12,occupied}
 }

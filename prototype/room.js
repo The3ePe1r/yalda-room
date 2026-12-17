@@ -3,7 +3,7 @@ import {mist} from './effects.js'
 import {ticker,tehranSun} from './tehran.js'
 import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,COMMUNITY_TEA,communityGround,communityRoomAt,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
 import {crowd,photoAvatar,localPet} from './people.js'
-import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
+import {observerView,playView,photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
 import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
 import {details,paint,teaTime} from './winter.js'
@@ -323,7 +323,13 @@ function discard(root){
 }
 const otherTaxis=remoteTaxis(scene,camera,()=>offset,discard)
 const companion=localPet(scene,camera,discard,free)
-export function changeCompanion(person){companion.change(person)}
+let localStyle,playerModel
+export function changeCompanion(person){
+  companion.change(person)
+  if(localStyle?.look===person.look&&localStyle?.actor===person.actor)return
+  localStyle={actor:person.actor,look:person.look}
+  if(playerModel){discard(playerModel.root);playerModel=null}
+}
 const people=crowd(scene,camera,discard,(actor,id)=>otherTaxis.pose(actor,id),()=>offset)
 export function outsidePosition(){
   const {x,z}=camera.position
@@ -752,7 +758,7 @@ build(door,b=>{
     for(const y of [.5,1.22,1.94])jewel(b,.18+i*.36,y,s*.102,.148,i%2?blue:dark)
   }
 })
-export const delivery=mail(scene,camera,canvas)
+export const delivery=mail(scene,camera,canvas,()=>activeView)
 const sky=heavens(scene)
 let doorOpen=false,windowOpen=true
 export function setMayorState(data){
@@ -791,7 +797,7 @@ export function update(data){
   const previousRoom=layout?.homeAt
   neighborhood(data)
   setBuildState(data.snowman)
-  companion.change(data)
+  changeCompanion(data)
   applyHomeDecor(data)
   if(wasOpen&&!doorOpen&&previousRoom===layout.homeAt&&!seated()){
     const retreat=retreatFromClosedDoor(camera.position.x,camera.position.z)
@@ -819,8 +825,9 @@ function hit(x,y,expected){
     if(action&&(!expected||action.split(':')[0]===expected))canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
     return
   }
-  ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
+  ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},activeView)
   for(const h of ray.intersectObjects(scene.children)){
+    if(activeView!==camera)h.distance=camera.position.distanceTo(h.point)
     if(!h.object.visible || h.object.parent.visible===false || h.object.parent.parent?.visible===false)continue
     for(let o=h.object;o;o=o.parent){
       if(o.userData.action){
@@ -976,7 +983,8 @@ function photoAllowed(anchor,p){
   else if(Math.abs(p.x)>4.02||p.z< -2.05||p.z>3.1)return false
   // Do not orbit through walls/furniture. An obstacle already containing the
   // subject (e.g. a seat) is ignored so the camera can move away from it.
-  return ![...obstacles,...customBounds].some(([x,z,w,d])=>Math.abs(p.x-x)<w+.08&&Math.abs(p.z-z)<d+.08&&!(Math.abs(anchor.x-x)<w&&Math.abs(anchor.z-z)<d))
+  const blocks=([x,z,w,d])=>Math.abs(p.x-x)<w+.08&&Math.abs(p.z-z)<d+.08&&!(Math.abs(anchor.x-x)<w&&Math.abs(anchor.z-z)<d)
+  return !obstacles.some(blocks)&&!customBounds.some(blocks)
 }
 export function beginGroupPhoto(person){
   if(photoSession||!layout||paused()||document.hidden||delivery.placing||camera.userData.taxiRide||table.busy||tea.busy)return null
@@ -1047,6 +1055,58 @@ function renderGroupPhoto(){
 let last=0
 let elapsed=0,painted=false
 window.addEventListener("resize",()=>painted=false)
+const playCamera=new T.PerspectiveCamera(64,1,camera.near,camera.far)
+let activeView=camera,observerId,viewDistance=0,lastMode=0
+const previousPlayer=new T.Vector3(),aimPoint=new T.Vector3()
+function renderPlayerView(dt,still){
+  const mode=prefs.view
+  if(!localStyle||!layout||!(mode===2||mode===3)||camera.userData.taxiRide||delivery.placing||delivery.carrying||packedSnow||releaseTime>0||table.busy||tea.busy){
+    viewDistance=lastMode=0;observerId=null
+    return false
+  }
+  const anchor=photoAnchor(),yaw=camera.rotation.y
+  const insideHall=communityInterior(anchor.x+offset,anchor.z)
+  const allowed=p=>photoAllowed(anchor,p)&&communityInterior(p.x+offset,p.z)===insideHall
+  const other=mode===2&&observerView(anchor,people.visiblePeers(),communityLevel,observerId,allowed)
+  const pose=other||playView(anchor,yaw,camera.rotation.x,mode,allowed)
+  const observer=pose.observer
+  if(pose.distance<1.12){viewDistance=lastMode=0;observerId=null;return false}
+  const reset=lastMode!==mode||observerId!==observer?.actor
+  observerId=observer?.actor
+  lastMode=mode
+  if(!playerModel){
+    playerModel=photoAvatar(scene,localStyle)
+    playerModel.root.traverse(o=>{o.raycast=()=>{}})
+    if(playerModel.friend)playerModel.friend.pet.visible=false
+  }
+  const model=playerModel,sit=seated(),pos=camera.position
+  const gap=Math.hypot(pos.x-previousPlayer.x,pos.z-previousPlayer.z)
+  previousPlayer.copy(pos)
+  const stride=still||sit||reset||gap>.9?0:Math.min(1,gap/Math.max(.001,dt)/3)
+  model.phase+=stride*dt*10
+  model.root.position.set(anchor.x,anchor.ground,anchor.z)
+  model.body.rotation.y=yaw+Math.PI
+  model.body.position.y=sit?-.15:0
+  model.head.rotation.x=-camera.rotation.x*.48
+  for(const {limb,arm,s} of model.limbs)limb.rotation.x=sit?(arm?-.31:-1.35):s*(arm?1:-1)*.52*stride*Math.sin(model.phase)
+  if(playCamera.aspect!==camera.aspect){playCamera.aspect=camera.aspect;playCamera.updateProjectionMatrix()}
+  // Pull in instantly at a wall, then ease back when the path clears.
+  viewDistance=reset||still||observer?pose.distance:Math.min(pose.distance,T.MathUtils.damp(viewDistance,pose.distance,9,dt))
+  aimPoint.set(anchor.x,anchor.y,anchor.z)
+  playCamera.position.set(pose.x,pose.y,pose.z).sub(aimPoint).multiplyScalar(viewDistance/pose.distance).add(aimPoint)
+  if(mode===3)aimPoint.y+=Math.min(.33,viewDistance*.11)
+  playCamera.lookAt(aimPoint)
+  playCamera.updateMatrixWorld()
+  activeView=playCamera
+  model.root.visible=true
+  if(observer)observer.root.visible=false
+  try{drawWorld(prefs.quality,playCamera)}
+  finally{
+    model.root.visible=false
+    if(observer)observer.root.visible=true
+  }
+  return true
+}
 renderer.setAnimationLoop(now=>{
   const dt=Math.max(0,Math.min(.12,(now-last)/1000)),still=!prefs.motion
   last=now
@@ -1088,8 +1148,9 @@ renderer.setAnimationLoop(now=>{
   weather?.snowBuild(snowStage(),buildState.until-realNow)
   weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow,sun.night)
   clock.value=still?0:ms*.001
+  activeView=camera
   if(photoSession)renderGroupPhoto()
-  else{
+  else if(!renderPlayerView(dt,still)){
     drawWorld(prefs.quality)
     if(!tea.busy&&!table.busy)delivery.overlay(renderer)
   }

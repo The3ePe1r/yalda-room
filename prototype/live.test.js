@@ -2386,3 +2386,18 @@ test('Tehran daylight follows the seasons and fades continuously into night',asy
     assert.ok(Math.abs(s.day-next.day)<.04&&Math.abs(s.night-next.night)<.04)
   }
 })
+test('play cameras respect obstacles, visibility and floors without moving players',async()=>{
+  const {observerView,playView}=await import('./photo-orbit.js')
+  const anchor=Object.freeze({x:0,y:1.24,z:8})
+  const peer=(actor,x)=>({actor,root:{visible:true,position:{x,y:0,z:8}}})
+  const a=peer(101,2),b=peer(102,-2.3),clear=()=>true
+  assert.equal(observerView(anchor,[a,b],0,null,clear).observer,a)
+  assert.equal(observerView(anchor,[a,b],0,b.actor,clear).observer,b)
+  assert.equal(observerView(anchor,[a,b],0,null,p=>p.x<1).observer,b)
+  a.root.visible=false;b.communityFloor=1
+  assert.equal(observerView(anchor,[a,b],0,null,clear),null)
+  assert.equal(observerView(anchor,[a],0,null,clear),null)
+  assert.ok(playView(anchor,0,0,2,clear).z<8)
+  assert.ok(playView(anchor,0,0,3,clear).z>8)
+  assert.ok(playView(anchor,0,0,3,p=>p.z<9).z<9)
+})

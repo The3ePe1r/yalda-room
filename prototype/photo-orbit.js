@@ -23,3 +23,30 @@ export function initialPhotoOrbit(anchor,yaw,allowed){
   }
   return best
 }
+
+// A second-person view uses only already-visible avatars in this scene.
+// Keep the current observer until another is clearly closer to avoid flicker.
+export function observerView(anchor,peers,floor,current,allowed){
+  let best=null,score=Infinity
+  for(const p of peers){
+    if(!p.root.visible||p.taxi||(p.communityFloor??0)!==floor)continue
+    const {x,y,z}=p.root.position,eye=y+(p.seated?1.26:1.55)
+    const dx=x-anchor.x,dy=eye-anchor.y,dz=z-anchor.z
+    const distance=Math.hypot(dx,dy,dz)
+    const rank=distance-(p.actor===current ? .75 : 0)
+    if(distance<1.45||distance>6||rank>=score||Math.abs(dy)>1.6)continue
+    let clear=true
+    const steps=Math.ceil(distance/.14)
+    for(let i=1;i<=steps;i++){
+      const t=i/steps
+      if(!allowed({x:anchor.x+t*dx,y:anchor.y+t*dy,z:anchor.z+t*dz})){clear=false;break}
+    }
+    if(clear){best={x,y:eye,z,distance,observer:p};score=rank}
+  }
+  return best
+}
+export function playView(anchor,yaw,pitch,mode,allowed){
+  const front=mode===2
+  const orbit={yaw:yaw+(front?Math.PI:0),pitch:front ? .13 : clamp(.19-pitch,-.15,.84),distance:front?2.75:3.25}
+  return photoCameraPose(anchor,orbit,allowed)
+}

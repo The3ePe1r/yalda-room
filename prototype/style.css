@@ -882,3 +882,6 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #screening button,#gameDialog[data-panel="cinema"] details button{min-height:34px;margin:6px 3px;padding:4px 12px;width:auto}
 #gameDialog[data-panel="cinema"] summary{cursor:pointer;color:#ffd196}
 #gameDialog[data-panel="cinema"] input{width:100%;margin:6px auto}
+#settings #viewMode{width:100%;padding:9px 12px;border:1px solid #bc9159;border-radius:12px;background:#28192e;color:#ffe1ad;font:inherit;touch-action:manipulation}
+#social #cycleView{display:inline-flex;gap:4px;justify-content:center;align-items:center;color:#ffdd9e}
+#cycleView span{font-variant-numeric:tabular-nums}
