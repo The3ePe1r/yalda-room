@@ -906,3 +906,54 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
  .identity-controls{max-height:57dvh}
  .identity-closet #mirror canvas{max-height:58dvh}
 }
+
+
+/* Identity closet: isolate its preview canvas from the game's full-screen world canvas. */
+#gameDialog[data-panel="wardrobe"]{
+  width:min(760px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#gameDialog[data-panel="wardrobe"] #gameForm{
+  min-width:0;
+  padding:clamp(10px,2.2vw,20px);
+}
+#gameDialog[data-panel="wardrobe"] #gameDialogContent{min-width:0;max-width:100%}
+.identity-closet{min-width:0;width:100%;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:stretch}
+.identity-closet #mirror{position:relative;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden}
+.identity-closet #mirror canvas{
+  position:relative!important;
+  inset:auto!important;
+  display:block;
+  width:100%!important;
+  max-width:100%;
+  height:auto!important;
+  max-height:58dvh;
+  aspect-ratio:5/7;
+  touch-action:pan-y;
+}
+.identity-controls{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(58dvh,480px)}
+.identity-field{min-width:0}
+.identity-field select{max-width:100%;font-size:clamp(11px,1.6vw,13px)}
+#gameDialog[data-panel="wardrobe"] .dialog-actions{display:flex;gap:8px}
+#gameDialog[data-panel="wardrobe"] .dialog-actions button{min-width:0;flex:1}
+@media(max-width:680px) and (orientation:portrait){
+  #gameDialog[data-panel="wardrobe"]{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+  #gameDialog[data-panel="wardrobe"] #gameForm{padding:10px}
+  .identity-closet{grid-template-columns:minmax(0,1fr);gap:8px}
+  .identity-closet #mirror{max-height:30dvh}
+  .identity-closet #mirror canvas{width:auto!important;height:30dvh!important;max-height:30dvh;max-width:100%;aspect-ratio:5/7}
+  .identity-controls{grid-template-columns:repeat(2,minmax(0,1fr));max-height:34dvh;overflow:auto}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #gameDialog[data-panel="wardrobe"]{width:calc(100vw - 16px);max-height:calc(100dvh - 12px)}
+  #gameDialog[data-panel="wardrobe"] #gameForm{padding:8px 12px}
+  #gameDialog[data-panel="wardrobe"] h2{font-size:clamp(18px,4vh,24px);margin-bottom:6px}
+  .identity-closet{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
+  .identity-closet #mirror canvas{width:auto!important;height:48dvh!important;max-height:48dvh;max-width:100%;aspect-ratio:5/7}
+  .identity-controls{grid-template-columns:repeat(2,minmax(0,1fr));max-height:48dvh;gap:4px}
+  .identity-field{font-size:10px}
+  .identity-field select{padding:5px;font-size:10px}
+}
