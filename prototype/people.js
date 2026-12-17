@@ -157,13 +157,25 @@ function neighbor(scene,person,preview=false){
       if(style.expression===6||style.expression===12)for(const s of [-1,1])b(s*.1,.09,.207,.13,.025,.02,dark)
       if(style.expression===8)b(.105,.075,.22,.07,.022,.018,cream)
       if(style.expression===9)b(0,-.11,.22,.09,.025,.018,'#a33d4b')
-    }\n    if(!style.legacy){\n      const hc=style.hairColor\n      const h=hairStyles[style.hair]\n      b(0,.225,-.015,.48,.18,.43,hc)\n      if([1,2,3,4,7,8,9,14,17,18,19,20,21,23,24,25,28,29].includes(style.hair))b(0,-.035,-.16,.49,.38,.18,hc)\n      if([1,2,7,8,9,18,19,20,21,23,24,25,29].includes(style.hair))for(const s of [-1,1])b(s*.23,-.035,-.01,.12,.44,.17,hc,0,0,s*.08)\n      if([3,4,18,19,25,28].includes(style.hair))for(let i=-2;i<=2;i++)b(i*.085,.15,-.17,.1,.22,.13,hc,0,0,i*.09)\n      if([0,5,6,12,13,16,17,22,26,27].includes(style.hair))b(0,.035,-.14,.47,.3,.16,hc)
+    }
+    if(!style.legacy){
+      const hc=style.hairColor
+      const h=hairStyles[style.hair]
+      b(0,.225,-.015,.48,.18,.43,hc)
+      if([1,2,3,4,7,8,9,14,17,18,19,20,21,23,24,25,28,29].includes(style.hair))b(0,-.035,-.16,.49,.38,.18,hc)
+      if([1,2,7,8,9,18,19,20,21,23,24,25,29].includes(style.hair))for(const s of [-1,1])b(s*.23,-.035,-.01,.12,.44,.17,hc,0,0,s*.08)
+      if([3,4,18,19,25,28].includes(style.hair))for(let i=-2;i<=2;i++)b(i*.085,.15,-.17,.1,.22,.13,hc,0,0,i*.09)
+      if([0,5,6,12,13,16,17,22,26,27].includes(style.hair))b(0,.035,-.14,.47,.3,.16,hc)
       if([1,2,7,8,9,18,19,20,21,23,24,25,29].includes(style.hair))for(let i=0;i<5;i++)b((i-2)*.085,-.12,-.17,.085,.42+(style.hair%3)*.06,.14,hc,0,0,(i-2)*.05)
       if([10,14,15,16,23].includes(style.hair))b(0,.035,.19,.46,.12,.09,hc)
-      if(style.hair===7||style.hair===9)for(const s of [-1,1])b(s*.14,-.27,.05,.09,.28,.11,hc)\n    }
+      if(style.hair===7||style.hair===9)for(const s of [-1,1])b(s*.14,-.27,.05,.09,.28,.11,hc)
+    }
     b(0,.22,0,.47,.21,.435,coat)
     b(0,.15,0,.51,.084,.47,cream)
-    if(!style.legacy&&style.hat>0){\n      b(0,.34,0,.48,.11,.44,['#493022','#75452c','#211713','#8e466d'][style.hat%4])\n      if(style.hat%3===0)b(0,.43,0,.27,.12,.25,gold)\n    }else if(style.legacy && hat===0){
+    if(!style.legacy&&style.hat>0){
+      b(0,.34,0,.48,.11,.44,['#493022','#75452c','#211713','#8e466d'][style.hat%4])
+      if(style.hat%3===0)b(0,.43,0,.27,.12,.25,gold)
+    }else if(style.legacy && hat===0){
       b(0,.34,0,.31,.06,.33,coat)
       b(0,.408,0,.115,.115,.12,cream)
     }else if(style.legacy && hat===1){
