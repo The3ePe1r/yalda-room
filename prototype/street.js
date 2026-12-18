@@ -10,6 +10,14 @@ export function campWalkable(x,z){
 export function cinemaWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&x>=-31.4&&x<=-8.6&&z>=11.9&&z<=37.5
 }
+// Raised seating tiers are physical ground levels; the centre aisle follows
+// the same stair profile so every row can be reached on foot.
+export function cinemaGround(x,z){
+  if(!cinemaWalkable(x,z))return 0
+  if(z<16.0)return Math.max(0,Math.min(1.08,Math.round((z-14.2)/.3)*.18))
+  const row=Math.max(0,Math.min(6,Math.round((z-17.2)/2.3)))
+  return (6-row)*.18
+}
 export function outdoorWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(
     z>=3.35&&z<=(Math.abs(x-20)<9.36?19.39:12.24)||cinemaWalkable(x,z)||campWalkable(x,z)||communityArea(x,z))
