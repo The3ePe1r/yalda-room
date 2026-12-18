@@ -18,8 +18,8 @@ export function cinemaGround(x,z){
   if(local<16)return Math.max(0,Math.min(1.08,Math.round((local-14.2)/.3)*.18))
   if(local<17.2)return 1.08
   if(local>31)return 0
-  const step=Math.max(0,Math.min(5,Math.floor((local-17.2)/2.3)))
-  return Math.max(0,1.08-(step+.5)*.18)
+  const row=Math.max(0,Math.min(6,Math.round((local-17.2)/2.3)))
+  return (6-row)*.18
 }
 export function outdoorWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(
