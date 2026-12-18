@@ -506,6 +506,25 @@ export function outfitPicker(person,show,save){
   control('واگرد',()=>{if(undo.length){redo.push(last);apply(last=undo.pop())}})
   control('تکرار',()=>{if(redo.length){undo.push(last);apply(last=redo.pop())}})
   control('نمای صورت / تمام‌قد',()=>{camera.zoom=camera.zoom===1?1.8:1;camera.lookAt(0,camera.zoom===1?.95:1.45,0);camera.updateProjectionMatrix();draw()})
+  const search=document.createElement('input')
+  search.placeholder='جست‌وجوی لباس و مدل';search.type='search';tools.append(search)
+  search.oninput=()=>{
+    const query=search.value.trim()
+    for(const field of box.querySelectorAll('fieldset')){
+      let count=0
+      for(const label of field.querySelectorAll('label')){
+        const matches=(field.querySelector('legend').textContent+' '+label.textContent).includes(query)
+        label.style.display=matches?'':'none'
+        if(matches)count++
+      }
+      field.hidden=!count
+    }
+  }
+  control('ظاهر تصادفی',()=>{
+    undo.push(last);redo.length=0
+    const randomParts=Object.fromEntries(Object.entries(wardrobe).map(([k,v])=>[k,Math.floor(Math.random()*v.length)]))
+    apply(last=encodeIdentity(classicRead(new FormData(form)),randomParts))
+  })
   const slots=document.createElement('select'),title=document.createElement('input')
   title.maxLength=32;title.placeholder='نام ست';slots.setAttribute('aria-label','ست‌های این دستگاه')
   tools.append(slots,title)

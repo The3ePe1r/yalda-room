@@ -742,7 +742,7 @@ body.photo #ownDoorButton,body.placing #ownDoorButton,body:has(#menu:not([hidden
 #closet fieldset{margin:0;padding:3px;border:0;text-align:right}
 #closet legend{color:#ffd799}
 #closet label{display:inline-block;width:auto;position:relative;margin:3px}
-#closet input{position:absolute;opacity:0;inset:0;height:100%;margin:0;cursor:pointer;width:100%}
+#closet input[type=radio]{position:absolute;opacity:0;inset:0;height:100%;margin:0;cursor:pointer;width:100%}
 #closet em{display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border-radius:12px;background:#1a1025;font:13px body;box-shadow:inset 0 0 0 1px #ffffff42}
 #closet input:checked+em{outline:2px solid #ffd389;outline-offset:1px;color:#ffdd96}
 #closet input:focus-visible+em{outline:3px solid white}
