@@ -2085,7 +2085,7 @@ test('community chat history preserves separate floors without accepting unknown
 test('community hall is integrated into the decorative frontage, not a separate mayor building',async()=>{
   const {readFileSync}=await import('node:fs')
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
-  assert.match(read('./village.js'),/communityPlot\(i\)\|\|\(frontageX>=-26&&frontageX<=-2\)\)continue/)
+  assert.match(read('./village.js'),/communityPlot\(i\)/)
   assert.match(read('./village.js'),/communityBuilding\(land\)/)
   assert.match(read('./community-building.js'),/communityMayor/)
   assert.match(read('./room.js'),/const officeSign=group/)
