@@ -36,3 +36,10 @@ for(const name of ['index.html','install.html']){
 writeFileSync('dist/sw.js',readFileSync('dist/sw.js','utf8').replace('__YALDANE_BUILD__',revision))
 writeFileSync('dist/release.json',JSON.stringify({revision,edition:'mayor-panel',commit:process.env.VERCEL_GIT_COMMIT_SHA||null}))
 if(!readFileSync('dist/index.html','utf8').includes('/ui.js?v='+revision)||!readFileSync('dist/ui.js','utf8').includes('./room.js?v='+revision))throw Error('Versioned module graph was not built')
+
+if(process.env.VERCEL_ENV){
+  const {get}=await import('./alley-storage.mjs')
+  const row=await get('village-v1.json')
+  if(!row||!Array.isArray(await new Response(row.stream).json()))throw new Error('Supabase game-state read verification failed')
+  console.log('Supabase game-state read verification passed')
+}
