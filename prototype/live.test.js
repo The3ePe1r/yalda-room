@@ -2372,7 +2372,7 @@ test('cinema validates URLs, shares one timeline and allows only the mayor to ch
   const {youtubeId}=await import('./mayor.js')
   const {outdoorWalkable}=await import('./street.js')
   for(let z=9;z<24;z+=.1)assert.ok(outdoorWalkable(-20,z))
-  assert.equal(outdoorWalkable(-14,21),false)
+  assert.equal(outdoorWalkable(-7,21),false)
   const world=[],now=123000,run=(h,a,d={},ms=0)=>change(world,h,a,d,false,now+ms)?.data
   run('a','join',{name:'سپهر'});run('b','join',{name:'بهار'})
   const id='aa_bb-12345',cmd={command:'cinema',url:'https://youtu.be/'+id,requestId:crypto.randomUUID()}
