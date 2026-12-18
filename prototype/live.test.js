@@ -2367,3 +2367,17 @@ test('cinema validates URLs, shares one timeline and allows only the mayor to ch
   run('a','mayorCommand',{...cmd,stop:true,requestId:crypto.randomUUID()},70000)
   assert.equal(run('b','state',{},71000).town.cinema,undefined)
 })
+
+test('long taxi rides scale speed so the trip finishes within about 35 seconds and remote prediction matches',async()=>{
+  const {makeTaxiTrip,taxiTripAction,advanceTaxiTrip,taxiRoute,taxiSpeed,remoteTaxiPose}=await import('./city.js')
+  const route=taxiRoute(0,700)
+  assert.ok(taxiSpeed('riding',route.length)>=route.length/35)
+  let trip=makeTaxiTrip(0,0,700)
+  trip=taxiTripAction(trip,'board')
+  for(let i=0;i<4;i++)trip=advanceTaxiTrip(trip,.25)
+  for(let i=0;i<140&&trip.phase==='riding';i++)trip=advanceTaxiTrip(trip,.25)
+  assert.equal(trip.phase,'arrived')
+  assert.ok(trip.elapsed<=.25)
+  const remote=remoteTaxiPose({x:0,z:0,yaw:0,phase:'riding',side:1,direction:1,startX:0,endX:700,routeLength:route.length,elapsed:0},1)
+  assert.ok(remote.x>=route.length/35-0.1)
+})
