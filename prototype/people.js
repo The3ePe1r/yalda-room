@@ -499,66 +499,64 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
 }
 
 
-// Expanded layered character creator. Legacy appearance IDs remain untouched.
+// Original closet UI and voxel model from Yaldane-Character.zip.
+// The preview is rendered only on change or drag, not every world frame.
 let mirror
 export function outfitPicker(person,show,save){
-  const legacy=appearance(person)
-  const current=decodeIdentity(person.look)||{...defaultIdentity(),skin:tones.indexOf(legacy.skin)<0?0:tones.indexOf(legacy.skin),scarf:legacy.scarf+1,glasses:legacy.glasses,hat:legacy.hat,pet:legacy.pet}
-  const fields=[
-    ['body','مدل بدن',bodyTypes],['skin','رنگ پوست',tones],['hair','مدل مو',hairStyles],['hairColor','رنگ مو',hairColors],
-    ['top','بالاتنه',tops],['bottom','پایین‌تنه',bottoms],['outerwear','لباس رویی',outerwear],['shoes','کفش',shoes],
-    ['hat','کلاه',hats],['glasses','عینک',glassesOptions],['scarf','شال و روسری',scarfOptions],
-    ['accessory','اکسسوری',accessories],['expression','حالت چهره',expressions],['pet','همراه',['بدون همراه','گربه','خرگوش','هاسکی']]
-  ]
-  const controls=fields.map(([name,title,items],index)=>`<fieldset class="identity-option-group" data-group="${name}" ${index?'hidden':''}><legend>${title}</legend><div class="identity-options">${items.map((item,i)=>`<label class="identity-option"><input type="radio" name="${name}" value="${i}" ${i===current[name]?'checked':''}><em>${item}</em></label>`).join('')}</div></fieldset>`).join('')
-  const tabs=fields.map(([name,title],i)=>`<button type="button" class="identity-tab ${i===0?'active':''}" data-tab="${name}">${title}</button>`).join('')
-  const read=f=>encodeIdentity(Object.fromEntries(fields.map(([name])=>[name,Number(f.get(name)??current[name]??0)])))
-  show('کاراکتر من',`<div id="closet" class="identity-closet"><div id="mirror" aria-label="پیش‌نمایش سه‌بعدی کاراکتر"></div><div class="identity-editor"><input id="identitySearch" type="search" placeholder="جست‌وجو در گزینه‌ها…"><nav class="identity-tabs" aria-label="دسته‌بندی‌های شخصی‌سازی">${tabs}</nav><div class="identity-controls">${controls}<p class="identity-hint">برای دیدن جزئیات، کاراکتر را با انگشت یا ماوس بچرخان.</p></div></div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
+  const options=(name,title,items,selected)=>`<fieldset><legend>${title}</legend>${items.map((item,i)=>
+    `<label><input type="radio" name="${name}" value="${i}" ${i===selected?'checked':''} aria-label="${title} ${i+1}"><em ${item.startsWith('#')?'style="background:'+item+'"':''}>${item.startsWith('#')?'':item}</em></label>`
+  ).join('')}</fieldset>`
+  const style=appearance(person)
+  const current=validLook(person.look)?person.look>=100?(person.look-100)%45:person.look:person.actor%5
+  const read=f=>Number(f.get('coat'))+5*Number(f.get('tone'))+15*Number(f.get('hat'))+100+45*Number(f.get('scarf'))+225*Number(f.get('glasses'))+675*Number(f.get('pet'))
+  show('کاراکتر من',`<div id="closet"><div id="mirror"></div><div>
+    ${options('coat','پالتو',coats,current%5)}
+    ${options('tone','رنگ پوست',tones,Math.floor(current/5)%3)}
+    ${options('hat','کلاه',['منگوله','گربه‌ای','گوش‌دار'],Math.floor(current/15))}
+    ${options('scarf','شال',scarves,style.scarf)}
+    ${options('glasses','عینک',['بدون','مشکی','طلایی'],style.glasses)}
+    ${options('pet','همراه',['ندارم','گربه','خرگوش','هاسکی'],style.pet)}
+    </div></div>`,'ذخیرهٔ ظاهر',f=>save(read(f)),'wardrobe')
   const box=document.querySelector('#closet')
   if(!box)return
-  const form=box.closest('form'),groups=[...box.querySelectorAll('[data-group]')],tabButtons=[...box.querySelectorAll('[data-tab]')]
-  function activate(name){
-    groups.forEach(g=>g.hidden=g.dataset.group!==name)
-    tabButtons.forEach(b=>b.classList.toggle('active',b.dataset.tab===name))
-  }
-  tabButtons.forEach(b=>b.addEventListener('click',()=>activate(b.dataset.tab)))
-  const search=box.querySelector('#identitySearch')
-  search.addEventListener('input',()=>{
-    const q=search.value.trim().toLocaleLowerCase()
-    if(!q){box.querySelectorAll('.identity-option').forEach(o=>o.hidden=false);activate(tabButtons.find(b=>b.classList.contains('active'))?.dataset.tab||'body');return}
-    const matches=groups.map(g=>({g,items:[...g.querySelectorAll('.identity-option')].filter(o=>o.textContent.toLocaleLowerCase().includes(q))})).filter(x=>x.items.length)
-    groups.forEach(g=>g.hidden=true)
-    tabButtons.forEach(b=>b.classList.remove('active'))
-    matches.forEach(({g,items})=>{g.hidden=false;g.querySelectorAll('.identity-option').forEach(o=>o.hidden=!items.includes(o))})
-  })
   try{mirror??=new T.WebGLRenderer({alpha:true,antialias:true})}catch{
     box.firstChild.textContent='پیش‌نمایش سه‌بعدی روی این دستگاه در دسترس نیست.'
     return
   }
   const canvas=mirror.domElement
   box.firstChild.append(canvas)
-  mirror.setPixelRatio(Math.min(devicePixelRatio||1,1.5))
-  mirror.setSize(300,420,false)
+  mirror.setSize(300,440,false)
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.18,-1.18,.1,15)
-  camera.position.set(0,1.48,5);camera.lookAt(0,.95,0)
-  scene.add(new T.HemisphereLight(0xffe6f4,0x76566b,2))
-  const light=new T.DirectionalLight(0xffffff,2);light.position.set(-3,5,4);scene.add(light)
+  camera.position.set(0,1.48,5)
+  camera.lookAt(0,.95,0)
   let model,angle=.38,lastX=null
-  function clear(){if(!model)return;model.removeFromParent();model=null}
-  function draw(){if(!model)return;model.rotation.y=angle;mirror.render(scene,camera)}
-  function preview(){
+  function clear(){
+    if(!model)return
+    model.removeFromParent()
+    model.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
+    model=null
+  }
+  function draw(){
+    if(!model)return
+    model.rotation.y=angle
+    mirror.render(scene,camera)
+  }
+  box.onchange=()=>{
     clear()
-    const values=Object.fromEntries(fields.map(([name])=>[name,Number(new FormData(form).get(name)??current[name]??0)]))
-    model=neighbor(scene,{actor:person.actor,look:encodeIdentity(values)},true).root
+    model=neighbor(scene,{actor:person.actor,look:read(new FormData(box.closest('form')))},true).root
     draw()
   }
-  box.onchange=preview
-  preview()
+  box.onchange()
   canvas.onpointerdown=e=>{lastX=e.clientX;canvas.setPointerCapture(e.pointerId)}
-  canvas.onpointermove=e=>{if(lastX!==null&&canvas.hasPointerCapture(e.pointerId)){angle+=(e.clientX-lastX)*.025;lastX=e.clientX;draw()}}
+  canvas.onpointermove=e=>{
+    if(lastX!==null&&canvas.hasPointerCapture(e.pointerId)){angle+=(e.clientX-lastX)*.025;lastX=e.clientX;draw()}
+  }
   canvas.onpointerup=canvas.onpointercancel=()=>{lastX=null}
   box.closest('dialog').addEventListener('close',()=>{
-    clear();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
-    mirror.renderLists.dispose();canvas.remove();box.remove()
+    clear()
+    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+    mirror.renderLists.dispose()
+    canvas.remove()
+    box.remove()
   },{once:true})
 }
