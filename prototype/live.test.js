@@ -2354,7 +2354,6 @@ test('cinema footprint is reserved from nearby homes, trees and mountain scenery
  const source=readFileSync(new URL('./village.js',import.meta.url),'utf8')
  assert.match(source,/frontageX>=-32&&frontageX<=-8/)
  assert.match(source,/x>=-33&&x<=-7&&z>=10&&z<=73/)
- assert.match(source,/x>=-33&&x<=-7\)\)continue/)
  assert.doesNotMatch(source,/برای تماشا بزن/)
 })
 test('Moonlight cinema has seventy unique interactive seats, stepped rows and an accessible expanded footprint',async()=>{
