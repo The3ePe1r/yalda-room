@@ -2373,6 +2373,7 @@ test('long taxi rides scale speed so the trip finishes within about 35 seconds a
   const route=taxiRoute(0,700)
   assert.ok(taxiSpeed('riding',route.length)>=route.length/35)
   let trip=makeTaxiTrip(0,0,700)
+  trip=advanceTaxiTrip(trip,.1)
   trip=taxiTripAction(trip,'board')
   for(let i=0;i<4;i++)trip=advanceTaxiTrip(trip,.25)
   for(let i=0;i<140&&trip.phase==='riding';i++)trip=advanceTaxiTrip(trip,.25)
