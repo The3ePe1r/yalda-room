@@ -2365,7 +2365,7 @@ test('Moonlight cinema has seventy unique interactive seats, stepped rows and an
  assert.ok(cinemaWalkable(-20,36.8))
  assert.ok(cinemaGround(-20,17.2)>cinemaGround(-20,31))
  assert.equal(cinemaWalkable(-20,38),false)
- assert.ok(CINEMA_SEATS.every(s=>s.yaw===0))
+ assert.ok(CINEMA_SEATS.every(s=>s.yaw===Math.PI))
 })
 
 test('cinema validates URLs, shares one timeline and allows only the mayor to change it',async()=>{
