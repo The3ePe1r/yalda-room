@@ -2361,10 +2361,14 @@ test('Moonlight cinema has seventy unique interactive seats, stepped rows and an
    assert.ok(cinemaWalkable(s.x,s.z))
    assert.equal(s.floor,undefined)
  }
- assert.ok(cinemaWalkable(-20,12.5))
- assert.ok(cinemaWalkable(-20,36.8))
+ assert.ok(cinemaWalkable(-20,46.5))
+ assert.ok(cinemaWalkable(-20,70.8))
  assert.ok(cinemaGround(-20,17.2)>cinemaGround(-20,31))
  assert.equal(cinemaWalkable(-20,38),false)
+ assert.equal(cinemaWalkable(-20,72),false)
+ assert.equal(cinemaWalkable(-40,58),false)
+ assert.ok(cinemaGround(-20,51.2)>cinemaGround(-20,65))
+ assert.equal(cinemaGround(-20,58),cinemaGround(-20,58.1))
  assert.ok(CINEMA_SEATS.every(s=>s.yaw===Math.PI))
 })
 
