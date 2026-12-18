@@ -1,4 +1,4 @@
-import {taxiPassengerPose} from './city.js'
+import {taxiPassengerPose,campSeat} from './city.js'
 import {remotePosition,remoteSnapshot,remoteYaw} from './remote-motion.js'
 import {extraEmotePose} from './street.js'
 import {appearance,coats,tones,validLook,scarves} from './appearance.js'
@@ -229,7 +229,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       p.jump=info.jump
       p.angle=info.yaw+Math.PI
       if(fresh)p.body.rotation.y=p.angle
-      p.seated=info.seated
+      p.seated=info.seated;p.campSeat=info.campSeat??null
       p.actor=info.actor;p.taxi=info.taxi??null
       if(info.pair&&p.pair?.id!==info.pair.id){p.pair=info.pair;p.pairUntil=now+Math.max(0,info.pair.remaining)}
       else if(!info.pair){p.pair=null;p.pairUntil=0}
@@ -256,7 +256,9 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       if(passenger)root.position.set(passenger.x-offset,0,passenger.z)
       else root.position.set(x,root.position.y,pos.z)
       p.air=Math.max(0,(p.air||0)-dt)
-      root.position.y=passenger?0:communityGround(pos.x,pos.z,p.communityFloor)+(p.seated&&p.communityFloor!=null ? .18 : 0)+(p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air))
+      const seat=p.campSeat?campSeat(p.campSeat):null
+      const ground=seat?.zone==='cinema'?seat.elevation:communityGround(pos.x,pos.z,p.communityFloor)
+      root.position.y=passenger?0:ground+(p.seated&&(p.communityFloor!=null||seat?.zone==='cinema')?.18:0)+(p.seated?0:(p.elevation||0)+6*p.air*(.66-p.air))
       const dist=root.position.distanceTo(camera.position)
       const close=Math.hypot(root.position.x-camera.position.x,root.position.z-camera.position.z)<.32
       root.visible=!close&&(p.home==null?camera.position.z>=3.35:camera.position.z<3.35)
