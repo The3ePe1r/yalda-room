@@ -799,6 +799,7 @@ export function mayorTeleport(x,z){
   return true
 }
 export function update(data){
+  identityPerson=data
   painted=false
   const wasOpen=doorOpen
   doorOpen=!!data.doorOpen
@@ -834,7 +835,7 @@ function hit(x,y,expected){
     if(action&&(!expected||action.split(':')[0]===expected))canvas.dispatchEvent(new CustomEvent('use',{detail:action}))
     return
   }
-  ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
+  ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},viewActive?photoCamera:camera)
   for(const h of ray.intersectObjects(scene.children)){
     if(!h.object.visible || h.object.parent.visible===false || h.object.parent.parent?.visible===false)continue
     for(let o=h.object;o;o=o.parent){
@@ -1007,6 +1008,34 @@ function tickFootprints(){
   footprintMesh.count=footprintMarks.length;footprintMesh.instanceMatrix.needsUpdate=true
 }
 const photoCamera=new T.PerspectiveCamera(60,1,.04,80)
+let identityPerson,viewMode=0,selfModel,selfLook,viewActive=false
+const viewButton=document.querySelector('#viewMode')
+viewButton.onclick=()=>{viewMode=(viewMode+1)%3;viewButton.textContent=['اول‌شخص','سوم‌شخص','روبه‌رو'][viewMode]}
+function renderPlayerView(now,still){
+  viewActive=false
+  if(selfModel)selfModel.root.visible=false
+  if(!viewMode||!identityPerson||delivery.placing||seated()||table.busy||tea.busy)return camera
+  const a=photoAnchor(),yaw=camera.rotation.y+(viewMode===2?Math.PI:0)
+  let distance=.25
+  while(distance<3.1&&photoAllowed(a,{x:a.x+Math.sin(yaw)*distance,y:a.y+.18*distance,z:a.z+Math.cos(yaw)*distance}))distance+=.16
+  if(distance<.95)return camera
+  if(!selfModel||selfLook!==identityPerson.look){
+    if(selfModel)discard(selfModel.root)
+    selfModel=photoAvatar(scene,identityPerson)
+    selfLook=identityPerson.look
+  }
+  selfModel.root.visible=!camera.userData.mayorPowers?.invisible
+  selfModel.root.position.set(a.x,a.ground,a.z)
+  selfModel.body.rotation.y=camera.rotation.y+Math.PI
+  const stride=still?0:Math.min(1,Math.hypot(a.x-(selfModel.lastX??a.x),a.z-(selfModel.lastZ??a.z))*15)
+  selfModel.lastX=a.x;selfModel.lastZ=a.z
+  for(const {limb,arm,s} of selfModel.limbs)limb.rotation.x=s*(arm?1:-1)*stride*.5*Math.sin(now*.009)
+  photoCamera.aspect=camera.aspect;photoCamera.updateProjectionMatrix()
+  photoCamera.position.set(a.x+Math.sin(yaw)*(distance-.16),a.y+.18*distance,a.z+Math.cos(yaw)*(distance-.16))
+  photoCamera.lookAt(a.x,a.y,a.z);photoCamera.updateMatrixWorld()
+  viewActive=true
+  return photoCamera
+}
 let photoSession=null,photoJob=null
 function photoAnchor(){
   const p=camera.position,seat=seated(),ground=seat?(camera.userData.seat?.campSeat?.startsWith('community-')?communityFloorHeight(communityLevel)+.18:0):Math.max(0,p.y-1.59)
@@ -1133,9 +1162,10 @@ renderer.setAnimationLoop(now=>{
   weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow,sun.night)
   clock.value=still?0:ms*.001
   handItems.tick(dt,!!photoSession||tea.busy||table.busy||delivery.placing||packedSnow,still)
-  if(photoSession)renderGroupPhoto()
+  viewButton.hidden=paused()||!identityPerson||!!photoSession
+  if(photoSession){if(selfModel)selfModel.root.visible=false;renderGroupPhoto()}
   else{
-    drawWorld(prefs.quality)
+    drawWorld(prefs.quality,renderPlayerView(ms,still))
     if(!tea.busy&&!table.busy)delivery.overlay(renderer)
   }
 })

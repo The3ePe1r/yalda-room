@@ -940,3 +940,7 @@ body:has(#chatPanel[open]) #feed{display:none}
 .movie-admin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #79535b;padding-block:12px}
 .movie-admin small,.movie-admin input{flex-basis:100%;max-width:100%;min-width:0}
 .movie-admin button{min-height:44px}
+
+#viewMode{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);z-index:4;min-height:36px;max-width:24vw}
+
+.wardrobe-tools{display:flex;flex-wrap:wrap;gap:5px}.wardrobe-tools>*{max-width:100%}#closet fieldset{flex-wrap:wrap;min-width:0}
