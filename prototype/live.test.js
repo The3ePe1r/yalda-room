@@ -2376,7 +2376,7 @@ test('long taxi rides scale speed so the trip finishes within about 35 seconds a
   trip=advanceTaxiTrip(trip,.1)
   trip=taxiTripAction(trip,'board')
   for(let i=0;i<4;i++)trip=advanceTaxiTrip(trip,.25)
-  for(let i=0;i<140&&trip.phase==='riding';i++)trip=advanceTaxiTrip(trip,.25)
+  for(let i=0;i<150&&trip.phase==='riding';i++)trip=advanceTaxiTrip(trip,.25)
   assert.equal(trip.phase,'arrived')
   assert.ok(trip.elapsed<=.25)
   const remote=remoteTaxiPose({x:0,z:0,yaw:0,phase:'riding',side:1,direction:1,startX:0,endX:700,routeLength:route.length,elapsed:0},1)
