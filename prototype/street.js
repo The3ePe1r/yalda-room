@@ -8,7 +8,7 @@ export function campWalkable(x,z){
     x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ)
 }
 export function cinemaWalkable(x,z){
-  return Number.isFinite(x)&&Number.isFinite(z)&&z>=12&&z<=24.28&&Math.abs(x+20)<=(z<14?1.64:4.29)
+  return Number.isFinite(x)&&Number.isFinite(z)&&x>=-31.4&&x<=-8.6&&z>=11.9&&z<=37.5
 }
 export function outdoorWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(
