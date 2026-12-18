@@ -547,8 +547,13 @@ export function outfitPicker(person,show,save){
     clear()
     model=neighbor(scene,{actor:person.actor,look:read(new FormData(box.closest('form')))},true).root
     // Instanced voxel parts must be uploaded and have bounds before the preview render.
+    // The world material uses scene-space lighting uniforms and a custom shader.
+    // A wardrobe preview has no world lighting pipeline, so use an unlit material
+    // while retaining each voxel's per-instance color.
+    const previewMaterial=new T.MeshBasicMaterial({vertexColors:true})
     model.traverse(object=>{
       if(!object.isInstancedMesh)return
+      object.material=previewMaterial
       object.instanceMatrix.needsUpdate=true
       if(object.instanceColor)object.instanceColor.needsUpdate=true
       object.computeBoundingSphere()
