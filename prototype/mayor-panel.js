@@ -29,7 +29,7 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
     <label class="mayor-field">هدیهٔ شهرداری<select id="mpGift"></select></label><button type="button" id="mpSendGift">ارسال هدیه</button><p class="mayor-muted">هیچ حساب، خانه یا نامه‌ای با این ابزار حذف نمی‌شه.</p>
   </section>
   <section data-page="town" hidden><h3>ادارهٔ کوچه</h3>
-    <label class="mayor-field">اعلان عمومی (تا ۲۴ ساعت)<textarea id="mpNotice" maxlength="180" rows="2" placeholder="خبر تازه برای همسایه‌ها…"></textarea></label>
+    <label class="mayor-field">اعلان عمومی (تا ۲۴ ساعت، حداکثر ۱۰۰۰ نویسه)<textarea id="mpNotice" maxlength="1000" rows="5" placeholder="خبر تازه برای همسایه‌ها…"></textarea></label>
     <div class="mayor-actions"><button type="button" class="primary" id="mpAnnounce">انتشار اعلان</button><button type="button" id="mpClearNotice">برداشتن اعلان</button></div>
     <label class="mayor-field">بارش برف<select id="mpWeather"><option value="off">بدون بارش</option><option value="light">ملایم</option><option value="normal">عادی</option><option value="heavy">سنگین</option></select></label><button type="button" id="mpWeatherApply">تغییر آب‌وهوا</button>
     <p class="mayor-muted">ساعت و روشنایی کوچه با زمان واقعی تهران هماهنگ‌اند.</p>

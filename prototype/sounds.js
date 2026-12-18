@@ -54,6 +54,16 @@ export function renderCue(name){
   }
   function bubble(t,f,v){strike(t,f,v,.086,f*2.7);rustle(t,.048,v)}
   switch(name){
+    case 'packOpen':rustle(0,.19,.16,900,5200);knock(.145,344,.067);break
+    case 'pullStick':rustle(0,.48,.12,1800,6800,.11);break
+    case 'flipCap':ring(0,1930,.079);strike(.025,780,.06);break
+    case 'flint':crackle(0,7,.074,.115,2250);strike(.04,1140,.06);break
+    case 'ignite':rustle(0,.58,.21,180,1580,.047);break
+    case 'flameOff':rustle(0,.13,.115,250,2400);break
+    case 'inhale':rustle(0,1.14,.135,950,5000,.32);crackle(.31,6,.49,.032,2400);break
+    case 'ashFall':rustle(0,.135,.056,1700,6900);break
+    case 'snuff':rustle(0,.42,.15,750,4500);crackle(.02,6,.18,.045,1430);break
+    case 'rustleButt':rustle(0,.25,.085,350,2700);break
     case 'taxiEngine': {
       layer(0,.86,.075,.05,.6,(t,u)=>Math.sin(2*Math.PI*(58*t+5*t*t))+.32*Math.sin(2*Math.PI*117*t))
       rustle(.01,.84,.13,80,480,.045)

@@ -1,3 +1,5 @@
+import {changeFridge,emptyFridge} from './pantry.js'
+import {canSmoke,kit,changeKit} from './smoking.js'
 import { DatabaseSync } from 'node:sqlite'
 import {validHomeTheme} from './home-themes.js'
 import { createServer } from 'node:http'
@@ -8,10 +10,12 @@ import { createInterface } from 'node:readline'
 export const release = Date.parse('2026-12-21T18:00:00+03:30')
 
 const assets = {
+  '/pantry.js':'pantry.js',
   '/':'index.html', '/library-books.js':'library-books.js', '/community.js':'community.js', '/community-building.js':'community-building.js', '/home-themes.js':'home-themes.js', '/home-layout.js':'home-layout.js', '/home-decor.js':'home-decor.js', '/home-preview.js':'home-preview.js', '/home-editor.js':'home-editor.js', '/room.js':'room.js', '/ui.js':'ui.js', '/chat-history.js':'chat-history.js', '/mayor-panel.js':'mayor-panel.js',
   '/app.webmanifest':'app.webmanifest',
   '/logo.svg':'logo.svg',
   '/tehran.js':'tehran.js',
+  '/smoking.js':'smoking.js','/smoking-view.js':'smoking-view.js',
   '/people.js':'people.js',
   '/street.js':'street.js',
   '/sounds.js':'sounds.js','/camp-music.js':'camp-music.js','/city.js':'city.js','/taxi.js':'taxi.js',
@@ -45,6 +49,8 @@ export function instance(file, now) {
     CREATE TABLE IF NOT EXISTS visit_grants(
       host INTEGER NOT NULL, visitor INTEGER NOT NULL, expires_at INTEGER NOT NULL,
       PRIMARY KEY(host,visitor));
+    CREATE TABLE IF NOT EXISTS fridge(owner INTEGER PRIMARY KEY,data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS smoking(owner INTEGER PRIMARY KEY, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS door_state(owner INTEGER PRIMARY KEY, is_open INTEGER NOT NULL DEFAULT 0);
     COMMIT`)
   const homes={17:'ترمه',42:'آرش'}
@@ -65,6 +71,32 @@ export function instance(file, now) {
       if(input.stage===snowman.stage&&snowman.stage<3)snowman={stage:snowman.stage+1,until:now()+1800000}
       return {snowman}
     }
+    const readFridge=()=>JSON.parse(db.prepare('SELECT data FROM fridge WHERE owner=?').get(actor)?.data??'null')??emptyFridge()
+    if(action==='groceries'){
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        const fridge=changeFridge(readFridge(),input)
+        if(fridge)db.prepare('INSERT OR REPLACE INTO fridge VALUES(?,?)').run(actor,JSON.stringify(fridge))
+        db.exec('COMMIT')
+        return fridge?{fridge}:undefined
+      }catch(error){db.exec('ROLLBACK');throw error}
+    }
+    const readKit=()=>kit(JSON.parse(db.prepare('SELECT data FROM smoking WHERE owner=?').get(actor)?.data??'null'))
+    if(action==='smoke'){
+      if(!canSmoke(actor))return
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        const time=Date.now(),next=changeKit(readKit(),input,time)
+        if(next)db.prepare('INSERT OR REPLACE INTO smoking VALUES(?,?)').run(actor,JSON.stringify(next))
+        db.exec('COMMIT')
+        return next?{smoking:{...next,now:time}}:undefined
+      }catch(error){db.exec('ROLLBACK');throw error}
+    }
+    if(action==='recall'&&!ready&&typeof input.id==='string'&&(input.recipient===null||Number.isSafeInteger(input.recipient))){
+      const removed=db.prepare(`DELETE FROM deliveries WHERE sender=? AND id=? AND collected=0 AND opened=0 AND seen=0
+        AND ((posted=0 AND ? IS NULL) OR (posted=1 AND recipient=?))`).run(actor,input.id,input.recipient,input.recipient)
+      return removed.changes?{ok:true}:undefined
+    }
     if(action==='state'){
       const home=input.home==null?actor:input.home
       if(!Number.isSafeInteger(home)||!homes[home])return
@@ -74,9 +106,10 @@ export function instance(file, now) {
         else if(visiting.get(actor)!==home)return
       }
       const themes=Object.fromEntries(db.prepare('SELECT * FROM themes').all().map(row=>[row.owner,row.theme]))
+      const outgoing=ready?[]:db.prepare('SELECT id,recipient,gift FROM deliveries WHERE sender=? AND posted=1 AND collected=0 AND opened=0 AND seen=0').all(actor)
       const sent=db.prepare('SELECT DISTINCT recipient FROM deliveries WHERE sender=? AND posted=1 ORDER BY recipient').all(actor).map(row=>row.recipient)
       const doors=Object.fromEntries(Object.keys(homes).map(id=>[id,!!db.prepare('SELECT is_open FROM door_state WHERE owner=?').get(Number(id))?.is_open]))
-      return {snowman,actor,home,homeName:homes[home],homes,themes,ready,sent,mine,inbox,received:inbox[0],doors,doorOpen}
+      return {fridge:readFridge(),...(canSmoke(actor)?{smoking:{...readKit(),now:Date.now()}}:{}),snowman,actor,home,homeName:homes[home],homes,themes,ready,sent,outgoing,mine,inbox,received:inbox[0],doors,doorOpen}
     }
     if(action==='doorState'&&typeof input.open==='boolean'){
       db.prepare('INSERT INTO door_state(owner,is_open) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET is_open=excluded.is_open').run(actor,Number(input.open))

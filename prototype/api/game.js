@@ -1,10 +1,13 @@
+import {changeFridge,emptyFridge} from '../pantry.js'
+import {canSmoke,kit,changeKit,publicKit} from '../smoking.js'
 import {updatePresence} from '../presence.js'
 import {validHomeTheme} from '../home-themes.js'
 import {readLayout,saveLayout} from '../home-layout.js'
 import {validLook} from '../appearance.js'
 import {get,put} from '@vercel/blob'
+import {createPrivateKey,sign} from 'node:crypto'
 import {createHash,randomUUID} from 'node:crypto'
-import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
+import {movieId,movieLimit,isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
 
 const key='village-v1.json'
 const release=Date.parse('2026-12-21T18:00:00+03:30')
@@ -131,6 +134,19 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
     if(!saved)return undefined
     return result(saved,!saved.error)
   }
+  if(action==='groceries'){
+    const fridge=changeFridge(player.fridge,input)
+    if(!fridge)return
+    player.fridge=fridge
+    return result({fridge})
+  }
+  if(action==='smoke'){
+    if(!canSmoke(actor))return
+    const next=changeKit(player.smoking,input,now)
+    if(!next)return
+    player.smoking=next
+    return result({smoking:{...next,now}})
+  }
   if(action==='doorHeartbeat'){
     const renewed=player.doorOpen&&input.visible===true
     if(renewed)player.doorUntil=now+doorLeaseMs
@@ -165,13 +181,21 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
         .filter(i=>i.opened&&i.collected&&Number.isInteger(i.slot)&&i.slot>=0&&i.slot<24&&Number.isInteger(i.gift)&&i.gift>=0&&i.gift<20)
         .map(({slot,gift})=>({slot,gift}))
     }
+    const outgoing=[]
+    if(!ready)for(const recipient of world){
+      if(!sent.includes(recipient.actor))continue
+      for(const item of recipient.inbox||[]){
+        if(item.sender===actor&&!item.collected&&!item.opened&&!item.seen)
+          outgoing.push({id:item.id,recipient:recipient.actor,gift:item.gift})
+      }
+    }
     const visible=inbox.map(({body,...item})=>item)
     return result({
-      live:true,actor,snowman,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,look:validLook(player.look)?player.look:actor%5,
+      live:true,fridge:player.fridge??emptyFridge(),...(canSmoke(actor)?{smoking:{...kit(player.smoking),now}}:{}),actor,snowman,home:requestedHome,homeName:publicName(host),homes,themes,ready,sent,look:validLook(player.look)?player.look:actor%5,
       ...(publicTown(world,now)?{town:publicTown(world,now)}:{}),
       ...(isMayor(player)?{mayor:true,mayorPowers:normalizePowers(player.townSettings?.powers),mayorRevision:mayorPrivate(world,player,now).revision}:{}),
       mine:mine&&{id:mine.id,posted:0,gift:mine.gift,design:mine.design},
-      inbox:visible,doors,decor,homeLayouts,homeLayout:readLayout(host.homeLayout),doorOpen:!!host.doorOpen
+      inbox:visible,outgoing,doors,decor,homeLayouts,homeLayout:readLayout(host.homeLayout),doorOpen:!!host.doorOpen
     },fresh||entered||!!renewed)
   }
   const {id,gift,body,design,to,slot,theme}=input
@@ -193,6 +217,20 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
   }
   if(action==='theme'&&validHomeTheme(theme)){
     player.theme=theme
+    return result()
+  }
+  if(action==='recall'&&!ready&&typeof id==='string'){
+    if(input.recipient===null&&mine?.id===id){
+      delete player.mine
+      return result()
+    }
+    const target=input.recipient
+    if(!Number.isSafeInteger(target)||!sent.includes(target))return
+    const box=world.find(p=>p.actor===target)?.inbox
+    const index=box?.findIndex(i=>i.id===id&&i.sender===actor&&!i.collected&&!i.opened&&!i.seen)
+    if(!(index>=0))return
+    box.splice(index,1)
+    player.sent=sent.filter(n=>n!==target)
     return result()
   }
   if(action==='prepare'&&!ready&&!mine&&Number.isInteger(gift)&&gift>=0&&gift<20&&
@@ -227,7 +265,18 @@ export const strongETag=etag=>etag.replace(/^W\//,'')
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const isConflict=error=>['BlobPreconditionFailedError','BlobAlreadyExistsError'].includes(error?.name)||
   /already exists|precondition failed|etag mismatch/i.test(error?.message||'')
-export function createHandler({read=get,write=put,wait=delay}={}){
+export function movieLink(pathname,op,size){
+  const exp=Date.now()+14400000,path='/'+pathname
+  const key=createPrivateKey({key:Buffer.from(process.env.CINEMA_SIGNING_KEY,'base64'),format:'der',type:'pkcs8'})
+  const sig=sign(null,Buffer.from([op.toUpperCase(),path,size,exp].join('|')),key).toString('base64')
+  return {presignedUrl:'https://yaldane-cinema.sepehrrgb12.workers.dev'+path+'?'+new URLSearchParams({size,exp,sig})}
+}
+async function inspectUpload(path,size){
+  const r=await fetch(movieLink(path,'head',size).presignedUrl,{method:'HEAD'})
+  if(!r.ok)throw Error('Incomplete upload')
+  return {size:Number(r.headers.get('content-length')),contentType:r.headers.get('content-type')}
+}
+export function createHandler({read=get,write=put,wait=delay,signMovie=movieLink,inspectMovie=inspectUpload}={}){
   return async function handle(req,res){
     res.setHeader('Cache-Control','private, no-store')
     const token=req.headers.authorization
@@ -235,6 +284,29 @@ export function createHandler({read=get,write=put,wait=delay}={}){
     const hash=createHash('sha256').update(token).digest('hex')
     const input=req.body
     if(!input||typeof input!=='object')return res.status(400).end()
+    const upload=input.action==='movieUpload',play=input.action==='moviePlayback'
+    const prepare=input.action==='mayorCommand'&&input.command==='cinema'&&input.prepare===true
+    if(upload||play||prepare){
+      try{
+        const accounts=await read(key,{access:'private',useCache:false})
+        const world=accounts?await new Response(accounts.stream).json():[]
+        const account=world.find(p=>p.hash===hash&&p.personal),now=Date.now()
+        if(!account||playerBlock(account,now)||(!play&&!isMayor(account)))return res.status(403).end()
+        const file=upload?randomUUID():input.file
+        if(!movieId(file))return res.status(400).end()
+        const pathname='cinema/'+file+'.mp4'
+        if(play&&publicTown(world,now)?.cinema?.file!==file)return res.status(403).end()
+        const size=play?publicTown(world,now).cinema.size:input.size
+        if(!Number.isInteger(size)||size<1||size>movieLimit)return res.status(400).end()
+        if(!prepare)return res.json({file,...await signMovie(pathname,upload?'put':'get',size)})
+        const meta=await inspectMovie(pathname,size)
+        if(meta.contentType!=='video/mp4'||meta.size!==input.size||meta.size>movieLimit)return res.status(400).end()
+      }catch(err){
+        const code=upload?'MOVIE_UPLOAD_UNAVAILABLE':play?'MOVIE_PLAYBACK_UNAVAILABLE':'MOVIE_VERIFY_FAILED'
+        console.error(code,err?.name)
+        return res.status(503).json({code})
+      }
+    }
     if(input.action==='playerDirectory'){
       // Read-only, authenticated directory. No keys, positions or private messages.
       const accounts=await read(key,{access:'private',useCache:false})
@@ -327,7 +399,14 @@ export function createHandler({read=get,write=put,wait=delay}={}){
       }
       if(player){
         const allowedNames=new Map(accountsWorld.filter(p=>!prohibitedName(p.name)&&!playerBlock(p,now)).map(p=>[p.actor,p]))
-        result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)&&!p.invisible).map(p=>({...p,name:allowedNames.get(p.actor).name,look:validLook(allowedNames.get(p.actor).look)?allowedNames.get(p.actor).look:p.actor%5,mayor:isMayor(allowedNames.get(p.actor))}))
+        result.data.players=result.data.players.filter(p=>allowedNames.has(p.actor)&&!p.invisible).map(p=>{
+          const account=allowedNames.get(p.actor)
+          const peer={...p,name:account.name,look:validLook(account.look)?account.look:p.actor%5,mayor:isMayor(account)}
+          delete peer.smoking
+          if(canSmoke(player.actor)&&canSmoke(account.actor))
+            peer.smoking=publicKit(account.smoking,now)
+          return peer
+        })
         result.data.taxis=result.data.taxis.filter(t=>allowedNames.has(t.actor)).map(t=>({...t,mayor:isMayor(allowedNames.get(t.actor))&&t.mayor===true}))
       }
       if(result.save){

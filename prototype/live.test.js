@@ -896,7 +896,9 @@ test('camp uses original household food and tea controllers, tall gate and radio
   assert.match(r,/tea\.addCampCup/)
   assert.match(f,/orange:\(b,j\)=>fruit\(b,j,true\)/)
   assert.match(w,/const cup=teaGlass\(scene,side,\{x,y,z\}\)/)
-  assert.match(u,/createPlayer\(\(\)=>false\)/)
+  assert.match(u,/const play=\(\)=>\{\}/)
+  assert.match(u,/createPlayer\(\(\)=>prefs\.sound&&!document\.hidden\)/)
+  assert.match(u,/addEventListener\('itemSound',e=>audio\.play\(e\.detail\)\)/)
   assert.match(u,/createCampMusic\(\)/)
   assert.match(u,/music\.stop\(\)/)
 })
@@ -2088,7 +2090,9 @@ test('community hall is integrated into the decorative frontage, not a separate 
   assert.match(read('./village.js'),/communityPlot\(i\)\)continue/)
   assert.match(read('./village.js'),/communityBuilding\(land\)/)
   assert.match(read('./community-building.js'),/communityMayor/)
-  assert.match(read('./room.js'),/const officeSign=group/)
+  assert.match(read('./room.js'),/for\(const r of COMMUNITY_ROOMS\)/)
+  const {COMMUNITY_ROOMS}=await import('./community.js')
+  assert.ok(COMMUNITY_ROOMS.some(r=>r.id==='mayor'&&r.name==='دفتر شهردار'))
   assert.match(read('./ui.js'),/communityGoFloor\(Number/)
 })
 
@@ -2386,3 +2390,187 @@ test('Tehran daylight follows the seasons and fades continuously into night',asy
     assert.ok(Math.abs(s.day-next.day)<.04&&Math.abs(s.night-next.night)<.04)
   }
 })
+
+test('smoking transitions consume exactly one per extraction, ignore spoofed state and reject stale retries',async()=>{
+  const {stage,choices,capacity,burnTime}=await import('./smoking.js')
+  const world=[]
+  let now=100000
+  const run=(action,input={})=>change(world,'a',action,input,false,now)?.data.smoking
+  let s=run('join',{name:'کیان'})
+  const move=move=>run('smoke',{move,rev:s.rev,count:99,lit:1,lighter:true})
+  const step=name=>{
+    const next=move(name)
+    assert.ok(next,name)
+    assert.equal(move(name),undefined)
+    s=next
+    now+=3300
+  }
+  assert.equal(s.count,capacity)
+  assert.equal(move('take'),undefined)
+  for(let i=capacity;i>0;i--){
+    step('pack');step('open');step('take')
+    assert.equal(run('state').count,i-1)
+    assert.equal(move('pack'),undefined)
+    assert.equal(move('light'),undefined)
+    assert.deepEqual(choices({...s,lighter:false},now),['discard'])
+    if(i===capacity){
+      step('lighter')
+      s=move('light')
+      assert.equal(stage(s,now),'lighting')
+      now+=550
+      step('cancel')
+      assert.equal(stage(s,now),'lighter')
+      step('light')
+      assert.equal(stage(s,now),'lit')
+      s=move('puff')
+      assert.equal(stage(s,now),'puffing')
+      now+=1800
+      assert.equal(stage(s,now),'exhaling')
+      now+=1800
+      step('ash');step('out')
+      assert.equal(stage(s,now),'extinguished')
+    }else if(i===1){
+      step('lighter');step('light')
+      now+=burnTime
+      assert.equal(stage(s,now),'finished')
+      assert.equal(move('puff'),undefined)
+    }
+    step('discard')
+  }
+  step('pack');step('open')
+  assert.equal(move('take'),undefined)
+  assert.equal(run('state').count,0)
+  step('stow')
+})
+
+test('presence carries server-owned gestures without private inventory or client overrides',async()=>{
+  const {createHash}=await import('node:crypto')
+  const users=[crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()]
+  const world=[]
+  for(const [i,key] of users.entries()){
+    const hash=createHash('sha256').update('Bearer '+key).digest('hex')
+    change(world,hash,'join',{name:i?'آوا':'کیان'},false)
+    world[i].actor=[101,111,112][i]
+    if(i<2)for(const [rev,move] of ['pack','open','take'].entries())
+      change(world,hash,'smoke',{rev,move},false,Date.now()-3500+rev*1500)
+  }
+  const files=new Map([['village-v1.json',JSON.stringify(world)]])
+  const handle=createHandler({
+    read:async key=>files.has(key)?{stream:files.get(key),blob:{etag:'v1'}}:null,
+    write:async(key,data)=>files.set(key,data)
+  })
+  for(const [i,key] of users.entries()){
+    const res={setHeader(){},status(code){throw Error(String(code))},json(body){this.body=body}}
+    await handle({headers:{authorization:'Bearer '+key},method:'POST',
+      body:{action:'presence',actor:101,x:0,z:5,yaw:0,smoking:{action:'puff',count:99}}},res)
+    if(i===2){
+      assert.deepEqual(res.body.players.map(p=>p.actor).sort(),[101,111])
+      assert.doesNotMatch(JSON.stringify(res.body),/"smoking"|"take"|"puff"/)
+    }else if(i===1){
+      const other=res.body.players[0].smoking
+      assert.equal(other.action,'take')
+      assert.deepEqual(other.history.map(e=>e.action),['pack','open'])
+      assert.doesNotMatch(JSON.stringify(other),/"count"|"lighter":/)
+    }
+  }
+})
+
+test('only authenticated plates 101 and 111 have smoking items even if another user copies their name or sends a forged plate',()=>{
+  const world=[]
+  for(let actor=101;actor<=112;actor++){
+    const hash=String(actor)
+    const account=change(world,hash,'join',{name:actor===101?'سپهر':'KAT'},false).data
+    assert.equal(account.actor,actor)
+    const allowed=actor===101||actor===111
+    assert.equal(!!account.smoking,allowed)
+    const forged={actor:111,move:'pack',rev:0}
+    assert.equal(!!change(world,hash,'smoke',forged,false),allowed)
+    assert.equal(!!change(world,hash,'state',forged,false).data.smoking,allowed)
+  }
+})
+
+test('sender can recall drafts and undelivered mail, then replace once for the same recipient',()=>{
+  const world=[]
+  const run=(key,action,input={})=>change(world,key,action,input,false)?.data
+  run('a','join',{name:'آوا'})
+  const to=run('b','join',{name:'کیان'}).actor
+  const draft=()=>run('a','prepare',{id:crypto.randomUUID(),gift:3,design:0,body:'نامه'})
+  const first=draft()
+  assert.ok(run('a','recall',{id:first.id,recipient:null}))
+  const send=()=>{
+    assert.ok(run('a','post',{id:draft().id,to}))
+    return {id:run('a','state').outgoing[0].id,recipient:to}
+  }
+  const old=send()
+  assert.equal(run('b','recall',old),undefined)
+  assert.ok(run('a','recall',old))
+  assert.equal(run('b','state').inbox.length,0)
+  const next=send()
+  assert.equal(run('a','recall',old),undefined)
+  assert.ok(run('b','collect',next))
+  assert.equal(run('a','recall',next),undefined)
+  assert.equal(run('b','state').inbox[0].id,next.id)
+})
+
+test('free groceries persist privately, reject replays and consume one portion',()=>{
+  const world=[]
+  const run=(key,action,input={})=>change(world,key,action,input,false)?.data
+  const owner=run('a','join',{name:'آوا'})
+  run('b','join',{name:'کیان'})
+  const buy={revision:0,store:'greengrocer',order:['apple','grapes','pear']}
+  assert.equal(run('a','groceries',{...buy,order:['apple','baklava']}),undefined)
+  assert.equal(run('a','groceries',{...buy,store:'roaster'}),undefined)
+  assert.equal(run('a','groceries',{...buy,store:'unknown'}),undefined)
+  assert.equal(run('a','groceries',{...buy,order:['apple','bogus']}),undefined)
+  assert.equal(run('a','groceries',{...buy,order:['apple','apple']}),undefined)
+  assert.deepEqual(run('a','groceries',buy).fridge.stock,{apple:1,grapes:1,pear:1})
+  assert.equal(run('a','groceries',buy),undefined)
+  run('a','doorState',{open:true})
+  assert.deepEqual(run('b','state',{home:owner.actor,enter:true}).fridge.stock,{})
+  assert.equal(run('b','groceries',{actor:owner.actor,revision:0,eat:'apple'}),undefined)
+  assert.equal(run('a','state').fridge.stock.apple,1)
+  assert.equal(run('a','groceries',{revision:1,eat:'apple'}).fridge.stock.apple,0)
+  assert.equal(run('a','groceries',{revision:2,eat:'apple'}),undefined)
+  assert.equal(run('a','groceries',{revision:2,store:'bakery',order:['baklava']}).fridge.stock.baklava,1)
+  assert.deepEqual(run('a','groceries',{revision:3,store:'roaster',order:['almond','pistachio']}).fridge.stock,
+    {apple:0,grapes:1,pear:1,baklava:1,almond:1,pistachio:1})
+  assert.equal(run('a','state').fridge.stock.grapes,1)
+})
+
+test('cinema MP4 is staged only by mayor, scoped to that movie, synchronized and revoked',async()=>{
+  const {createHash}=await import('node:crypto')
+  const accounts=['سپهر','بهار'].map(name=>{
+    const authorization='Bearer '+crypto.randomUUID()
+    return {authorization,hash:createHash('sha256').update(authorization).digest('hex'),name}
+  })
+  let world=[]
+  for(const {name,hash} of accounts)change(world,hash,'join',{name},false,Date.now())
+  const handle=createHandler({
+    read:async()=>({stream:JSON.stringify(world),blob:{etag:'"v1"'}}),
+    write:async(key,json)=>{assert.equal(key,'village-v1.json');world=JSON.parse(json)},
+    signMovie:async(path,op)=>({presignedUrl:op+' '+path}),
+    inspectMovie:async()=>({size:1234,contentType:'video/mp4'})
+  })
+  async function run(i,action,data={}){
+    const res={code:200,setHeader(){},status(c){this.code=c;return this},end(){},json(v){this.body=v}}
+    await handle({method:'POST',headers:{authorization:accounts[i].authorization},body:{action,...data}},res)
+    return res
+  }
+  assert.equal((await run(1,'movieUpload',{actor:101})).code,403)
+  const {file,presignedUrl}=(await run(0,'movieUpload',{size:1234})).body
+  assert.equal(presignedUrl,'put cinema/'+file+'.mp4')
+  assert.equal((await run(1,'moviePlayback',{file})).code,403)
+  assert.equal((await run(0,'moviePlayback',{file:'../village-v1.json'})).code,400)
+  const command=(i,data)=>run(i,'mayorCommand',{command:'cinema',requestId:crypto.randomUUID(),file,...data})
+  assert.equal((await command(1,{prepare:true,size:1234})).code,403)
+  assert.equal((await command(0,{prepare:true,size:21})).code,400)
+  assert.equal((await command(0,{prepare:true,size:1234})).body.municipal.town.cinema.started,null)
+  assert.equal((await run(1,'moviePlayback',{file})).body.presignedUrl,'get cinema/'+file+'.mp4')
+  assert.equal((await command(1,{})).code,403)
+  const film=(await command(0,{})).body.municipal.town.cinema
+  assert.ok(film.started>0)
+  assert.deepEqual(change(world,accounts[1].hash,'state',{},false,Date.now()).data.town.cinema,film)
+  await command(0,{stop:true})
+  assert.equal((await run(1,'moviePlayback',{file})).code,403)
+})
+

@@ -61,6 +61,16 @@ export function flame(parent,x,y,z,height=.072,radius=.016,depth=radius){
 }
 
 // Fade through the silhouette of each ellipsoid. One draw call per plume batch.
+// Position relative to a forward-facing mouth. Camera forward is -Z, avatar forward is +Z.
+export function coldBreath(puff,t,i,count,forward){
+  const u=(t%3.8-i/count*.76)/1.58
+  if(u<=0||u>=1)return 0
+  const scale=(.036+.095*u)*Math.sin(Math.PI*u)
+  puff.position.set(.085*u*Math.sin(i*12),u*(.21+.11*Math.cos(i*5)),forward*u*.93)
+  puff.scale.set(scale,scale*1.85,scale)
+  return .76*(1-T.MathUtils.smoothstep(u,.34,1.06))
+}
+
 export function mist(parent,count,color,opacity){
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,

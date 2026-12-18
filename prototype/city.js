@@ -86,7 +86,11 @@ export function claimHomeSofaSeat(id,home,x,z,others,old){
   if(!s||![x,z].every(Number.isFinite)||Math.hypot(x-s.x,z-s.z)>(old?.campSeat===id&&old.home===home?2.6:2.2))return null
   return others.some(p=>p.home===home&&p.campSeat===id)?null:s
 }
-export function campSeat(id){return CAMP_SEATS.find(s=>s.id===id)||COMMUNITY_SEATS.find(s=>s.id===id)}
+const cinemaSeats=[-1,1].flatMap(side=>[15.7,18.35,21].flatMap((z,row)=>[-1,0,1].map((j,i)=>{
+  const x=-70+side*2.6+j*.92
+  return seat('cinema',(side+1)*5+row*3+i,x,z,-70,24.6,'chair')
+})))
+export function campSeat(id){return cinemaSeats.find(s=>s.id===id)||CAMP_SEATS.find(s=>s.id===id)||COMMUNITY_SEATS.find(s=>s.id===id)}
 // Called inside the existing compare-and-swap presence write. A lease is
 // inherited from the active presence row and disappears on leave/expiry.
 export function claimCampSeat(id,x,z,others,old,floor){

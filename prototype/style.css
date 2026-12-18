@@ -680,6 +680,7 @@ body:has(#menu:not([hidden])) :is(header,#social,#feed,#note,#taxiStatus),body.p
 #townWelcome,#townBlock{grid-column:1;font-size:12px;line-height:1.75;overflow-wrap:anywhere}
 #townWelcome{color:#d8e9b5}#townBlock{color:#ffb6a4}
 #townNotice{position:fixed;top:calc(var(--ui-top) + 60px);left:50%;transform:translateX(-50%);z-index:8;max-width:min(420px,55vw);display:flex;align-items:center;gap:8px;padding:7px 10px;background:#302d37ed;border:1px solid #e8bc78;border-radius:12px;color:#ffe4b2;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+#townNoticeText{white-space:pre-wrap;min-width:0;max-height:32dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #townNoticeClose{min-width:36px;min-height:36px;padding:0;flex:none}
 #squareMusicListen{position:fixed;top:calc(var(--ui-top) + 156px);right:var(--ui-right);z-index:4;font-size:12px;padding:5px 8px;color:#b8ead3}
 body:has(#menu:not([hidden])) #squareMusicListen,body.photo #squareMusicListen,body.placing #squareMusicListen{display:none}
@@ -882,3 +883,60 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #screening button,#gameDialog[data-panel="cinema"] details button{min-height:34px;margin:6px 3px;padding:4px 12px;width:auto}
 #gameDialog[data-panel="cinema"] summary{cursor:pointer;color:#ffd196}
 #gameDialog[data-panel="cinema"] input{width:100%;margin:6px auto}
+
+#handActions{position:fixed;z-index:5;left:var(--ui-left);top:calc(var(--ui-top) + 60px);display:flex;direction:ltr;gap:4px;flex-wrap:wrap;max-width:48vw}
+#handActions button,#handActions span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:4px 10px;direction:rtl;border-radius:12px;background:#1b172bf2;color:#ffe7c0;border:1px solid #f7bd7388;font-size:13px;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#handActions button:first-child{background:#154744f5;border-color:#76d3bd}
+#handActions button:active{background:#963949}
+#handActions kbd{font:12px monospace;color:#ffe2a8;border:1px solid #ffe2a866;border-radius:4px;padding:2px 4px}
+#handActions span{min-width:88px}
+body:is(.placing,.photo) #handActions,body:has(#menu:not([hidden]),#photoMode:not([hidden]),dialog[open]) #handActions{display:none}
+@media(pointer:coarse){#handActions kbd{display:none}}
+@media(max-height:500px){#handActions{top:calc(var(--ui-top) + 52px)}#handActions button{font-size:12px;padding:4px 8px}}
+
+/* Floating conversation anchored inside the visible keyboard viewport. */
+body:has(#chatPanel[open]) #feed{display:none}
+#feed div{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#chatPanel::backdrop{background:#100c1d42;backdrop-filter:none}
+#chatPanel[open]{box-sizing:border-box;inset:auto;left:max(6px,env(safe-area-inset-left));top:calc(var(--ui-offset-top,0px) + var(--ui-height) - min(510px,var(--ui-height)) + 5px);height:calc(min(510px,var(--ui-height)) - 10px);max-height:none;width:min(440px,calc(100vw - 12px));margin:0;background:#1c182bee;box-shadow:0 10px 36px #09071870}
+#chatPanel .chat-heading{background:#302237}
+#chatPanel #chatForm{padding:7px 9px max(7px,env(safe-area-inset-bottom));display:block}
+#chatPanel #chatSend{background:#19736b;color:white;min-width:66px;border-radius:13px}
+#chatPanel #chatSend:disabled{opacity:.58}
+#chatPanel #chatInput{font-size:16px;border-radius:13px;overflow:auto;touch-action:pan-y}
+#chatPanel .chat-composer-info button{min-height:28px;padding:2px 7px;font-size:12px}
+#chatPanel .chat-composer-info{margin:1px 0 0;line-height:1.35}
+#chatPanel.short-chat .chat-toolbar,#chatPanel.short-chat #chatTitle{display:none}
+#chatPanel.short-chat .chat-heading{padding:0 9px}
+#chatPanel.short-chat #chatForm{padding:4px 7px}
+#chatPanel.short-chat #chatList{padding:3px 8px}
+#chatPanel.short-chat #chatRoom{display:block}
+#chatPanel.tiny-chat #chatInput{max-height:44px}
+#chatPanel.tiny-chat #chatClose{min-height:32px;height:32px}
+#chatPanel.tiny-chat .chat-heading{height:32px}
+@media(pointer:coarse) and (orientation:landscape){
+  #chatPanel[open]{width:min(500px,74vw)}
+  #feed{max-height:24dvh;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+  #feed div{flex:none;font-size:13px;line-height:1.45;padding:5px 8px}
+}
+@media(pointer:coarse) and (orientation:portrait){
+  #chatPanel[open]{width:calc(100vw - 12px);height:calc(var(--ui-height) - 10px);top:calc(var(--ui-offset-top,0px) + 5px)}
+}
+#chatStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+.food-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:8px;margin:8px 0}
+.food-grid label{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px;padding:9px;border-radius:12px;border:1px solid #a47d68;background:#241b30;cursor:pointer}
+.food-grid label:has(:checked){border-color:#89ead4;background:#17504b}
+.food-grid input{width:20px;height:20px;accent-color:#258471}
+.food-grid span{font-size:25px}
+.food-grid strong,.food-grid small{grid-column:1/-1;text-align:center}
+.food-grid small{color:#ffd59d}
+#eatHeld{position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));min-height:46px;max-width:55vw;background:#17504b;color:#fff;border:1px solid #89ead4;border-radius:16px;padding:8px 16px;touch-action:manipulation}
+#eatHeld[hidden]{display:none}
+.food-target{display:flex;gap:8px;align-items:center;min-height:44px}
+.food-target input{width:20px;height:20px;accent-color:#258471}
+
+#screening video:not([hidden]){display:block;width:100%;max-height:54dvh;aspect-ratio:16/9;background:#080812;border-radius:10px}
+.movie-admin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #79535b;padding-block:12px}
+.movie-admin small,.movie-admin input{flex-basis:100%;max-width:100%;min-width:0}
+.movie-admin button{min-height:44px}

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {renderCue,rate} from './sounds.js'
 
-const cues=`rug stone snow snowThrow snowBurst sit doorOpen doorClose windowOpen windowClose
+const cues=`packOpen pullStick flipCap flint ignite flameOff inhale ashFall snuff rustleButt rug stone snow snowThrow snowBurst sit doorOpen doorClose windowOpen windowClose
 heaterOn heaterOff cat glass saucer sugar drop sip pour bowl nuts cake
 orange melon seeds pick bag book pages letter stamp unwrap wrap mailbox
 parcel place theme arrival star tower yalda taxiEngine campFire campStrings campDrum`.split(/\s+/)

@@ -225,8 +225,12 @@ export function communityBuilding(land){
           b(side*1.46,y+3.03,zz,2.48,.052,1.91,'#462038')
           b(side*1.46,y+3.05,zz-1.17,2.89,.2,.125,wood)
           b(side*1.46,y+2.94,zz-1.17,2.85,.035,.075,gold)
+          // A corbel crossing a doorway goes over the nearest jamb instead.
+          const beamZ=zz-1.17
+          const door=COMMUNITY_ROOMS.find(r=>r.floor===floor&&r.side===side&&Math.abs(r.doorZ-beamZ)<1.1)
+          const supportZ=door?door.doorZ+Math.sign(beamZ-door.doorZ)*1.16:beamZ
           for(const k of [-1,1]){
-            b(side*(2.73+k*.13),y+2.85,zz-1.17,.23,.29+k*.2,.21,wood)
+            b(side*(2.73+k*.13),y+2.85,supportZ,.23,.29+k*.2,.21,wood)
           }
         }
       }

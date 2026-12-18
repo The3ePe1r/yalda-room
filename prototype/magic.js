@@ -111,6 +111,16 @@ export function mail(scene,camera,canvas){
     privateVisible=!data.hidePrivate
     for(const entry of boxes.values()){entry.letter.visible=privateVisible;entry.gift.visible=privateVisible&&!!entry.item?.collected}
     if(!privateVisible){hover=null;return}
+    for(const [id,entry] of boxes){
+      if(id===held||data.inbox.some(i=>i.id===id))continue
+      for(const group of [entry.letter,entry.gift]){
+        group.removeFromParent()
+        group.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
+      }
+      entry.star.traverse(o=>o.material?.dispose())
+      boxes.delete(id)
+      hover=null
+    }
     const now=performance.now()
     data.inbox.forEach((item,index)=>{
       if(!boxes.has(item.id)){

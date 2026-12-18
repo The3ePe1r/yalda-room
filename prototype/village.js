@@ -132,6 +132,48 @@ export function frontage(p,index,own,dynamicDoor=false){
   })
 }
 
+function fruitShop(p){
+  p.userData.action='greengrocer'
+  build(p,b=>{
+    const green='#23734d'
+    b(0,1.22,.08,2.32,2.44,.16,dark)
+    for(const x of [-1.12,1.12]){
+      b(x,1.32,.92,.12,2.64,.12,wood)
+      b(x,2.3,.92,.16,.09,.16,gold)
+      b(x*.85,2.19,.84,.06,.46,.06,dark)
+      b(x*.85,1.97,.84,.15,.19,.15,'!#ffce65')
+      b(x*.85,2.09,.84,.21,.06,.21,gold)
+    }
+    for(let i=-5;i<=5;i++){
+      const c=i%2?green:cream,x=i*.24
+      b(x,2.61,.65,.24,.1,1.33,c,0,0,.17)
+      b(x,2.43,1.28,.24,.19,.07,c)
+      b(x,2.31,1.28,.16,.06,.07,c)
+    }
+    b(0,2.89,1.19,1.78,.56,.1,wood)
+    b(0,3.19,1.19,1.84,.07,.16,snow)
+    b(0,.41,.59,2.16,.8,1.02,wood)
+    for(let i=-5;i<=5;i++)b(i*.19,.43,1.11,.174,.69,.05,green)
+    for(const y of [.12,.76])b(0,y,1.14,2.2,.05,.05,gold)
+    for(let row=0;row<2;row++)for(let col=0;col<4;col++){
+      const x=(col-1.5)*.52,z=.89-row*.47,y=.81+row*.35,t=(col+row*2)%4
+      b(x,y-.11*row,z,.50,.12+.22*row,.45,dark)
+      for(const side of [-1,1]){
+        b(x+side*.24,y+.09,z,.035,.18,.45,wood)
+        for(const h of [.04,.12])b(x,y+h,z+side*.21,.5,.055,.03,'#cd8a47')
+      }
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const u=x+i*.145,v=z+j*.13,h=y+.16+(j===0&&i===0?.095:0)
+        const c=['#cb2639','#eebf38','#844396','#f04c4c'][t]
+        b(u,h,v,.116,.116,.114,c,0,i*.2)
+        if(t===1)b(u,h+.07,v,.076,.06,.075,c)
+        if(t===2)b(u+.04,h+.04,v+.04,.075,.08,.075,'#b269ad')
+        b(u+.02,h+(t===1?.11:.07),v,.065,.028,.05,'#79a834',.4)
+      }
+    }
+  })
+}
+
 export function stall(p,s){
   p.userData.action=s<0?'shop':'post'
   const color=s<0?red:blue
@@ -660,6 +702,8 @@ export function landscape(scene,offset,solid,vents){
   }
   cinema(land,offset,solid)
   communityBuilding(land)
+  fruitShop(group(land,29.74,0,12.36,Math.PI))
+  solid(29.74-offset,11.89,2.36,1.38)
   for(const s of [-1,1])stall(group(land,17.5+s*2.52,0,21,Math.PI),s)
   courtyard(group(land,20,0,14))
   boutique(group(land,25,0,21,Math.PI))
@@ -758,7 +802,8 @@ export function landscape(scene,offset,solid,vents){
     for(let i=0;i<flakes.count;i++){
       const p=snowflakePose(i,t,px,pos.z,offset,flakePose,wind)
       flakeObject.position.set(p.x,p.y,p.z)
-      flakeObject.scale.set(p.size,p.size*(i%3===0?1.65:.9),p.size)
+      const hidden=Math.abs(p.x+offset-CINEMA_X)<4.8&&p.z>=13&&p.z<=25&&p.y<5.7
+      flakeObject.scale.set(hidden?0:p.size,p.size*(i%3===0?1.65:.9),p.size)
       flakeObject.rotation.set(p.angle*.37,p.angle,p.angle*.6)
       flakeObject.updateMatrix()
       flakes.setMatrixAt(i,flakeObject.matrix)
@@ -1347,6 +1392,7 @@ function cinema(land,offset,solid){
     }
   })
   const screen=group(hall)
+  screen.name='mahtab-screen'
   screen.userData.action='cinema'
   build(screen,b=>{
     b(0,2.8,24.94,9.6,5.6,.28,ink)
@@ -1358,15 +1404,17 @@ function cinema(land,offset,solid){
   })
   for(const s of [-1,1])for(const z of [15.7,18.35,21]){
     solid(CINEMA_X-offset+s*2.6,z,2.78,1)
-    build(screen,b=>{
-      for(let j=-1;j<=1;j++){
+    for(let j=-1;j<=1;j++){
+      const chair=group(screen)
+      chair.userData.action='campSeat:yalda-cinema-'+((s+1)*5+[15.7,18.35,21].indexOf(z)*3+j+1)
+      build(chair,b=>{
         const x=s*2.6+j*.92
         b(x,.27,z,.78,.42,.71,ink)
         b(x,.52,z,.84,.19,.84,'#bd3952')
         b(x,.86,z-.39,.86,.96,.2,velvet)
         b(x,1.34,z-.39,.74,.07,.19,gold)
         for(const a of [-1,1])b(x+a*.42,.65,z,.087,.22,.79,wood)
-      }
-    })
+      })
+    }
   }
 }

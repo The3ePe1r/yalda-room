@@ -1,4 +1,4 @@
-import {flame,mist} from './effects.js'
+import {coldBreath,flame,mist} from './effects.js'
 import * as T from './three.module.js'
 import {servingHand,group,build,wood,dark,gold,red,blue,cream,snow,lamp,jewel,vase} from './models.js'
 
@@ -449,15 +449,15 @@ export function teaTime(scene,camera){
       vapor.visible=!still && (out||camera.position.distanceToSquared(cups[0].position)<40)
       if(!vapor.visible)return
       for(let i=0;i<32;i++){
-        const f=i/32
-        let scale,u
+        let density
         if(out){
-          u=(t%3.8-f*.76)/1.58
-          if(u<0||u>1)continue
-          puff.position.set(.085*u*Math.sin(i*12),-.155+u*(.21+.11*Math.cos(i*5)),-.36-u*.93)
+          density=coldBreath(puff,t,i,32,-1)
+          if(!density)continue
+          puff.position.y-=.155
+          puff.position.z-=.36
           puff.position.applyQuaternion(camera.quaternion).add(camera.position)
-          scale=(.036+.095*u)*Math.sin(Math.PI*u)
         }else{
+          let u,scale
           const cup=cups[i%2]
           if(cup===active && t-start>1.45 && t-start<2.5)continue
           u=(t*.52+Math.floor(i/2)/16)%1
@@ -465,9 +465,10 @@ export function teaTime(scene,camera){
           puff.position.add(cup.position)
           if(cup===active)puff.position.z+=.2*Math.sin(cup.rotation.x)
           scale=(cup===active?.019:.028)*(.65+.85*u)*Math.sin(Math.PI*u)**.52
+          density=1-smooth((u-.34)/.72)
+          puff.scale.set(scale,scale*1.85,scale)
         }
-        vapor.geometry.attributes.density.setX(n,(out?.76:1)*(1-smooth((u-.34)/.72)))
-        puff.scale.set(scale,scale*1.85,scale)
+        vapor.geometry.attributes.density.setX(n,density)
         puff.updateMatrix()
         vapor.setMatrixAt(n++,puff.matrix)
       }

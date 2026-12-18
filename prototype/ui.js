@@ -1,14 +1,17 @@
+import {projectMovie,inCinema} from './room.js'
+import {groceries,stores} from './pantry.js'
 import {TRACKS,createCampMusic} from './camp-music.js'
 import {campWalkable,EMOTES} from './street.js'
-import {youtubeId} from './mayor.js'
+import {youtubeId,movieLimit} from './mayor.js'
 import {townNow,changeCompanion,snowStage,setBuildState} from './room.js'
 import {outfitPicker} from './people.js'
 import {appearance} from './appearance.js'
 import {voiceRoom} from "./voice.js"
 import {createPlayer} from './sounds.js'
 import {prefs,paused,lock,unlockForUI,touch} from './controls.js'
+import {burnTime,choices,stage} from './smoking.js'
 import {HOME_THEMES,homeTheme,validHomeTheme} from './home-themes.js'
-import {taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,beginGroupPhoto,changeGroupPhoto,endGroupPhoto,captureGroupPhoto,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
+import {handItems,taxiRequest,taxiQuote,taxiAction,taxiInfo,campActivity,requestCampSeat,confirmCampSeat,cancelUnconfirmedCampSeat,setMayorState,mayorTeleport,syncTime,outsidePosition,presencePosition,beginGroupPhoto,changeGroupPhoto,endGroupPhoto,captureGroupPhoto,setPackedSnow,throwSnowball,playSnowball,canWalkEntry,ownDoorAccess,restoreOwnInterior,enterHouse,outsideDoor,showNeighbors,travel,table,seated,update,toggle,setDoorOpen,near,life,delivery} from './room.js'
 import {catalog} from './magic.js'
 import {dressHands,titles} from './models.js'
 import {CAMPS} from './city.js'
@@ -39,8 +42,8 @@ function note(msg){
   $('#note').textContent=msg
   timer=setTimeout(()=>$('#note').textContent='',4700)
 }
-// Temporarily disable all foley while preserving music and voice.
-const audio=createPlayer(()=>false)
+// Keep unrelated foley muted while allowing the hand item cues.
+const audio=createPlayer(()=>prefs.sound&&!document.hidden)
 const remoteAudio=createPlayer(()=>prefs.remoteSteps&&prefs.sound&&!document.hidden)
 const music=createCampMusic()
 const squareMusic=createCampMusic()
@@ -49,6 +52,7 @@ function stopSquareMusic(){squareListen=false;squareMusic.stop()}
 const play=()=>{}
 for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,()=>{audio.unlock();remoteAudio.unlock()},true)
 document.addEventListener('gameSound',e=>play(e.detail))
+document.addEventListener('itemSound',e=>audio.play(e.detail))
 document.addEventListener('remoteStep',e=>remoteAudio.play(e.detail.surface,e.detail))
 document.addEventListener('quiet',()=>{audio.stop();remoteAudio.stop();music.stop();stopSquareMusic()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden){music.stop();stopSquareMusic()}})
@@ -195,6 +199,7 @@ async function flushDoor(){
   }finally{doorRevision++;doorSaving=false;void sync()}
 }
 function inventory(){
+  refreshQuickBar()
   $('#bag').textContent=held?'در دست':state.inbox.some(r=>!r.collected)?'صندوق ●':'کیف'
 }
 let visitControlsKey=''
@@ -223,7 +228,7 @@ async function enterVisit(host){
     const next=await api('state',{home:host,enter:true})
     if(next.error)throw Error(next.error)
     activeHome=host
-    state=next
+    acceptState(next)
     refreshCinema()
     update(state)
     if(!enterHouse())throw Error('ورود به خانه انجام نشد.')
@@ -240,7 +245,7 @@ async function leaveVisit(walking=false){
     await api('visitLeave')
     const next=await api('state',{home:state.actor})
     activeHome=state.actor
-    state=next
+    acceptState(next)
     update(state)
     if(!walking)outsideDoor(host)
     renderVisitControls()
@@ -262,6 +267,213 @@ $('#wardrobe').onclick=()=>{
 }
 
 $('#leaveVisit').onclick=()=>{if(state&&state.home!==state.actor){$('#start').click();note('از در خانه بیرون برو.')}}
+const smokeLabels={pack:'برداشتن پاکت',open:'باز کردن پاکت',stow:'بستن و گذاشتن در کیف',
+  take:'برداشتن یک نخ سیگار',lighter:'برداشتن فندک',light:'روشن کردن · ۱٫۲ ثانیه نگه دار',
+  puff:'پک زدن',ash:'تکاندن خاکستر',out:'خاموش کردن',discard:'دور انداختن'}
+const smokeStatus={unlit:'خاموش',lighter:'فندک در دست',lighting:'در حال روشن شدن',lit:'روشن',
+  puffing:'در حال پک زدن',exhaling:'بازدم',finished:'ته‌سیگار',extinguished:'خاموش‌شده'}
+let smokeClock=0,smokePending=false
+const smokeNow=()=>performance.now()+smokeClock
+function acceptKit(data){
+  if(!data)return
+  state.smoking=data
+  smokeClock=data.now-performance.now()
+  if(data.action)document.dispatchEvent(new Event('kitActive'))
+  handItems.set(data)
+  refreshQuickBar()
+}
+function acceptState(next){
+  if(next.actor===state?.actor&&next.fridge?.revision<state?.fridge?.revision)next.fridge=state.fridge
+  const older=next.actor===state?.actor&&next.smoking?.rev<=state?.smoking?.rev
+  if(older)next.smoking=state.smoking
+  state=next
+  if(!older)acceptKit(next.smoking)
+}
+function handsFull(){
+  const s=state?.smoking
+  return table.busy||smokePending||s&&(stage(s,smokeNow())!=='idle'||!choices(s,smokeNow()).length)
+}
+async function smokeAction(move){
+  if(smokePending||held||table.busy||busy||!choices(state.smoking,smokeNow()).includes(move))return
+  smokePending=true
+  refreshQuickBar()
+  try{
+    const result=await api('smoke',{move,rev:state.smoking.rev})
+    if(result.smoking.rev>=state.smoking.rev)acceptKit(result.smoking)
+    if(move==='take')note(state.smoking.count.toLocaleString('fa')+' نخ باقی مانده')
+  }catch{
+    await sync()
+    note('وضعیت کیف را دوباره بررسی کن.')
+  }finally{smokePending=false;refreshQuickBar()}
+}
+function strike(e){
+  if((!e.code&&e.button!==0)||busy||smokePending)return
+  e.preventDefault()
+  const started=e.timeStamp
+  if(dialog.open)dialog.close()
+  const request=smokeAction('light')
+  const listeners=new AbortController()
+  function release(event){
+    if(event.type==='keyup'&&event.code!==e.code)return
+    if(event.pointerId!=null&&event.pointerId!==e.pointerId)return
+    listeners.abort()
+    if(event.timeStamp-started<1150)request.then(()=>smokeAction('cancel'))
+  }
+  for(const name of e.code?['keyup','blur']:['pointerup','pointercancel','blur'])
+    window.addEventListener(name,release,{capture:name!=='blur',signal:listeners.signal})
+}
+// Reuse the inventory transitions and clock, including automatic burnout.
+const quickLabels={pack:'پاکت',open:'باز کردن',take:'برداشتن نخ',lighter:'فندک',
+  light:'روشن کردن · نگه دار',puff:'پک زدن',ash:'خاکستر',out:'خاموش',discard:'دور انداختن',stow:'بستن'}
+let quickBar,quickTimer
+function refreshQuickBar(){
+  clearTimeout(quickTimer)
+  const s=state?.smoking
+  if(!s||held||!$('#eatHeld').hidden){
+    quickBar?.remove()
+    quickBar=null
+    return
+  }
+  if(!quickBar){
+    quickBar=document.createElement('div')
+    quickBar.id='handActions'
+    quickBar.setAttribute('role','group')
+    quickBar.setAttribute('aria-label','کنترل سیگار')
+    document.body.append(quickBar)
+  }
+  const time=smokeNow()
+  const moves=smokePending?[]:choices(s,time).filter(move=>move!=='cancel')
+  const label=smokeStatus[stage(s,time)]||'…'
+  const signature=[s.rev,label,...moves].join('/')
+  if(quickBar.dataset.signature!==signature){
+    quickBar.dataset.signature=signature
+    quickBar.replaceChildren()
+    if(!moves.length){
+      const status=document.createElement('span')
+      status.textContent=label
+      quickBar.append(status)
+    }
+    for(const [index,move] of moves.entries()){
+      const button=document.createElement('button')
+      button.type='button'
+      button.dataset.move=move
+      button.title=smokeLabels[move]
+      button.setAttribute('aria-label',button.title)
+      button.setAttribute('aria-keyshortcuts',String(index+1))
+      const shortcut=document.createElement('kbd')
+      shortcut.textContent=index+1
+      button.append(shortcut,quickLabels[move]+(['pack','open','take'].includes(move)?' · '+s.count.toLocaleString('fa'):''))
+      if(move==='light'){
+        button.onpointerdown=strike
+        button.oncontextmenu=e=>e.preventDefault()
+      }
+      button.onclick=e=>{if(move!=='light'||e.detail===0)smokeAction(move)}
+      quickBar.append(button)
+    }
+  }
+  if(!smokePending){
+    if(!moves.length)quickTimer=setTimeout(refreshQuickBar,120)
+    else if(moves.includes('puff'))quickTimer=setTimeout(refreshQuickBar,Math.max(1,s.lit+burnTime-time+5))
+  }
+}
+window.addEventListener('keydown',e=>{
+  if(!quickBar||!/^Digit[1-4]$/.test(e.code)||e.repeat||e.ctrlKey||e.altKey||e.metaKey||
+    paused()||document.querySelector('dialog[open]')||quickBar.offsetWidth===0||
+    e.target.closest?.('input,textarea,select,[contenteditable]'))return
+  const button=quickBar.querySelectorAll('button')[Number(e.code[5])-1]
+  if(!button)return
+  e.preventDefault()
+  if(button.dataset.move==='light')strike(e)
+  else button.click()
+})
+function smokingCard(card,choice){
+  const s=state.smoking
+  if(!s||held)return
+  const actions=card('پاکت سیگار · یلدا','')
+  const caption=actions.previousElementSibling
+  let signature
+  function refresh(){
+    if(!actions.isConnected||!dialog.open)return
+    const item=state.smoking,time=smokeNow(),phase=stage(item,time)
+    const moves=smokePending?[]:choices(item,time).filter(m=>m!=='cancel')
+    const key=[item.rev,phase,...moves].join('/')
+    if(key!==signature){
+      signature=key
+      caption.textContent=[item.count?item.count.toLocaleString('fa')+' نخ':'پاکت خالی',smokeStatus[phase],
+        !item.lighter?'بدون فندک':phase==='idle'?'فندک':null,!moves.length?'کمی صبر کن…':null].filter(Boolean).join(' · ')
+      actions.replaceChildren()
+      for(const move of moves){
+        choice(actions,smokeLabels[move],()=>smokeAction(move))
+        if(move==='light'){
+          const button=actions.lastChild
+          button.style.touchAction='none'
+          button.onpointerdown=strike
+          button.oncontextmenu=e=>e.preventDefault()
+        }
+      }
+    }
+    setTimeout(refresh,180)
+  }
+  refresh()
+}
+function confirmRecall(id,recipient,title){
+  show(title,'<p>نامه و هدیه با هم حذف شوند؟ این کار برگشت ندارد. بعد می‌توانی در هدیه‌سرا بستهٔ تازه بسازی.</p>','تأیید حذف',async()=>{
+    try{await api('recall',{id,recipient})}
+    catch{throw Error('حذف تأیید نشد. کیف را دوباره بررسی کن.')}
+    if(state.mine?.id===id)state.mine=null
+    state.outgoing=state.outgoing?.filter(item=>item.id!==id)
+    if(recipient!==null)state.sent=state.sent.filter(n=>n!==recipient)
+    note('بسته حذف شد. می‌تونی دوباره در هدیه‌سرا نامه و هدیه انتخاب کنی.')
+  })
+}
+$('#eatHeld').onclick=()=>{
+  if(table.eatHeld()){
+    $('#eatHeld').hidden=true
+    refreshQuickBar()
+  }
+}
+function foodMenu(kind){
+  const fridge=kind==='fridge'
+  if(fridge&&state.home!==state.actor)return note('فقط صاحب خانه به یخچال دسترسی دارد.')
+  const {revision,stock}=state.fridge
+  const list=Object.entries(groceries).filter(([key])=>fridge?stock[key]:stores[kind].items.includes(key))
+  if(!list.length)return note('یخچال خالیه. از میوه‌فروشی، شیرینی‌سرا یا آجیل‌فروشی رایگان خرید کن.')
+  const title=fridge?'یخچال خانه':stores[kind].title
+  const cards=list.map(([key,[label,icon]],i)=>{
+    const count=stock[key]||0
+    return `<label><input type="radio" name="food" value="${key}" ${fridge&&i===0?'checked':''} data-full="${count>=99}"><span aria-hidden="true">${icon}</span><strong>${label}</strong><small>${count.toLocaleString('fa')} در یخچال</small></label>`
+  }).join('')
+  const target=fridge?'':'<label class="food-target"><input type="checkbox" name="stockUp">فرستادن به یخچال خانه (انتخاب چندتایی)</label>'
+  show(title,'<p id="foodHint">'+(fridge?'یکی رو برای خوردن انتخاب کن.':'یک خوراکی انتخاب کن تا بیاد توی دستت.')+'</p><div class="food-grid">'+cards+'</div>'+target,fridge?'بردار و بخور':'خرید رایگان و برداشتن',async f=>{
+    const order=f.getAll('food')
+    if(!order.length)throw Error('یک خوراکی انتخاب کن.')
+    const stockUp=!fridge&&f.has('stockUp')
+    if(!stockUp&&(held||handsFull()||table.busy))throw Error('اول دستت رو خالی کن.')
+    // Free counter servings use no fridge stock or network request.
+    if(!fridge&&!stockUp){
+      const name=order[0]
+      if(!table.serve(name,table.counter))throw Error('اول دستت رو خالی کن.')
+      $('#eatHeld').textContent='خوردن '+groceries[name][0]+(touch?'':' · E')
+      $('#eatHeld').hidden=false
+      refreshQuickBar()
+      play('pick')
+      return
+    }
+    const result=await api('groceries',fridge?{revision,eat:order[0]}:{revision,order,store:kind})
+    if(result.fridge.revision>=state.fridge.revision)state.fridge=result.fridge
+    if(fridge)table.serve(order[0])
+    note(fridge?'نوش جان!':order.length.toLocaleString('fa')+' خوراکی به یخچال خانه اضافه شد.')
+  },'groceries')
+  if(!fridge)form.elements.stockUp.onchange=({target:{checked}})=>{
+    for(const input of form.querySelectorAll('input[name=food]')){
+      input.type=checked?'checkbox':'radio'
+      input.disabled=checked&&input.dataset.full==='true'
+      if(input.disabled)input.checked=false
+    }
+    $('#foodHint').textContent=checked?'از هر مورد انتخابی یک عدد رایگان به یخچالت می‌ره.':'یک خوراکی انتخاب کن تا بیاد توی دستت.'
+    $('#submit').textContent=checked?'خرید رایگان برای یخچال':'خرید رایگان و برداشتن'
+  }
+}
 function bag(){
   show('کیف','<div id="inventory"></div>',null,null,'inventory')
   const list=$('#inventory')
@@ -288,6 +500,16 @@ function bag(){
     list.append(el)
     return actions
   }
+  if(!state.ready){
+    const drafts=state.mine&&!state.mine.posted?[state.mine]:[]
+    for(const item of [...drafts,...(state.outgoing||[])]){
+      const recipient=item.posted===0?null:item.recipient
+      const title=recipient===null?'بستهٔ آماده':'ارسالی به پلاک '+recipient.toLocaleString('fa')
+      const actions=card(title,titles[item.gift]||'هدیه')
+      choice(actions,'حذف نامه و هدیه',()=>confirmRecall(item.id,recipient,title))
+    }
+  }
+  smokingCard(card,choice)
   if(held){
     const actions=card('هدیه در دست','هدیه را روی طاقچه بگذار یا برگردان.')
     choice(actions,'گذاشتن روی طاقچه',()=>use(near()==='left'?'left':'shelf'))
@@ -393,6 +615,7 @@ if(hosted){
 function handleTownBlock(detail){
   if(!state&&$('#townBlock').dataset.until===String(detail.until))return
   state=null;activeHome=null;held=false
+  refreshQuickBar()
   setMayorState(null);showNeighbors([])
   document.dispatchEvent(new Event('quiet'))
   for(const d of document.querySelectorAll('dialog[open]'))d.close()
@@ -476,6 +699,7 @@ async function sync(){
       return
     }
     if(!activeHome)activeHome=next.home??next.actor
+    if(next.smoking&&next.smoking.rev===state?.smoking?.rev)next.smoking=state.smoking
     if(JSON.stringify(next)===JSON.stringify(state)){renderVisitControls();updateTownUI();return}
     if(!state){
       $('#account').hidden=true
@@ -498,7 +722,8 @@ async function sync(){
     }
     else if(next.ready&&!state.ready){play('yalda');note('یلدا رسید!')}
     else if(next.inbox.length>state.inbox.length){play('arrival');note('بسته توی صندوقه و نامه داره ستاره می‌شه!')}
-    state=next
+    acceptState(next)
+    refreshCinema()
     dressHands(appearance(next))
     $('#name').textContent=state.homes[state.actor]
     $('#plate').textContent=(state.mayor?'شهردار · ':'')+'پلاک '+state.actor.toLocaleString('fa')
@@ -511,7 +736,7 @@ async function sync(){
       activeHome=state.actor
       try{
         const home=await api('state',{home:activeHome})
-        state=home
+        acceptState(home)
         update(state)
         travel('home')
         renderVisitControls()
@@ -582,6 +807,7 @@ function openLibrary(id){
 async function use(kind){
   if(!state||dialog.open)return
   const [type,id]=kind.split(':')
+  if(type==='cinema'&&state.town?.cinema?.file&&!state.mayor&&state.town.cinema.started){if(theaterVideo){theaterVideo.muted=!prefs.sound;void theaterVideo.play().catch(()=>note('برای پخش دوباره روی پرده بزن.'))}return}
   if(type==='cinema')return openCinema()
   if(type==='entry'||type==='walkEntry'){
     const target=Number(id)
@@ -649,9 +875,8 @@ async function use(kind){
   if(kind==='sugar'){play('sugar');return note('یه حبه قند برای چای')}
   if(kind==='seeds'){play('bowl');return note(table.pouring?'دارم پیاله رو پر می‌کنم…':'انار دون‌شده، نوش جان!')}
   if(kind==='tea'){play('glass');return note('چای داغ، نوش جان!')}
-  if(kind==='bakery'||kind==='roaster')play('pick')
-  if(kind==='bakery')return note('شیرینی پسته‌ای، مهمون شیرینی‌سرا!')
-  if(kind==='roaster')return note('یه مشت آجیل تازه، مهمون مغازه!')
+  if(Object.hasOwn(stores,kind)||kind==='fridge')return foodMenu(kind)
+  if(Object.hasOwn(groceries,kind))return note(groceries[kind][0]+'، نوش جان!')
   if(kind==='hafez'){play('book');return}
   if(['melon','anar','orange','nuts','cake'].includes(kind)){
     play('pick')
@@ -689,6 +914,7 @@ async function use(kind){
     return note(names[kind]+(open?' باز شد':' بسته شد'))
   }
   if(kind==='shop'){
+    if(!ready&&mine&&!mine.posted)return confirmRecall(mine.id,null,'بستهٔ آماده')
     if(state.sent.length&&state.sent.length>=Object.keys(homes).length-1)return note('برای همهٔ همسایه‌ها نامه فرستادی')
     if(ready||(mine&&!mine.posted))return note(ready?'ارسال آزمایشی به پایان رسید':mine.posted?'بسته ارسال شده':'بسته آماده است، به پست برو')
     const id=crypto.randomUUID()
@@ -746,6 +972,7 @@ async function use(kind){
     if(!r.collected)return note('اول بسته رو از صندوق کنار در بگیر')
     if(!r.opened && kind==='gift')return openGift(r)
     if(busy)return note('در حال ثبت هدیه…')
+    if(handsFull())return note('اول دستت را خالی کن')
     play('pick');active=r.id;held=true;delivery.carry(r.id);inventory();note('به یکی از دو طاقچه نزدیک شو و روش بزن')
   }
   if(kind==='shelf'||kind==='left'){
@@ -1069,31 +1296,83 @@ if(hosted){
   window.addEventListener('storage',e=>{
     if(historyKey&&e.key===historyKey){history=mergeChatHistory(history,readChatHistory(localStorage,historyKey));if(chatPanel.open)renderHistory()}
   })
+  const waiting=[],failed=[]
+  const recover=document.createElement('button')
+  recover.type='button'
+  recover.hidden=true
+  chatStatus.after(recover)
   function updateComposer(message){
-    chatSend.disabled=!!chat||!chatInput.value.trim()||scope==null
-    chatInput.readOnly=!!chat
+    const count=waiting.length+Number(!!chat)
+    const tail=waiting.at(-1)||chat
+    if(tail&&chatPanel.open){
+      chatStatus.title=tail.text
+    }else chatStatus.removeAttribute('title')
+    chatSend.disabled=!chatInput.value.trim()||scope==null||count>=8
     $('#chatCount').textContent=chatInput.value.length.toLocaleString('fa')+' / ۱۴۰'
-    if(message!==undefined)chatStatus.textContent=message
+    recover.hidden=!failed.length
+    recover.textContent='بازیابی ('+failed.length.toLocaleString('fa')+')'
+    if(count>=8)chatStatus.textContent='صف پره، متن بعدی رو نگه دار'
+    else if(count)chatStatus.textContent=message||count.toLocaleString('fa')+' در صف · '+tail.text
+    else if(message!==undefined)chatStatus.textContent=message
+    chatInput.style.height='44px'
+    if(chatInput.value)chatInput.style.height=Math.min(74,chatInput.scrollHeight+2)+'px'
   }
   function abandonChat(message){
-    if(chat){chat=null;updateComposer(message||'ارسال تأیید نشد؛ متن پیام محفوظ است.')}
+    if(!chat)return
+    failed.push(chat.text,...waiting.splice(0).map(m=>m.text))
+    chat=null
+    if(!chatInput.value)chatInput.value=failed.shift()
+    updateComposer(message||'ارسال تأیید نشد.')
+  }
+  recover.onclick=()=>{
+    if(chatInput.value)return updateComposer('اول کادر پیام رو خالی کن.')
+    chatInput.value=failed.shift()||''
+    updateComposer('متن بازیابی شد.')
+    chatInput.focus({preventScroll:true})
   }
   chatInput.addEventListener('input',()=>updateComposer(''))
   $('#chatAll').onclick=()=>{historyAll=!historyAll;renderHistory(true)}
   $('#chatClose').onclick=()=>chatPanel.close()
   chatPanel.addEventListener('close',()=>{if(!delivery.placing)lock()})
+  chatPanel.addEventListener('click',e=>{
+    if(e.target!==chatPanel)return
+    const r=chatPanel.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)chatPanel.close()
+  })
+  chatSend.onpointerdown=e=>e.preventDefault()
   $('#chatForm').onsubmit=e=>{
     e.preventDefault()
     const loc=refreshScope(),text=chatInput.value.trim().slice(0,140)
-    if(loc==null||!text||chat)return
-    if(performance.now()-lastChat<1300){updateComposer('یه لحظه صبر کن و دوباره بزن.');return}
-    chat={text,loc,id:crypto.randomUUID(),actor:state.actor,started:Date.now()}
-    updateComposer('در حال ارسال…')
-    presence()
+    if(loc==null||!text||waiting.length>=7)return
+    const next={text,loc,id:crypto.randomUUID(),actor:state.actor,started:Date.now()}
+    const first=!chat
+    if(first)chat=next
+    else waiting.push(next)
+    chatInput.value=''
+    chatInput.focus({preventScroll:true})
+    updateComposer()
+    if(first)presence()
   }
+  let multiline=false
   chatInput.addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!touch){e.preventDefault();$('#chatForm').requestSubmit()}
+    multiline=e.key==='Enter'&&e.shiftKey
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#chatForm').requestSubmit()}
   })
+  chatInput.addEventListener('keyup',()=>{multiline=false})
+  chatInput.addEventListener('beforeinput',e=>{
+    if(touch&&!multiline&&['insertParagraph','insertLineBreak'].includes(e.inputType)&&!e.isComposing){e.preventDefault();$('#chatForm').requestSubmit()}
+  })
+  let follow=true
+  chatList.addEventListener('scroll',()=>{follow=chatList.scrollHeight-chatList.scrollTop-chatList.clientHeight<48})
+  function sizeChat(){
+    if(!chatPanel.open)return
+    const height=window.visualViewport?.height||innerHeight
+    chatPanel.classList.toggle('short-chat',height<350)
+    chatPanel.classList.toggle('tiny-chat',height<205)
+    if(follow)requestAnimationFrame(()=>{chatList.scrollTop=chatList.scrollHeight})
+  }
+  window.visualViewport?.addEventListener('resize',sizeChat)
+  window.addEventListener('resize',sizeChat)
   let pendingEmote=null,lastEmote=-Infinity
   let packed=false,pendingSnow=null,lastSnow=-Infinity
   const seenSnow=new Set()
@@ -1105,7 +1384,9 @@ if(hosted){
     snowButton.title=value?'پرتاب گلوله برفی · F':'برداشتن برف · F'
     snowButton.setAttribute('aria-label',snowButton.title)
   }
+  document.addEventListener('kitActive',()=>packSnow(false))
   function snowAction(){
+    if(handsFull())return note('اول دستت را خالی کن')
     if(!outsidePosition()||dialog.open||delivery.placing||seated())return
     if(held)return note("اول هدیه رو بذار کنار.")
     if(pendingSnow||performance.now()-lastSnow<1100)return
@@ -1224,6 +1505,7 @@ if(hosted){
     finally{if(generation===photoGeneration){photoBusy=false;photoShutter.disabled=false}}
   }
   $('#emote').onclick=()=>{
+    if(handsFull())return note('اول دستت را خالی کن')
     if(dialog.open||delivery.placing||emoteLocation()==null)return
     show('حرکات نمایشی','<div class="emote-grid">'+Object.entries(emotes).map(([id,label])=>'<button type="button" data-emote="'+id+'">'+emoteIcon(id)+'<span>'+label+'</span></button>').join('')+'<button type="button" id="pairMenuOpen"><span>حرکت دونفره</span></button><button type="button" id="groupPhotoOpen"><span>عکس گروهی</span></button></div>','',null,'emotes')
     $('#pairMenuOpen').onclick=()=>{dialog.close();pairMenu()}
@@ -1264,6 +1546,7 @@ if(hosted){
     const el=document.createElement('div')
     el.textContent=name+' ◂ '+text
     const feed=$('#feed')
+    el.onclick=()=>$('#chat').click()
     feed.append(el)
     if(feed.children.length>3)feed.firstChild.remove()
     setTimeout(()=>el.remove(),8500)
@@ -1275,6 +1558,9 @@ if(hosted){
     historyAll=false
     unlockForUI()
     chatPanel.showModal()
+    follow=true
+    sizeChat()
+    chatInput.focus({preventScroll:true})
     renderHistory(true)
     updateComposer()
   }
@@ -1304,7 +1590,7 @@ if(hosted){
     busy=true;lastSent=performance.now();lastPosition=location
     active=!!location
     if(chat&&Date.now()-chat.started>12000)abandonChat('ارسال تأیید نشد؛ دوباره امتحان کن.')
-    const sent=chat?.loc===current?chat:null
+    const sent=chat?.loc===current&&performance.now()-lastChat>=1050?chat:null
     if(pendingEmote&&(!location||pendingEmote.loc!==(location.home??(location.communityFloor!=null?'community:'+location.communityFloor:'street'))))pendingEmote=null
     const sentEmote=pendingEmote
     const sentSnow=outdoors?pendingSnow:null
@@ -1323,10 +1609,16 @@ if(hosted){
       if(sent&&data.chatAck?.id===sent.id&&data.chatAck.accepted){
         const m={actor:sent.actor,name:'من',scope:sent.loc,id:sent.id,at:data.chatAck.at,text:sent.text}
         if(state?.actor===sent.actor)rememberMessage(m)
-        if(chat===sent){chat=null;chatInput.value='';lastChat=performance.now();updateComposer('ارسال شد ✓')}
+        if(chat===sent){
+          chat=waiting.shift()||null
+          if(chat)chat.started=Date.now()
+          lastChat=performance.now()
+          updateComposer(chat?undefined:'ارسال شد ✓')
+        }
         if(emoteLocation()===current)line('من',sent.text)
       }else if(sent&&chat===sent){
-        abandonChat(data.chatAck?.reason==='rate'?'یه لحظه صبر کن و دوباره بزن.':'ارسال تأیید نشد؛ متن پیام محفوظ است.')
+        if(data.chatAck?.reason==='rate')lastChat=performance.now()
+        else abandonChat()
       }
       if(emoteLocation()!==current){refreshScope();showNeighbors([]);return}
       if(!location){clearStreet();return}
@@ -1402,14 +1694,190 @@ if(hosted){
 
 // Load YouTube only for viewers who deliberately enter the screening.
 const cinemaOrigin='https://www.youtube-nocookie.com'
+let theaterVideo=null,theaterKey='',theaterURL
+async function theater(){
+  const film=state?.town?.cinema
+  const key=inCinema()&&film?.file&&film.started?film.file+film.started:''
+  if(key===theaterKey){if(theaterVideo&&!theaterVideo.paused&&Math.abs(theaterVideo.currentTime-filmTime(film))>4&&filmTime(film)<theaterVideo.duration)theaterVideo.currentTime=filmTime(film);return}
+  theaterKey=key
+  projectMovie(null)
+  if(theaterVideo){theaterVideo.pause();theaterVideo.removeAttribute('src');theaterVideo.load();theaterVideo=null}
+  if(theaterURL){URL.revokeObjectURL(theaterURL);theaterURL=null}
+  if(!key)return
+  try{
+    const hit=await window.caches?.match('/cinema-cache/'+film.file)
+    const blob=hit&&await hit.blob()
+    const src=blob?null:(await api('moviePlayback',{file:film.file})).presignedUrl
+    if(theaterKey!==key)return
+    const v=document.createElement('video')
+    theaterVideo=v
+    v.crossOrigin='anonymous';v.playsInline=true;v.muted=!prefs.sound
+    v.onloadedmetadata=()=>{
+      if(theaterVideo!==v)return
+      v.currentTime=Math.min(v.duration,filmTime(film))
+      v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})
+    }
+    v.src=src||(theaterURL=URL.createObjectURL(blob))
+    projectMovie(v)
+  }catch{if(theaterKey===key)note('دریافت فیلم ممکن نشد. دوباره وارد سالن شو.')}
+}
+setInterval(theater,600)
 let screening=''
+let releaseMovie=()=>{},uploading=false
+function clearMovie(){
+  releaseMovie()
+  releaseMovie=()=>{}
+}
+function sendMovie(url,file,progress){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest()
+    xhr.open('PUT',url)
+    xhr.setRequestHeader('Content-Type','video/mp4')
+    xhr.upload.onprogress=e=>progress(Math.floor(100*e.loaded/file.size))
+    xhr.onerror=xhr.onabort=()=>reject(Error('ارتباط قطع شد. دوباره آپلود کن.'))
+    xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(Error('آپلود پذیرفته نشد. حجم فایل و اتصال را بررسی کن.'))
+    xhr.send(file)
+  })
+}
+function movieUploadControls(){
+  const pick=$('#moviePick'),btn=$('#movieUpload'),msg=$('#movieStatus')
+  btn.disabled=uploading
+  if(uploading)msg.textContent='در حال آپلود… این صفحه را نبند.'
+  btn.onclick=async()=>{
+    const file=pick.files[0]
+    if(uploading)return
+    if(!file||!/[.]mp4$/i.test(file.name)||!file.size||file.size>movieLimit){
+      msg.textContent='یک فایل MP4 تا ۵۰۰ مگابایت انتخاب کن.'
+      return
+    }
+    if(state.town?.cinema&&!confirm('بعد از آپلود، این فیلم جای اکران فعلی را بگیرد؟'))return
+    uploading=true
+    btn.disabled=true
+    msg.textContent='در حال آماده‌سازی…'
+    try{
+      const ticket=await api('movieUpload',{size:file.size})
+      const chunk=12*1024*1024
+      for(let offset=0;offset<file.size;offset+=chunk){
+        const part=file.slice(offset,offset+chunk,'video/mp4')
+        for(let attempt=0;;attempt++){
+          try{await sendMovie(ticket.presignedUrl+'&part='+offset/chunk,part,n=>msg.textContent='آپلود '+Math.floor((offset+part.size*n/100)*100/file.size)+'٪');break}
+          catch(err){if(attempt>=1)throw err;await new Promise(r=>setTimeout(r,1500))}
+        }
+      }
+      await changeFilm({file:ticket.file,size:file.size,prepare:true})
+      note('فیلم آماده است. برای پخش، شروع اکران را بزن.')
+    }catch(err){
+      msg.textContent=err.message
+      note(err.message)
+    }finally{
+      uploading=false
+      if($('#movieUpload'))$('#movieUpload').disabled=false
+    }
+  }
+}
+async function fileScreen(box,film){
+  const waiting=film.started===null
+  const label=document.createElement('p'),status=document.createElement('p')
+  label.textContent=(waiting?'فیلم آماده است · منتظر شروع اکران':'اکران مشترک')+' · '+Math.ceil(film.size/1048576).toLocaleString('fa')+' مگابایت'
+  const video=document.createElement('video')
+  video.controls=true
+  video.playsInline=true
+  video.muted=!prefs.sound
+  video.preload='metadata'
+  video.hidden=waiting&&!state.mayor
+  box.append(label,video,status)
+  let disposed=false,localURL,source,cache
+  const controller=new AbortController()
+  const path='/cinema-cache/'+film.file
+  releaseMovie=()=>{
+    disposed=true
+    controller.abort()
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+    if(localURL)URL.revokeObjectURL(localURL)
+  }
+  function button(text,action){
+    const b=document.createElement('button')
+    b.type='button'
+    b.textContent=text
+    b.onclick=action
+    box.append(b)
+    return b
+  }
+  function syncVideo(){
+    if(waiting||!video.readyState)return
+    const t=filmTime(film)
+    if(t>=video.duration){status.textContent='اکران به پایان رسیده است.';return}
+    video.currentTime=t
+    video.play().catch(()=>{if(!disposed)status.textContent='برای پخش روی ▶ بزن.'})
+  }
+  function attach(src){
+    video.onloadedmetadata=syncVideo
+    video.onplaying=()=>{
+      if(waiting||disposed)return
+      const t=filmTime(film)
+      if(t<video.duration&&Math.abs(video.currentTime-t)>3)video.currentTime=t
+    }
+    video.onerror=()=>{if(!disposed)status.textContent='فیلم باز نشد. اتصال یا سازگاری MP4 را بررسی کن و دوباره تلاش کن.'}
+    video.src=src
+  }
+  if(state.mayor)button(waiting?'شروع اکران برای همه':'شروع دوباره برای همه',async e=>{
+    if(!waiting&&!confirm('پخش برای همه از ابتدا شروع شود؟'))return
+    const b=e.currentTarget
+    b.disabled=true
+    try{await changeFilm({file:film.file})}catch(err){status.textContent=err.message;b.disabled=false}
+  })
+  if(!waiting)button('همگام‌سازی با سالن',syncVideo)
+  button('تلاش دوباره',()=>{screening='';refreshCinema()})
+  try{
+    try{cache=await caches.open('mahtab-video-v1')}catch{}
+    const saved=await cache?.match(path)
+    if(saved){
+      const blob=await saved.blob()
+      if(disposed)return
+      if(blob.size===film.size){
+        localURL=URL.createObjectURL(blob)
+        status.textContent='نسخهٔ ذخیره‌شده روی این دستگاه آماده است.'
+        if(!video.hidden)attach(localURL)
+        button('حذف از این دستگاه',async()=>{await cache.delete(path);screening='';refreshCinema()})
+        return
+      }
+    }
+    if(disposed)return
+    if(!video.hidden){
+      source=(await api('moviePlayback',{file:film.file})).presignedUrl
+      if(disposed)return
+      attach(source)
+    }
+    if(cache)button('ذخیره روی این دستگاه',async e=>{
+      const b=e.currentTarget
+      b.disabled=true
+      status.textContent='در حال ذخیره… تا پایان دانلود سینما را نبند.'
+      try{
+        const r=await fetch((await api('moviePlayback',{file:film.file})).presignedUrl,{signal:controller.signal})
+        if(r.status!==200)throw Error()
+        const blob=await r.blob()
+        if(blob.size!==film.size||disposed)throw Error()
+        await cache.put(path,new Response(blob,{headers:{'Content-Type':'video/mp4'}}))
+        for(const key of await cache.keys())if(new URL(key.url).pathname!==path)await cache.delete(key)
+        if(!disposed){screening='';refreshCinema()}
+      }catch{
+        status.textContent='ذخیره نشد. فضای خالی و اتصال را بررسی کن.'
+        b.disabled=false
+      }
+    })
+    else status.textContent='این مرورگر ذخیرهٔ محلی را پشتیبانی نمی‌کند.'
+  }catch{if(!disposed)status.textContent='دریافت فیلم ممکن نشد. دوباره تلاش کن.'}
+}
 function openCinema(){
-  const controls=state.mayor?'<details><summary>مدیریت اکران</summary><input type="url" name="movie" dir="ltr" placeholder="https://youtu.be/…" aria-label="لینک یوتیوب"><button type="submit">شروع برای همه</button><button type="button" id="endFilm">پایان اکران</button></details>':''
+  const controls=state.mayor?'<section class="movie-admin"><strong>آماده‌سازی فیلم</strong><small>MP4 با تصویر H.264 و صدای AAC · حداکثر ۵۰۰ مگابایت · نگهداری ۷۲ ساعت</small><input id="moviePick" aria-label="انتخاب فیلم" type="file" accept="video/mp4,.mp4"><button type="button" id="movieUpload">آپلود برای اکران</button><span id="movieStatus" role="status"></span><button type="button" id="endFilm">پایان اکران</button></section><details><summary>پخش با لینک یوتیوب</summary><input type="url" name="movie" dir="ltr" placeholder="https://youtu.be/…" aria-label="لینک یوتیوب"><button type="submit">شروع برای همه</button></details>':''
   show('سینما مهتاب','<div id="screening"></div>'+controls,null,state.mayor?async data=>{
     const url=data.get('movie')
     if(!youtubeId(url))throw Error('لینک معتبر یک ویدیوی یوتیوب رو وارد کن.')
     await changeFilm({url})
   }:null,'cinema')
+  if(state.mayor)movieUploadControls()
   if(state.mayor)$('#endFilm').onclick=async e=>{
     e.currentTarget.disabled=true
     try{await changeFilm({stop:true})}catch(err){note(err.message)}
@@ -1422,14 +1890,15 @@ async function changeFilm(params){
   const result=await api('mayorCommand',{command:'cinema',requestId:crypto.randomUUID(),...params})
   civicRevision++
   state.town=result.municipal.town
-  if(dialog.open&&dialogRevision===revision)openCinema()
+  if(dialog.open&&dialogRevision===revision&&$('#screening'))openCinema()
 }
 function filmTime(film){return Math.max(0,(townNow()-film.started)/1000)}
 function refreshCinema(){
   const box=$('#screening')
   if(!dialog.open||!box)return
-  const film=state.town?.cinema,key=film?film.id+':'+film.started:'empty'
+  const film=state.town?.cinema,key=film?(film.file||film.id)+':'+film.started:'empty'
   if(key===screening&&box.childElementCount)return
+  clearMovie()
   screening=key
   box.replaceChildren()
   if(!film){
@@ -1438,6 +1907,8 @@ function refreshCinema(){
     box.append(p)
     return
   }
+  if(film.file&&film.started&&inCinema()){box.textContent='فیلم روی پردهٔ سالن در حال نمایش است.';return}
+  if(film.file)return fileScreen(box,film)
   const frame=document.createElement('iframe')
   frame.title='اکران مشترک سینما مهتاب'
   frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
@@ -1465,4 +1936,4 @@ window.addEventListener('message',e=>{
   }
 })
 let playerSeekAt=0
-dialog.addEventListener('close',()=>{if(!dialog.open){$('#screening')?.replaceChildren();screening=''}})
+dialog.addEventListener('close',()=>{if(!dialog.open){clearMovie();$('#screening')?.replaceChildren();screening=''}})

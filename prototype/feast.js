@@ -1,3 +1,4 @@
+import {groceries} from './pantry.js'
 import {flame} from './effects.js'
 import * as T from './three.module.js'
 import {servingHand,group,build,wood,dark,gold,cream,red,blue,heat} from './models.js'
@@ -48,6 +49,72 @@ function stove(scene,solid){
 
 // Each serving is built in bite-sized sections. Hide batches from the end
 // so partly eaten food keeps its scale and exposes the cut surface.
+// Build the food in three sections so each bite removes a complete slice.
+function grocery(name){
+  return (b,j)=>{
+    const x=(j-1)*.054
+    if(name==='pistachio'||name==='almond'){
+      const shell=name==='pistachio'
+      for(let k=-1;k<=1;k++){
+        const z=k*.045,y=.016+(k===0?.012:0),angle=.32*(j+k)
+        b(x,y,z,.045,.027,.032,shell?'#e2bf87':'#a35525',0,angle)
+        b(x,y+.012,z,.033,.012,.019,shell?'#89a538':'#d8914b',0,angle)
+      }
+      return
+    }
+    if(name==='donut'){
+      for(let k=0;k<18;k++){
+        const a=k*Math.PI/9,dx=.079*Math.cos(a),z=.079*Math.sin(a)
+        if(Math.abs(dx)<.035?j!==1:j!==(dx<0?0:2))continue
+        b(dx,.032,z,.066,.054,.04,'#de8b43',0,-a)
+        b(dx,.064,z,.063,.022,.04,'#632e2b',0,-a)
+        b(dx,.078,z,.022,.006,.008,[cream,'#f998ac',gold][k%3],0,k)
+      }
+    }else if(name==='baklava'){
+      for(let i=0;i<7;i++)b(x,.009+i*.014,0,.054,.014,.124,i===3?'#698139':i%2?'#c57525':'#f3bb53')
+      for(let k=-2;k<=2;k++)b(x+.009*Math.sin(k),.102,k*.02,.018,.012,.013,k%2?'#91ad4f':'#60722b',0,j+k)
+    }else if(name==='grapes'){
+      for(let k=0;k<3;k++)for(let i=0;i<3-k;i++)
+        b(x*(1-k*.15),.03+k*.05,(i-1+k*.5)*.052,.051,.052,.052,['#633572','#944995','#522f67'][(i+k+j)%3],0,.2)
+    }else{
+      const pear=name==='pear',berry=name==='berry'
+      const widths=pear?[3,4,4,3,2,2]:berry?[1,2,3,4,4]:[3,4,4,4,3]
+      widths.forEach((w,k)=>{
+        const a=w*.013
+        b((j-1)*a,.018+k*.035,0,a,.036,a*(j===1?3.5:2.55),pear?(j===1?'#e2d65e':'#abc045'):berry?'#ec3545':j===1?'#e33236':'#b62137')
+        if(berry)for(const side of [-1,1])b((j-1)*a,.018+k*.035,side*a*(j===1?1.75:1.28),.007,.012,.005,cream)
+      })
+      if(!berry&&j===1)b(0,.117,-.093,.018,.035,.005,pear?'#ffed85':'#ff8174')
+    }
+    if(j===1&&!['donut','baklava'].includes(name)){
+      const y=name==='pear'?.21:name==='grapes'?.15:.175
+      b(0,y+.016,0,.014,.047,.015,wood,-.2)
+      b(.03,y+.027,0,.059,.015,.034,'#659941',.42,.32)
+      b(-.025,y+.021,0,.05,.013,.032,'#31805b',-.25,-.4)
+    }
+  }
+}
+function refrigerator(scene,solid){
+  const fridge=group(scene,3.72,0,2.27,Math.PI)
+  fridge.userData.action='fridge'
+  solid(3.72,2.27,1,.86)
+  build(fridge,b=>{
+    b(0,1.04,0,.98,2,.77,'#235c62')
+    for(const [y,h] of [[.77,1.36],[1.77,.56]]){
+      b(0,y,.4,.94,h,.095,'#a6d9c9')
+      b(0,y,.45,.86,h-.08,.018,'#81c2b8')
+      b(.34,y+.04,.505,.05,h*.52,.075,gold)
+    }
+    for(let i=-4;i<=4;i++)b(i*.08,.075,.39,.042,.065,.09,dark)
+    b(0,1.77,.47,.22,.04,.02,cream)
+    b(0,1.77,.47,.04,.22,.02,cream)
+    for(const a of [-.785,.785])b(0,1.77,.47,.04,.22,.02,cream,a)
+    b(-.12,1.12,.48,.31,.34,.02,cream,-.09)
+    b(-.12,1.27,.5,.067,.063,.045,red)
+    for(let i=0;i<3;i++)b(-.12,1.18-i*.065,.495,.19,.014,.01,wood,-.09)
+  })
+  return fridge
+}
 function servings(g,draw){
   const ends=[]
   let count=0
@@ -207,6 +274,8 @@ function divan(b){
 export function feast(scene,camera,solid){
   const hand=servingHand(scene,camera)
   const fire=stove(scene,solid)
+  const fridge=refrigerator(scene,solid)
+  const meals=new Map()
   const snacks=[]
   function add(name,x,y,z,draw,angle=0){
     const g=group(scene,x,y,z,angle)
@@ -219,6 +288,8 @@ export function feast(scene,camera,solid){
   }
   for(const z of [-.132,.13])add('orange',-.243,.778,z,(b,j)=>fruit(b,j,true),z)
   for(const s of [-1,1])add('melon',s*.706,.747,-.165,melon)
+  for(const [i,name] of ['apple','grapes','pear'].entries())
+    add(name,(i-1)*.254,.755,-.46,grocery(name))
   const fruitDish=pomegranate(scene),seeds=fruitDish.cup
   add('nuts',-.227,.747,.472,nuts)
   add('hafez',.204,.747,.474,divan,-.09)
@@ -229,17 +300,36 @@ export function feast(scene,camera,solid){
     b(x,0,0,.04,.031,.072,j===1?'#bd6837':cream,0,j*.21)
     b(x,.014,0,.019,.016,.048,j===1?'#e99e51':'#93ad3c',0,j*.21)
   })
-  const cake=group(scene)
-  servings(cake,sweet)
-  for(const food of [handful,cake]){
-    food.visible=false
-    food.children[0].raycast=()=>{}
-  }
+  handful.visible=false
+  handful.children[0].raycast=()=>{}
   let current,time=0
   const destination=new T.Vector3(),rotation=new T.Quaternion(),tilt=new T.Quaternion()
   return {
     fire,
     // Reuse the exact household food generators and the original eating animation.
+    counter:new T.Vector3(),
+    eatHeld(){
+      if(!current?.waiting)return false
+      current.waiting=false
+      current.start=Math.max(current.start,time-4.8*.19)
+      return true
+    },
+    serve(name,point){
+      if(current||!Object.hasOwn(groceries,name))return false
+      if(!meals.has(name)){
+        const g=group(scene)
+        servings(g,grocery(name))
+        g.userData.action=name
+        g.children[0].raycast=()=>{}
+        meals.set(name,g)
+      }
+      const g=meals.get(name)
+      g.visible=true
+      if(point)g.position.copy(point)
+      else g.position.copy(fridge.position).add(new T.Vector3(0,1.23,-.55))
+      current={g,start:time,home:g.position.clone(),rotation:g.quaternion.clone(),sample:true,waiting:!!point}
+      return true
+    },
     addCampFood(name,x,y,z,angle=0){
       const recipes={orange:(b,j)=>fruit(b,j,true),anar:(b,j)=>fruit(b,j,false),melon,nuts,cake:sweet}
       let entry
@@ -249,7 +339,8 @@ export function feast(scene,camera,solid){
         bowl(g,.194);build(g,b=>{arils(b,102,.146,.11,.025);arils(b,104,.165,.144,.028)})
         entry={g,home:g.position.clone(),rotation:g.quaternion.clone(),until:0}
         snacks.push(entry)
-      }else if(recipes[name])entry=add(name,x,y,z,recipes[name],angle)
+      }else if(Object.hasOwn(groceries,name))entry=add(name,x,y,z,grocery(name),angle)
+      else if(recipes[name])entry=add(name,x,y,z,recipes[name],angle)
       if(entry)entry.camp=true
       return entry?.g
     },
@@ -258,14 +349,6 @@ export function feast(scene,camera,solid){
     },
     get pouring(){return !!current?.pour},
     get busy(){return !!current},
-    sample(action,point){
-      if(current)return false
-      const g=action==='bakery'?cake:handful
-      g.visible=true
-      g.position.copy(point)
-      current={g,start:time,home:point.clone(),rotation:g.quaternion.clone(),sample:true}
-      return true
-    },
     take(obj){
       if(current)return false
       if(obj===seeds||obj===fruitDish.dish){
@@ -310,9 +393,10 @@ export function feast(scene,camera,solid){
       const {g,start,home}=current,name=g.userData.action
       const book=name==='hafez'
       const duration=book?1.05:g===handful?3.6:4.8
-      const u=Math.min(1,(t-start)/duration)
+      // Pause a purchase after the lift, before the first bite.
+      const u=Math.min(current.waiting ? .19 : 1,(t-start)/duration)
       const returning=g===seeds?T.MathUtils.smoothstep(u,.91,1):0
-      const lift=still?0:(1-returning)*Math.sin(Math.PI/2*Math.min(1,u*(book?2:5)))**2
+      const lift=still?(current.sample?1:0):(1-returning)*Math.sin(Math.PI/2*Math.min(1,u/(book?.5:.19)))**2
       const phase=Math.max(0,(u-.19)/.27)
       const bite=book||still?0:Math.sin(Math.PI*(phase%1))**4
       const portions=g===seeds?fruitDish.portions:g.userData.portions
@@ -321,8 +405,8 @@ export function feast(scene,camera,solid){
         const contents=g===seeds?fruitDish.grains:g.children[0]
         contents.count=portions[2-eaten]||0
         if(eaten!==current.eaten){
-          const food=g===handful?'nuts':g===cake?'cake':name
-          if(eaten)document.dispatchEvent(new CustomEvent('bite',{detail:food}))
+          const food=g===handful?'nuts':name
+          if(eaten)document.dispatchEvent(new CustomEvent('bite',{detail:Object.hasOwn(groceries,food)?(['donut','baklava'].includes(food)?'cake':['almond','pistachio'].includes(food)?'nuts':'orange'):food}))
           current.eaten=eaten
         }
       }

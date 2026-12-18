@@ -38,13 +38,17 @@ export function youtubeId(value){
     return id&&/^[a-zA-Z0-9_-]{11}$/.test(id)?id:null
   }catch{return null}
 }
+export const movieLimit=500*1024*1024
+export const movieId=id=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
 export function publicTown(world,now){
   const mayor=mayorAccount(world),c=config(world)
   if(!mayor)return null
   const notice=c.notice&&c.notice.until>now?{id:c.notice.id,text:c.notice.text,until:c.notice.until}:null
   const event=c.event&&c.event.until>now?{id:c.event.id,kind:c.event.kind,started:c.event.started,until:c.event.until}:null
   const film=c.cinema
-  const cinema=film&&/^[a-zA-Z0-9_-]{11}$/.test(film.id)&&integer(film.started,0,now)&&now-film.started<43200000?{id:film.id,started:film.started}:null
+  const cinema=film&&movieId(film.file)&&integer(film.size,1,movieLimit)&&
+    (film.started===null||integer(film.started,0,now)&&now-film.started<43200000)
+    ?{file:film.file,size:film.size,started:film.started}:film&&/^[a-zA-Z0-9_-]{11}$/.test(film.id)&&integer(film.started,0,now)&&now-film.started<43200000?{id:film.id,started:film.started}:null
   return {...(cinema?{cinema}:{}),mayorActor:MAYOR_ACTOR,weather:snowLevels.includes(c.weather)?c.weather:'normal',
     clockOffset:integer(c.clockOffset,-720,720)?c.clockOffset:0,music:tracks.includes(c.music)?c.music:null,
     musicVolume:integer(c.musicVolume,0,100)?c.musicVolume:45,
@@ -73,6 +77,19 @@ export function mayorCommand(world,player,input,now,uuid){
   switch(command){
     case 'cinema':{
       if(input.stop===true){delete c.cinema;detail='stop';break}
+      if(input.file!==undefined){
+        if(!movieId(input.file))return null
+        if(input.prepare===true){
+          if(!integer(input.size,1,movieLimit))return null
+          c.cinema={file:input.file,size:input.size,started:null}
+          detail='prepare'
+        }else{
+          if(c.cinema?.file!==input.file)return null
+          c.cinema.started=now
+          detail='play'
+        }
+        break
+      }
       const id=youtubeId(input.url)
       if(!id)return null
       c.cinema={id,started:now}
@@ -81,7 +98,7 @@ export function mayorCommand(world,player,input,now,uuid){
     case 'powers':
       c.powers=normalizePowers(input.powers);detail='personal powers';break
     case 'announce':{
-      const text=shortText(input.text,180)
+      const text=typeof input.text==='string'&&input.text.length<=1000?input.text.trim():''
       if(!text)return null
       c.notice={id:requestId,text,until:now+24*60*60*1000};detail='announcement';break
     }

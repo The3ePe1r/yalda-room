@@ -519,7 +519,9 @@ export function servingHand(scene,camera){
     root.position.copy(object.position).add(shift)
     root.position.addScaledVector(delta.set(.13,-.32,.08).applyQuaternion(camera.quaternion),1-close)
     index=0
-    const px=glass?.092:.056, py=glass?-.018:-.043
+    const gripKind=object.userData.action
+    const wrap=gripKind==='packGrip'
+    const px=glass?.092:wrap?.105:.056, py=glass?-.018:-.043
     // A continuous forearm with the bands perpendicular to its axis.
     const along=(a,b,w,h,c)=>bone(px+.016+a*.56,py-.017-a*.64,.049+a,
       px+.016+b*.56,py-.017-b*.64,.049+b,w,h,c)
@@ -542,6 +544,18 @@ export function servingHand(scene,camera){
       bone(.102,.003,.026,.067,.021,.072,.052,.045,skin)
       bone(.067,.021,.072,.012,.033,.078,.043,.038,warm)
       bone(.046,.026,.098,.022,.031,.099,.009,.023,tip)
+    }else if(gripKind==='pinch'||wrap){
+      // The anchor is the gap between the index and middle fingers.
+      bone(px,-.046,-.036,px,-.042,.045,.086,.084,skin)
+      for(let i=0;i<4;i++){
+        const y=.026-.029*i,z=wrap?-.058:-.016
+        const reach=wrap?-.018:i<2?-.022:.029
+        bone(px,y-.014,.009,px-.013,y,z,.031,.026,skin)
+        bone(px-.013,y,z,reach,y,z+.006,.026,.023,warm)
+        bone(reach,y,z+.006,reach-.01,y-.002,z+.024,.022,.021,tip)
+      }
+      bone(px,-.028,.039,px-.025,.002,.058,.042,.042,skin)
+      bone(px-.025,.002,.058,wrap?.008:.022,.005,.056,.035,.038,warm)
     }else{
       bone(.04,-.026,-.058,.04,-.025,.057,.118,.065,skin)
       for(let i=0;i<4;i++){

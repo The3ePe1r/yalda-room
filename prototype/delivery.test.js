@@ -109,3 +109,36 @@ test('local homes admit guests directly through an open door',async t=>{
   await call(guestKey,'visitLeave')
   assert.equal((await call(guestKey,'state',{home:owner.actor})).status,403)
 })
+
+test('smoking inventory survives SQLite restart and concurrent take requests',async t=>{
+  const path=mkdtempSync(tmpdir()+'/yalda-smoking-')+'/fixture.db'
+  async function start(){
+    const {keys,server}=instance(path,()=>release)
+    server.listen(0,'127.0.0.1')
+    await once(server,'listening')
+    t.after(()=>server.listening&&server.close())
+    const owner=[...keys].find(([,id])=>id===111)[0],guest=keys.keys().next().value
+    async function call(data,key=owner){
+      const response=await fetch('http://127.0.0.1:'+server.address().port+(data?'/smoke':'/state'),{
+        method:'POST',headers:{authorization:key},body:JSON.stringify(data||{})})
+      return (await response.json()).smoking
+    }
+    return {server,call,guest}
+  }
+  const {server,call,guest}=await start()
+  const {count}=await call()
+  await call({move:'pack',rev:0})
+  await new Promise(resolve=>setTimeout(resolve,560))
+  await call({move:'open',rev:1})
+  await new Promise(resolve=>setTimeout(resolve,520))
+  const attempts=await Promise.all([0,1].map(()=>call({move:'take',rev:2})))
+  assert.equal(attempts.filter(Boolean).length,1)
+  assert.equal(await call(null,guest),undefined)
+  assert.equal(await call({move:"pack",actor:111,rev:0},guest),undefined)
+  await new Promise(resolve=>server.close(resolve))
+  const second=await start()
+  const saved=await second.call()
+  assert.equal(saved.count,count-1)
+  assert.equal(saved.action,'take')
+  assert.equal(saved.rev,3)
+})

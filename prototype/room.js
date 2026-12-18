@@ -1,9 +1,11 @@
+import {groceries} from './pantry.js'
 import {servingHand} from './models.js'
 import {mist} from './effects.js'
 import {ticker,tehranSun} from './tehran.js'
 import {COMMUNITY,COMMUNITY_FLOORS,COMMUNITY_ROOMS,COMMUNITY_TEA,communityGround,communityRoomAt,communityArea,communityInterior,communityWalkable,communityFloorAllowed,communityFloorHeight,nearCommunityLift} from './community.js'
 import {crowd,photoAvatar,localPet} from './people.js'
 import {photoOrbit,photoCameraPose,initialPhotoOrbit} from './photo-orbit.js'
+import {smokingView} from './smoking-view.js'
 import {clock,finish} from './lighting.js'
 import {feast} from './feast.js'
 import {details,paint,teaTime} from './winter.js'
@@ -224,11 +226,14 @@ function neighborhood(data){
       const y=x===-48?.797:.8
       for(const [name,dx,dz,angle] of [
         ['melon',-.34,-.53,.1],['orange',.28,-.48,.2],['anar',.29,-.13,0],
-        ['nuts',-.31,.13,0],['seeds',.29,.37,0],['cake',-.28,.67,0]
+        ['nuts',-.31,.13,0],['seeds',.29,.37,0],['cake',-.28,.67,0],
+        ['berry',.31,-.66,0],['donut',-.32,.40,0],['baklava',.29,.67,0]
       ])table.addCampFood(name,x+dx-offset,y,z+dz,angle)
       tea.addCampCup(x-.29-offset,y+.016,z-.92,-1)
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
+    for(const x of [45.5,64.5])for(const [i,name] of Object.keys(groceries).entries())
+      table.addCampFood(name,x-offset+(i%2?.26:-.26),1.022,18.71+Math.floor(i/2)*.66)
     for(const cup of COMMUNITY_TEA)tea.addCampCup(cup.x-offset,cup.y,cup.z,cup.side)
     for(const [y,z,title] of [[3.48,12.76,'سینما مهتاب'],[2.62,24.51,'برای تماشا بزن']]){
       const marker=group(CINEMA_X-offset,y,z)
@@ -236,14 +241,19 @@ function neighborhood(data){
       marker.rotation.y=Math.PI
       const titleBoard=sign(0,0,0,title,marker)
       titleBoard.scale.set(1.65,1.35,1)
-      if(z>20)titleBoard.userData.action='cinema'
+      if(z>20){titleBoard.userData.action='cinema';marker.name='cinema-poster'}
     }
     const hallSign=group(COMMUNITY.x-offset,3.56,14.99);exteriorMarkers.push(hallSign)
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
     for(let level=0;level<3;level++){const marker=group(COMMUNITY.x-offset,communityFloorHeight(level)+2.55,26.18);exteriorMarkers.push(marker);marker.rotation.y=Math.PI;sign(0,0,0,'آسانسور · انتخاب طبقه',marker).userData.action='communityLift'}
     const notice=group(57.76-offset,2.78,17.4);exteriorMarkers.push(notice);notice.rotation.y=-Math.PI/2;sign(0,0,0,'تابلوی اعلانات',notice).userData.action='communityNotice'
-    const officeSign=group(58.2-offset-.23,6.32,25.6);exteriorMarkers.push(officeSign);officeSign.rotation.y=-Math.PI/2;sign(0,0,0,'دفتر شهردار',officeSign)
-    for(const r of COMMUNITY_ROOMS.filter(r=>r.id!=='mayor')){const marker=group(r.doorX-offset-r.side*.23,communityFloorHeight(r.floor)+2.92,r.doorZ);exteriorMarkers.push(marker);marker.rotation.y=-r.side*Math.PI/2;sign(0,0,0,r.name,marker)}
+    // Clear the ceiling trim and shift rear signs away from the lift posts.
+    for(const r of COMMUNITY_ROOMS){
+      const marker=group(r.doorX-offset-r.side*.26,communityFloorHeight(r.floor)+2.70,r.doorZ-(r.back?.26:0))
+      exteriorMarkers.push(marker)
+      marker.rotation.y=-r.side*Math.PI/2
+      sign(0,0,0,r.name,marker).scale.y=.86
+    }
     const campSign=group(CAMP_AREA.x-offset,3.62,13.1);exteriorMarkers.push(campSign)
     campSign.rotation.y=Math.PI
     campEntranceSign(campSign)
@@ -254,6 +264,10 @@ function neighborhood(data){
       marker.rotation.y=Math.PI
       sign(0,0,0,title,marker).userData.action=action
     }
+    const fruitSign=group(market+9.74,2.87,11.08)
+    exteriorMarkers.push(fruitSign)
+    fruitSign.rotation.y=Math.PI
+    sign(0,0,0,'میوه‌فروشی',fruitSign).userData.action='greengrocer'
     for(const s of [-1,1]){
       const marker=group(market+s*8.19,2.87,16.56)
       exteriorMarkers.push(marker)
@@ -324,6 +338,7 @@ function discard(root){
 const otherTaxis=remoteTaxis(scene,camera,()=>offset,discard)
 const companion=localPet(scene,camera,discard,free)
 export function changeCompanion(person){companion.change(person)}
+export const handItems=smokingView(scene,camera)
 const people=crowd(scene,camera,discard,(actor,id)=>otherTaxis.pose(actor,id),()=>offset)
 export function outsidePosition(){
   const {x,z}=camera.position
@@ -833,10 +848,17 @@ function hit(x,y,expected){
         if(expected&&action.split(':')[0]!==expected&&!(expected==='door'&&action.startsWith('entry:')))return
         if(['hafez','anar','orange','nuts','seeds','melon','cake','stove'].includes(action) && h.distance>3.5)return
         if(['hafez','anar','orange','nuts','seeds','melon','cake'].includes(action) && (tea.busy||!table.take(o)))return
+        if(action==='fridge'&&(h.distance>3.5||tea.busy||table.busy))return
+        if(Object.hasOwn(groceries,action)&&(h.distance>3.5||tea.busy||!table.take(o)))return
+        if(action==='greengrocer'){
+          if(camera.position.z>12.4||h.distance>4.5||tea.busy||table.busy)return
+          table.counter.set(market+9.74,1.2,11.35)
+        }
         if(action==='bakery'||action==='roaster'){
           const side=action==='bakery'?-1:1
           const counter=new T.Vector3(market+side*8.74,1.52,Math.max(13,Math.min(19.2,h.point.z)))
-          if(camera.position.distanceTo(counter)>4.5||tea.busy||!table.sample(action,counter))return
+          if(camera.position.distanceTo(counter)>4.5||tea.busy||table.busy)return
+          table.counter.copy(counter)
         }
         if(action.startsWith('campSeat:')&&h.distance>3.7)return
         if(action.startsWith('libraryBook:')&&(communityLocation()?.room!=='library'||communityLevel!==1||h.distance>3.7))return
@@ -869,6 +891,28 @@ function hit(x,y,expected){
   }
 }
 canvas.onpointerleave=()=>delivery.aim(-500,-500)
+let projection
+export function projectMovie(video){
+  if(projection){
+    projection.removeFromParent()
+    projection.material.map.dispose()
+    projection.material.dispose()
+    projection.geometry.dispose()
+    projection=null
+  }
+  const poster=scene.getObjectByName('cinema-poster')
+  if(poster)poster.visible=!video
+  if(!video)return
+  const screen=scene.getObjectByName('mahtab-screen')
+  if(!screen)return
+  const texture=new T.VideoTexture(video)
+  texture.colorSpace=T.SRGBColorSpace
+  projection=new T.Mesh(new T.PlaneGeometry(7.36,4.14),new T.MeshBasicMaterial({map:texture,toneMapped:false}))
+  projection.position.set(0,2.88,24.54)
+  projection.rotation.y=Math.PI
+  screen.add(projection)
+}
+export function inCinema(){return cinemaWalkable(camera.position.x+offset,camera.position.z)}
 export function seated(){return !!(camera.userData.seat||camera.userData.taxiRide)}
 export function near(){
   const {x,z}=camera.position
@@ -1088,6 +1132,7 @@ renderer.setAnimationLoop(now=>{
   weather?.snowBuild(snowStage(),buildState.until-realNow)
   weather?.(camera.position,still?0:ms*.001,time,table.fire.on,townView,realNow,sun.night)
   clock.value=still?0:ms*.001
+  handItems.tick(dt,!!photoSession||tea.busy||table.busy||delivery.placing||packedSnow,still)
   if(photoSession)renderGroupPhoto()
   else{
     drawWorld(prefs.quality)
