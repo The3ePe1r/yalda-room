@@ -681,7 +681,7 @@ test('one camp destination, old square fires and all seats have stable valid pos
   assert.equal(SQUARE_FIRES.length,2)
   assert.equal(COMPLEX.seats.length,26)
   assert.equal(CAMP_SEATS.length,104)
-  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,34)
+  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,104)
   assert.ok(Math.abs(COMPLEX.x-20)>=40)
   assert.deepEqual([...new Set(COMPLEX.seats.map(s=>s.zone))],['fire','tea','gazebo','music','snow'])
   for(const s of CAMP_SEATS)assert.ok(outdoorWalkable(s.x,s.z))
@@ -865,7 +865,7 @@ test('camp supports multiplayer seating and snowballs well beyond the old street
   const p={x:-32,z:34,yaw:0}
   const a=updatePresence([],{actor:101,name:'A'},p,1000)
   assert.ok(a)
-  assert.equal(updatePresence([], {actor:101,name:'A'},{x:-20,z:34,yaw:0},1000),undefined)
+  assert.equal(updatePresence([], {actor:101,name:'A'},{x:-20,z:38,yaw:0},1000),undefined)
   const path=snowballPath(-32,34,0,0)
   assert.ok(path.endZ<31&&path.endZ>=20)
 })
