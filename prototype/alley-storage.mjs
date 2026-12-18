@@ -1,8 +1,10 @@
 const endpoint='https://wbubycplwlrynveptjwp.supabase.co/functions/v1/alley-storage'
 
 async function call(input){
-  const token=process.env.ALLEY_PROD_STORAGE_TOKEN
-  if(!token)throw new Error('Missing production Supabase storage configuration')
+  const token=process.env.VERCEL_ENV==='production'
+    ?process.env.ALLEY_PROD_STORAGE_TOKEN
+    :process.env.ALLEY_STORAGE_TOKEN
+  if(!token)throw new Error('Missing Supabase storage configuration')
   const response=await fetch(endpoint,{
     method:'POST',
     headers:{
@@ -30,7 +32,7 @@ export async function get(name){
 }
 
 export async function put(name,data,options={}){
-  const version=String(options.ifMatch??'').replace(/^W\\//,'').replaceAll('"','')||null
+  const version=String(options.ifMatch??'').replace(/^W\//,'').replaceAll('"','')||null
   const result=await call({op:'put',name,body:JSON.parse(data),version})
   return {etag:'"'+result.version+'"'}
 }
