@@ -2,7 +2,7 @@ import {updatePresence} from '../presence.js'
 import {validHomeTheme} from '../home-themes.js'
 import {readLayout,saveLayout} from '../home-layout.js'
 import {validLook} from '../appearance.js'
-import {get,put} from '@vercel/blob'
+import {get,put} from '../alley-storage.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
 
