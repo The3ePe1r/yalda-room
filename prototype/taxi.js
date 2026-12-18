@@ -259,7 +259,7 @@ export function taxiController(scene,camera,offset,free,notify,sound){
     const p=departure?taxiPosition(route,departure.distance):taxiTripPose(trip)
     const endX=route.points.at(-1).x
     const direction=Math.sign(endX-route.points[0].x)||1
-    return {id,x:p.x,z:p.z,yaw:angle,phase:departure?'departing':trip.phase,side,direction,endX,elapsed:departure?.elapsed??trip.elapsed,journeyLength:trip?.journey.length??0}
+    return {id,x:p.x,z:p.z,yaw:angle,phase:departure?'departing':trip.phase,side,direction,endX,elapsed:departure?.elapsed??trip.elapsed,journeyLength:trip?.phase==='riding'?trip.journey.length:taxiRoute(p.x,endX).length}
   }
   return {request,action,tick,info,snapshot,setMayor:car.setMayor,abort:()=>finish(null,true),active:()=>!!(trip||departure)}
 }
