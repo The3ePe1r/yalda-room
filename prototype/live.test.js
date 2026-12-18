@@ -2370,7 +2370,7 @@ test('Moonlight cinema has seventy unique interactive seats, stepped rows and an
  }
  assert.ok(cinemaWalkable(-20,46.5))
  assert.ok(cinemaWalkable(-20,70.8))
- assert.ok(cinemaGround(-20,17.2)>cinemaGround(-20,31))
+ assert.ok(cinemaGround(-20,51.2)>cinemaGround(-20,65))
  assert.equal(cinemaWalkable(-20,38),false)
  assert.equal(cinemaWalkable(-20,72),false)
  assert.equal(cinemaWalkable(-40,58),false)
@@ -2382,7 +2382,7 @@ test('Moonlight cinema has seventy unique interactive seats, stepped rows and an
 test('cinema validates URLs, shares one timeline and allows only the mayor to change it',async()=>{
   const {youtubeId}=await import('./mayor.js')
   const {outdoorWalkable}=await import('./street.js')
-  for(let z=9;z<24;z+=.1)assert.ok(outdoorWalkable(-20,z))
+  for(let z=46;z<71;z+=.1)assert.ok(outdoorWalkable(-20,z))
   assert.equal(outdoorWalkable(-7,21),false)
   const world=[],now=123000,run=(h,a,d={},ms=0)=>change(world,h,a,d,false,now+ms)?.data
   run('a','join',{name:'سپهر'});run('b','join',{name:'بهار'})
