@@ -680,7 +680,7 @@ test('one camp destination, old square fires and all seats have stable valid pos
   assert.equal(CAMPS.length,1)
   assert.equal(SQUARE_FIRES.length,2)
   assert.equal(COMPLEX.seats.length,26)
-  assert.equal(CAMP_SEATS.length,34)
+  assert.equal(CAMP_SEATS.length,104)
   assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,34)
   assert.ok(Math.abs(COMPLEX.x-20)>=40)
   assert.deepEqual([...new Set(COMPLEX.seats.map(s=>s.zone))],['fire','tea','gazebo','music','snow'])
@@ -2351,7 +2351,7 @@ test('shared snowman stages are idempotent and can restart after thaw',()=>{
 })
 test('Moonlight cinema has seventy unique interactive seats, stepped rows and an accessible expanded footprint',async()=>{
  const {CINEMA_SEATS,campSeat}=await import('./city.js')
- const {cinemaWalkable}=await import('./street.js')
+ const {cinemaWalkable,cinemaGround}=await import('./street.js')
  assert.equal(CINEMA_SEATS.length,70)
  assert.equal(new Set(CINEMA_SEATS.map(s=>s.id)).size,70)
  assert.equal(CINEMA_SEATS.filter(s=>s.elevation===0).length,10)
@@ -2359,10 +2359,11 @@ test('Moonlight cinema has seventy unique interactive seats, stepped rows and an
  for(const s of CINEMA_SEATS){
    assert.equal(campSeat(s.id),s)
    assert.ok(cinemaWalkable(s.x,s.z))
-   assert.equal(s.floor,0)
+   assert.equal(s.floor,undefined)
  }
  assert.ok(cinemaWalkable(-20,12.5))
  assert.ok(cinemaWalkable(-20,36.8))
+ assert.ok(cinemaGround(-20,17.2)>cinemaGround(-20,31))
  assert.equal(cinemaWalkable(-20,38),false)
  assert.ok(CINEMA_SEATS.every(s=>s.yaw===0))
 })
