@@ -2352,8 +2352,8 @@ test('shared snowman stages are idempotent and can restart after thaw',()=>{
 test('cinema footprint is reserved from nearby homes, trees and mountain scenery',async()=>{
  const {readFileSync}=await import('node:fs')
  const source=readFileSync(new URL('./village.js',import.meta.url),'utf8')
- assert.match(source,/frontageX>=-32&&frontageX<=-8/)
- assert.match(source,/x>=-33&&x<=-7&&z>=10&&z<=73/)
+ assert.match(source,/frontageX>=-26&&frontageX<=-2/)
+ assert.match(source,/x>=-28&&x<=0&&z>=10&&z<=73/)
  assert.doesNotMatch(source,/برای تماشا بزن/)
 })
 test('Moonlight cinema has seventy unique interactive seats, stepped rows and an accessible expanded footprint',async()=>{
@@ -2371,7 +2371,7 @@ test('Moonlight cinema has seventy unique interactive seats, stepped rows and an
  assert.ok(cinemaWalkable(-20,46.5))
  assert.ok(cinemaWalkable(-20,70.8))
  assert.ok(cinemaGround(-20,51.2)>cinemaGround(-20,65))
- assert.equal(cinemaWalkable(-20,38),false)
+ assert.equal(cinemaWalkable(-14,38),false)
  assert.equal(cinemaWalkable(-20,72),false)
  assert.equal(cinemaWalkable(-40,58),false)
  assert.ok(cinemaGround(-20,51.2)>cinemaGround(-20,65))
