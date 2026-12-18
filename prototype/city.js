@@ -177,7 +177,9 @@ export function validateTaxi(raw,owner,old,now){
   const previous=old?.taxi
   if(previous?.id===raw.id){
     const age=Math.max(0,now-(previous.at??now))/1000
-    if(Math.abs(x-previous.x)>12*age+5)return null
+    const announcedLength=Number.isFinite(raw.journeyLength)?raw.journeyLength:0
+    const announcedSpeed=raw.phase==='riding'?Math.max(10,announcedLength/35):taxiSpeed(raw.phase)
+    if(Math.abs(x-previous.x)>Math.max(12,previous.speed??0,announcedSpeed)*age+5)return null
     if(previous.phase==='departing'&&raw.phase!=='departing')return null
   }else if(Math.hypot(x-owner.x,z-owner.z)>34)return null
   if(taxiSpeed(raw.phase)&&((endX-x)*direction<-.5))return null
