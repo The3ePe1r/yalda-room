@@ -70,7 +70,7 @@ export const CAMPS=Object.freeze([COMPLEX])
 // Public seating uses the same server-authoritative seat leases as the camp.
 export const SQUARE_BENCH_SEATS=Object.freeze([-1,1].flatMap((side,i)=>[-1,1].map((k,j)=>seat('square-bench',i*2+j,20+side*6+k*.52,14,20+side*6+k*.52,13,'bench'))))
 export const CINEMA_SEATS=Object.freeze(Array.from({length:7},(_,row)=>Array.from({length:10},(_,col)=>Object.freeze({
-  id:'cinema-'+row+'-'+col,zone:'cinema',floor:0,
+  id:'cinema-'+row+'-'+col,zone:'cinema',
   x:-20+[-8,-6.4,-4.8,-3.2,-1.6,1.6,3.2,4.8,6.4,8][col],
   z:[17.2,19.5,21.8,24.1,26.4,28.7,31][row],
   yaw:0,style:'cinema',kind:'chair',elevation:(6-row)*.18
