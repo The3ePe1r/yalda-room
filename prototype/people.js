@@ -399,6 +399,16 @@ export function outfitPicker(person,show,save){
   box.onchange=()=>{
     clear()
     model=neighbor(scene,{actor:person.actor,look:read(new FormData(box.closest('form')))},true).root
+    // Upload the voxel model's instance transforms before the first preview render.
+    // The world renderer may have refreshed these buffers already; this isolated
+    // renderer must explicitly mark them dirty and establish visible bounds.
+    model.traverse(object=>{
+      if(!object.isInstancedMesh)return
+      object.instanceMatrix.needsUpdate=true
+      if(object.instanceColor)object.instanceColor.needsUpdate=true
+      object.computeBoundingSphere()
+      object.computeBoundingBox()
+    })
     draw()
   }
   box.onchange()
