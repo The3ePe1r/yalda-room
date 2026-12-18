@@ -2,7 +2,7 @@ import {mist,hearthShape,fire as hearthFire} from './effects.js'
 import {communityBuilding} from './community-building.js'
 import {COMMUNITY,communityPlot} from './community.js'
 import {roadSamples,ROAD_STEP,CAMP_AREA} from './street.js'
-import {SQUARE_FIRES,COMPLEX} from './city.js'
+import {SQUARE_FIRES,COMPLEX,CINEMA_SEATS} from './city.js'
 import {courtyard,boutique} from './winter.js'
 import * as T from './three.module.js'
 import {group,build,wood,dark,blue,gold,cream,red,snow,jewel,lamp,arch,vase,present,parcel,envelope,campLights} from './models.js'
@@ -1312,56 +1312,115 @@ function complexCamp(land,offset,solid){
   return tick
 }
 
-// Moonlight cinema. The numbered home lots on the opposite sidewalk stay intact.
+// Moonlight cinema — rebuilt as a proper 70-seat, stepped auditorium.
+// The numbered homes along the street remain untouched; the extension grows
+// into the unused rear garden footprint, not across the residential frontage.
 function cinema(land,offset,solid){
   const hall=group(land,-20,0,0),velvet='#8c203b',ink='#242139',trim='!#ffcb78'
   build(hall,b=>{
-    b(0,0,19,9.6,.16,12.5,ink)
-    b(0,.09,18.75,2.38,.03,12.6,velvet)
-    b(0,5.63,19,9.64,.26,12.6,ink)
-    b(0,5.82,19,9.78,.17,12.79,snow)
-    b(0,3.54,13,9.4,1.42,.34,velvet)
-    b(0,4.81,13,9.4,1.14,.36,ink)
-    b(0,4.25,12.47,9.7,.26,1.57,gold)
-    b(0,4.43,12.47,9.78,.13,1.64,snow)
-    for(let i=-13;i<=13;i++)b(i*.34,4.24,11.65,.14,.14,.09,trim)
-    for(const s of [-1,1]){
-      b(s*4.68,2.77,19,.3,5.54,12.39,ink)
-      b(s*3.35,1.48,13,2.72,2.96,.4,wood)
-      b(s*3.35,1.57,12.76,1.86,2.1,.09,gold)
-      b(s*3.35,1.57,12.69,1.68,1.92,.08,'#12505d')
-      for(let j=0;j<7;j++)b(s*3.35,1.58,12.6,.94,.13,.09,trim,j*Math.PI/7)
-      b(s*1.1,.12,18.75,.06,.02,12.6,gold)
-      for(let i=0;i<6;i++){
-        const z=14+i*1.95
-        b(s*4.44,2.8,z,.21,5.53,.32,velvet)
-        b(s*4.27,2.38,z,.18,.64,.21,trim)
-        b(s*4.27,2.03,z,.26,.1,.3,gold)
-        b(s*2.88,5.46,z,3.42,.1,.08,trim)
+    // Wide, deep auditorium shell and clear central entrance.
+    b(0,0,24.8,22.8,.18,25.4,ink)
+    b(0,.10,24.8,22.4,.035,25.0,'#34283d')
+    b(0,6.95,24.8,22.9,.28,25.5,ink)
+    b(0,7.12,24.8,23.05,.14,25.7,snow)
+    // Side walls with warm acoustic panels and brass pilasters.
+    for(const side of [-1,1]){
+      b(side*11.25,3.45,24.8,.34,6.9,24.8,ink)
+      for(let i=0;i<8;i++){
+        const z=14.1+i*2.85
+        b(side*11.02,3.15,z,.14,5.8,2.15,velvet)
+        b(side*10.91,3.15,z,.08,5.35,1.82,'#572a40')
+        b(side*10.82,3.15,z,.05,4.95,1.52,ink)
+        b(side*10.72,3.15,z,.08,5.6,.10,trim)
+        lamp(b,side*10.68,5.72,z,.22)
       }
     }
+    // Rear acoustic wall and ceiling coffers.
+    b(0,3.45,37.28,22.8,6.9,.36,ink)
+    for(let i=0;i<13;i++){
+      const x=-9.6+i*1.6
+      b(x,6.70,24.8,.08,.08,23.4,trim)
+      b(x,6.52,24.8,.05,.08,23.4,velvet)
+    }
+    // Grand entrance portal remains open; foyer leads directly to the centre aisle.
+    for(const side of [-1,1]){
+      b(side*8.7,2.1,12.28,.38,4.2,.38,wood)
+      b(side*8.7,4.2,12.28,.62,.22,.62,gold)
+      lamp(b,side*8.7,3.35,12.48,.46)
+    }
+    b(0,4.22,12.28,18.0,.32,.42,velvet)
+    b(0,4.43,12.28,18.2,.12,.48,snow)
+    // Carpeted centre aisle and seven stepped rows, with an unobstructed route
+    // from the entrance to the front row.
+    b(0,.12,24.1,1.55,.18,23.4,'#7e263e')
+    b(0,.22,24.1,1.30,.025,23.2,gold)
+    for(let row=0;row<7;row++){
+      const z=[17.2,19.5,21.8,24.1,26.4,28.7,31][row]
+      const rise=(6-row)*.18
+      for(const side of [-1,1]){
+        const cx=side*5.25
+        if(rise>0){
+          b(cx,rise/2,z,10.15,rise,1.92,'#65464b')
+          b(cx,rise+.018,z,10.12,.036,1.90,'#a47b65')
+          b(cx,rise+.042,z,10.1,.018,1.86,gold)
+        }else{
+          b(cx,.035,z,10.15,.07,1.92,'#65464b')
+        }
+        // Low brass row markers at the outer aisle edges.
+        b(side*10.25,rise+.13,z,.16,.26,.18,gold)
+      }
+    }
+    // Six broad stair treads in the centre aisle connect the stepped floor.
+    for(let i=0;i<6;i++){
+      const z=18.35+i*2.3,h=(i+1)*.18
+      b(0,h/2,z,1.52,h,.36,'#76545a')
+      b(0,h+.018,z,1.54,.035,.38,gold)
+    }
+    // Front stage, velvet wings and a genuinely large projection surface.
+    b(0,.36,35.82,15.8,.72,1.30,velvet)
+    b(0,.77,35.78,15.6,.10,1.22,gold)
+    for(const side of [-1,1]){
+      b(side*8.0,3.65,35.88,.42,7.3,1.45,ink)
+      b(side*7.72,3.65,35.12,.48,7.0,.22,velvet)
+      for(let i=0;i<10;i++)b(side*(7.55+i*.12),3.6,35.0,.12,6.9,.18,i%2?velvet:'#b53644')
+    }
+    b(0,3.90,36.83,15.2,7.35,.42,ink)
+    b(0,3.92,36.58,14.3,6.55,.12,gold)
+    b(0,3.92,36.48,14.0,6.25,.075,'#e7edf5')
+    // Soft perimeter lights and a dark surround improve contrast.
+    for(const side of [-1,1]){
+      b(side*7.23,3.92,36.48,.10,6.32,.11,trim)
+      b(side*7.23,7.14,36.48,.20,.10,.14,gold)
+      lamp(b,side*7.55,6.45,35.0,.25)
+    }
+    for(const y of [.64,7.15])b(0,y,36.48,14.5,.12,.14,gold)
+    // Ceiling spots point towards the screen without washing out the picture.
+    for(const x of [-8,-4,0,4,8])lamp(b,x,6.5,33.2,.18)
   })
   const screen=group(hall)
   screen.userData.action='cinema'
-  build(screen,b=>{
-    b(0,2.8,24.94,9.6,5.6,.28,ink)
-    b(0,2.88,24.76,7.56,4.34,.16,gold)
-    b(0,2.88,24.65,7.36,4.14,.09,'#183959')
-    for(let i=0;i<25;i++)b(Math.sin(i*17)*3.43,2.94+Math.cos(i*13)*1.78,24.58,.045,.045,.03,cream)
-    for(const s of [-1,1])for(let i=0;i<4;i++)b(s*(3.74+i*.235),2.79,24.58-i%2*.13,.26,5.4,.22,i%2?velvet:'#b53644')
-    for(let i=-6;i<=6;i++)b(i*.67,5.18,24.47,.69,.49+.009*i*i,.32,velvet)
-  })
-  for(const s of [-1,1])for(const z of [15.7,18.35,21]){
-    solid(-20-offset+s*2.6,z,2.78,1)
-    build(screen,b=>{
-      for(let j=-1;j<=1;j++){
-        const x=s*2.6+j*.92
-        b(x,.27,z,.78,.42,.71,ink)
-        b(x,.52,z,.84,.19,.84,'#bd3952')
-        b(x,.86,z-.39,.86,.96,.2,velvet)
-        b(x,1.34,z-.39,.74,.07,.19,gold)
-        for(const a of [-1,1])b(x+a*.42,.65,z,.087,.22,.79,wood)
+  // Every one of the seventy chairs is independently selectable and reserved
+  // through the existing multiplayer seat-lease flow.
+  for(const seat of CINEMA_SEATS){
+    const g=group(hall,seat.x+20,seat.elevation,seat.z,seat.yaw)
+    g.userData.action='campSeat:'+seat.id
+    build(g,b=>{
+      const fabric='#a52f4b'
+      for(const x of [-.29,.29])for(const z of [-.28,.28]){
+        b(x,.22,z,.10,.44,.10,wood)
+        b(x,.045,z,.13,.09,.13,gold)
+      }
+      b(0,.43,0,.82,.16,.82,ink)
+      b(0,.53,0,.76,.14,.76,fabric)
+      b(0,1.04,-.31,.82,1.02,.16,velvet)
+      b(0,1.03,-.405,.68,.82,.045,fabric)
+      b(0,1.48,-.405,.84,.09,.20,gold)
+      for(const x of [-.25,0,.25])b(x,1.14,-.432,.08,.08,.025,trim,.785)
+      for(const side of [-1,1]){
+        b(side*.39,.69,0,.12,.42,.78,wood)
+        b(side*.39,.91,0,.15,.08,.82,gold)
       }
     })
+    solid(seat.x-offset,seat.z,.78,.82)
   }
 }
