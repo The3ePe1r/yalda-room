@@ -14,7 +14,7 @@ import {plaza,ownHomeX,build,wood,dark,gold,red,blue,cream,parcel,present,envelo
 import {furnish} from './house.js'
 import {readLayout,floorBounds} from './home-layout.js'
 import {renderHomeDecor} from './home-decor.js'
-import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,cinemaWalkable,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
+import {street,nearby,rebaseX,nearDoor,ownDoorNearby,doorwayPassage,ownInteriorSpawn,retreatFromClosedDoor,snowballPath,scenerySlots,campWalkable,cinemaWalkable,cinemaGround,outdoorWalkable,roadCenter,CAMP_AREA} from './street.js'
 import {frontage,landscape,extension,grove,vacantPlot,scenery} from './village.js'
 import {campSeat,homeSofaSeat,homeSofaSeats,CAMPS,taxiPreview} from './city.js'
 import {taxiController,remoteTaxis} from './taxi.js'
@@ -209,13 +209,12 @@ function neighborhood(data){
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
     for(const cup of COMMUNITY_TEA)tea.addCampCup(cup.x-offset,cup.y,cup.z,cup.side)
-    for(const [y,z,title] of [[3.48,12.76,'سینما مهتاب'],[2.62,24.51,'برای تماشا بزن']]){
+    for(const [y,z,title] of [[3.48,46.76,'سینما مهتاب']]){
       const marker=group(-20-offset,y,z)
       exteriorMarkers.push(marker)
       marker.rotation.y=Math.PI
       const titleBoard=sign(0,0,0,title,marker)
       titleBoard.scale.set(1.65,1.35,1)
-      if(z>20)titleBoard.userData.action='cinema'
     }
     const hallSign=group(COMMUNITY.x-offset,3.56,14.99);exteriorMarkers.push(hallSign)
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
@@ -313,13 +312,13 @@ let pendingCampSeat=null
 export function requestCampSeat(id){
   if(id.startsWith('home-sofa-'))return requestHomeSeat(id)
   const seat=campSeat(id),pos=outsidePosition()
-  if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||(seat.zone==='community'?(seat.floor!==communityLevel||camera.position.y>communityFloorHeight(seat.floor)+1.8):camera.position.y>1.8)||camera.userData.mayorPowers?.invisible||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
+  if(!seat||!pos||seated()||table.busy||tea.busy||delivery.placing||(seat.zone==='community'?(seat.floor!==communityLevel||camera.position.y>communityFloorHeight(seat.floor)+1.8):seat.zone==='cinema'?camera.position.y>seat.elevation+1.8:camera.position.y>1.8)||camera.userData.mayorPowers?.invisible||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
   // New camp chairs respond immediately; the exclusive presence lease is
   // still checked by the server, without a separate visible reservation step.
   if(seat.zone){
     if(snowPeers.some(p=>p.campSeat===id))return false
     const origin=camera.position.clone()
-    const target=new T.Vector3(seat.x-offset,seat.zone==='community'?communityFloorHeight(seat.floor)+1.52:1.39,seat.z)
+    const target=new T.Vector3(seat.x-offset,seat.zone==='community'?communityFloorHeight(seat.floor)+1.52:seat.zone==='cinema'?seat.elevation+1.39:1.39,seat.z)
     camera.userData.seat={origin,target,campSeat:seat.id,optimistic:true}
     camera.position.copy(target)
     camera.rotation.set(-.09,seat.yaw,0,'YXZ')
@@ -352,7 +351,7 @@ export function confirmCampSeat(requested,granted){
   pendingCampSeat=null
   const seat=campSeat(granted),pos=outsidePosition()
   if(granted!==requested||!seat||!pos||seated()||Math.hypot(pos.x-seat.x,pos.z-seat.z)>2.2)return false
-  camera.userData.seat={origin:camera.position.clone(),target:new T.Vector3(seat.x-offset,1.39,seat.z),campSeat:seat.id}
+  camera.userData.seat={origin:camera.position.clone(),target:new T.Vector3(seat.x-offset,seat.zone==='cinema'?seat.elevation+1.39:1.39,seat.z),campSeat:seat.id}
   camera.rotation.set(-.09,seat.yaw,0,'YXZ')
   return true
 }
@@ -784,7 +783,7 @@ export function toggle(which){
   if(doorOpen&&retreatFromClosedDoor(camera.position.x,camera.position.z))return null
   return doorOpen=!doorOpen
 }
-const advance=controls(canvas,camera,delivery,hit,free,()=>communityGround(camera.position.x+offset,camera.position.z,communityLevel))
+const advance=controls(canvas,camera,delivery,hit,free,()=>cinemaWalkable(camera.position.x+offset,camera.position.z)?cinemaGround(camera.position.x+offset,camera.position.z):communityGround(camera.position.x+offset,camera.position.z,communityLevel))
 export function communityLocation(){if(!layout||!communityInterior(camera.position.x+offset,camera.position.z))return null;return {floor:communityLevel,room:communityRoomAt(camera.position.x+offset,camera.position.z,communityLevel)?.id??'hall'}}
 export function communityLiftAvailable(){return !!layout&&!seated()&&!table.busy&&!tea.busy&&!delivery.placing&&communityInterior(camera.position.x+offset,camera.position.z)&&nearCommunityLift(camera.position.x+offset,camera.position.z)}
 export function communityGoFloor(floor){if(!communityLiftAvailable()||!Number.isInteger(floor)||floor<0||floor>=COMMUNITY_FLOORS.length)return false;communityLevel=floor;camera.position.set(COMMUNITY.liftX-offset,1.59+communityFloorHeight(floor),COMMUNITY.liftZ);camera.rotation.set(.03,0,0,'YXZ');document.dispatchEvent(new Event('campSeatChanged'));return true}
@@ -943,7 +942,7 @@ function tickFootprints(){
 const photoCamera=new T.PerspectiveCamera(60,1,.04,80)
 let photoSession=null,photoJob=null
 function photoAnchor(){
-  const p=camera.position,seat=seated(),ground=seat?(camera.userData.seat?.campSeat?.startsWith('community-')?communityFloorHeight(communityLevel)+.18:0):Math.max(0,p.y-1.59)
+  const p=camera.position,seat=seated(),ground=seat?(camera.userData.seat?.campSeat?.startsWith('community-')?communityFloorHeight(communityLevel)+.18:camera.userData.seat?.campSeat?.startsWith('cinema-')?(campSeat(camera.userData.seat.campSeat)?.elevation??0)+.18:0):Math.max(0,p.y-1.59)
   return {x:p.x,y:ground+(seat?1.03:1.24),z:p.z,ground}
 }
 function photoAllowed(anchor,p){

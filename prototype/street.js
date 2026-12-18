@@ -8,7 +8,18 @@ export function campWalkable(x,z){
     x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ)
 }
 export function cinemaWalkable(x,z){
-  return Number.isFinite(x)&&Number.isFinite(z)&&z>=12&&z<=24.28&&Math.abs(x+20)<=(z<14?1.64:4.29)
+  return Number.isFinite(x)&&Number.isFinite(z)&&x>=-25.4&&x<=-2.6&&z>=45.9&&z<=71.5
+}
+// Cinema coordinates are isolated behind the residential frontage and away
+// from the camp; the stepped aisle has a continuous, deterministic floor.
+export function cinemaGround(x,z){
+  if(!cinemaWalkable(x,z))return 0
+  const local=z-34
+  if(local<16)return Math.max(0,Math.min(1.08,Math.round((local-14.2)/.3)*.18))
+  if(local<17.2)return 1.08
+  if(local>31)return 0
+  const row=Math.max(0,Math.min(6,Math.round((local-17.2)/2.3)))
+  return (6-row)*.18
 }
 export function outdoorWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(

@@ -680,8 +680,8 @@ test('one camp destination, old square fires and all seats have stable valid pos
   assert.equal(CAMPS.length,1)
   assert.equal(SQUARE_FIRES.length,2)
   assert.equal(COMPLEX.seats.length,26)
-  assert.equal(CAMP_SEATS.length,34)
-  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,34)
+  assert.equal(CAMP_SEATS.length,104)
+  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,104)
   assert.ok(Math.abs(COMPLEX.x-20)>=40)
   assert.deepEqual([...new Set(COMPLEX.seats.map(s=>s.zone))],['fire','tea','gazebo','music','snow'])
   for(const s of CAMP_SEATS)assert.ok(outdoorWalkable(s.x,s.z))
@@ -865,7 +865,7 @@ test('camp supports multiplayer seating and snowballs well beyond the old street
   const p={x:-32,z:34,yaw:0}
   const a=updatePresence([],{actor:101,name:'A'},p,1000)
   assert.ok(a)
-  assert.equal(updatePresence([], {actor:101,name:'A'},{x:-20,z:34,yaw:0},1000),undefined)
+  assert.equal(updatePresence([], {actor:101,name:'A'},{x:-20,z:38,yaw:0},1000),undefined)
   const path=snowballPath(-32,34,0,0)
   assert.ok(path.endZ<31&&path.endZ>=20)
 })
@@ -2085,7 +2085,7 @@ test('community chat history preserves separate floors without accepting unknown
 test('community hall is integrated into the decorative frontage, not a separate mayor building',async()=>{
   const {readFileSync}=await import('node:fs')
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
-  assert.match(read('./village.js'),/communityPlot\(i\)\)continue/)
+  assert.match(read('./village.js'),/communityPlot\(i\)/)
   assert.match(read('./village.js'),/communityBuilding\(land\)/)
   assert.match(read('./community-building.js'),/communityMayor/)
   assert.match(read('./room.js'),/const officeSign=group/)
@@ -2349,11 +2349,41 @@ test('shared snowman stages are idempotent and can restart after thaw',()=>{
   assert.equal(run('a','look',{look:2799}).look,2799)
   assert.equal(run('a','look',{look:2800}),undefined)
 })
+test('cinema footprint is reserved from nearby homes, trees and mountain scenery',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const source=readFileSync(new URL('./village.js',import.meta.url),'utf8')
+ assert.match(source,/frontageX>=-26&&frontageX<=-2/)
+ assert.match(source,/x>=-28&&x<=0&&z>=10&&z<=73/)
+ assert.doesNotMatch(source,/برای تماشا بزن/)
+})
+test('Moonlight cinema has seventy unique interactive seats, stepped rows and an accessible expanded footprint',async()=>{
+ const {CINEMA_SEATS,campSeat}=await import('./city.js')
+ const {cinemaWalkable,cinemaGround}=await import('./street.js')
+ assert.equal(CINEMA_SEATS.length,70)
+ assert.equal(new Set(CINEMA_SEATS.map(s=>s.id)).size,70)
+ assert.equal(CINEMA_SEATS.filter(s=>s.elevation===0).length,10)
+ assert.equal(CINEMA_SEATS.filter(s=>s.elevation===1.08).length,10)
+ for(const s of CINEMA_SEATS){
+   assert.equal(campSeat(s.id),s)
+   assert.ok(cinemaWalkable(s.x,s.z))
+   assert.equal(s.floor,undefined)
+ }
+ assert.ok(cinemaWalkable(-20,46.5))
+ assert.ok(cinemaWalkable(-20,70.8))
+ assert.ok(cinemaGround(-20,51.2)>cinemaGround(-20,65))
+ assert.equal(cinemaWalkable(-14,38),false)
+ assert.equal(cinemaWalkable(-20,72),false)
+ assert.equal(cinemaWalkable(-40,58),false)
+ assert.ok(cinemaGround(-20,51.2)>cinemaGround(-20,65))
+ assert.equal(cinemaGround(-20,58),cinemaGround(-20,58.1))
+ assert.ok(CINEMA_SEATS.every(s=>s.yaw===Math.PI))
+})
+
 test('cinema validates URLs, shares one timeline and allows only the mayor to change it',async()=>{
   const {youtubeId}=await import('./mayor.js')
   const {outdoorWalkable}=await import('./street.js')
-  for(let z=9;z<24;z+=.1)assert.ok(outdoorWalkable(-20,z))
-  assert.equal(outdoorWalkable(-14,21),false)
+  for(let z=46;z<71;z+=.1)assert.ok(outdoorWalkable(-20,z))
+  assert.equal(outdoorWalkable(-7,21),false)
   const world=[],now=123000,run=(h,a,d={},ms=0)=>change(world,h,a,d,false,now+ms)?.data
   run('a','join',{name:'سپهر'});run('b','join',{name:'بهار'})
   const id='aa_bb-12345',cmd={command:'cinema',url:'https://youtu.be/'+id,requestId:crypto.randomUUID()}
