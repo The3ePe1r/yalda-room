@@ -2349,6 +2349,24 @@ test('shared snowman stages are idempotent and can restart after thaw',()=>{
   assert.equal(run('a','look',{look:2799}).look,2799)
   assert.equal(run('a','look',{look:2800}),undefined)
 })
+test('Moonlight cinema has seventy unique interactive seats, stepped rows and an accessible expanded footprint',async()=>{
+ const {CINEMA_SEATS,campSeat}=await import('./city.js')
+ const {cinemaWalkable}=await import('./street.js')
+ assert.equal(CINEMA_SEATS.length,70)
+ assert.equal(new Set(CINEMA_SEATS.map(s=>s.id)).size,70)
+ assert.equal(CINEMA_SEATS.filter(s=>s.elevation===0).length,10)
+ assert.equal(CINEMA_SEATS.filter(s=>s.elevation===1.08).length,10)
+ for(const s of CINEMA_SEATS){
+   assert.equal(campSeat(s.id),s)
+   assert.ok(cinemaWalkable(s.x,s.z))
+   assert.equal(s.floor,0)
+ }
+ assert.ok(cinemaWalkable(-20,12.5))
+ assert.ok(cinemaWalkable(-20,36.8))
+ assert.equal(cinemaWalkable(-20,38),false)
+ assert.ok(CINEMA_SEATS.every(s=>s.yaw===0))
+})
+
 test('cinema validates URLs, shares one timeline and allows only the mayor to change it',async()=>{
   const {youtubeId}=await import('./mayor.js')
   const {outdoorWalkable}=await import('./street.js')
