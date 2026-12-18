@@ -525,6 +525,8 @@ export function outfitPicker(person,show,save){
   }
   const canvas=mirror.domElement
   box.firstChild.append(canvas)
+  mirror.setPixelRatio(Math.min(window.devicePixelRatio||1,2))
+  mirror.setClearColor(0x000000,0)
   mirror.setSize(300,440,false)
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.18,-1.18,.1,15)
   camera.position.set(0,1.48,5)
@@ -544,6 +546,14 @@ export function outfitPicker(person,show,save){
   box.onchange=()=>{
     clear()
     model=neighbor(scene,{actor:person.actor,look:read(new FormData(box.closest('form')))},true).root
+    // Instanced voxel parts must be uploaded and have bounds before the preview render.
+    model.traverse(object=>{
+      if(!object.isInstancedMesh)return
+      object.instanceMatrix.needsUpdate=true
+      if(object.instanceColor)object.instanceColor.needsUpdate=true
+      object.computeBoundingSphere()
+      object.computeBoundingBox()
+    })
     draw()
   }
   box.onchange()
