@@ -635,7 +635,7 @@ export function landscape(scene,offset,solid,vents){
     for(let i=-7;i<=7;i++){
       const x=i*10+5
       for(const s of [-1,1]){
-        if(s===1 && (x>10 && x<30||x>=35&&x<=75))continue
+        if(s===1 && (x>10 && x<30||x>=35&&x<=75||x>=-33&&x<=-7))continue
         const z=s===1?11.8:4.26
         pine(b,x,z,3+rnd()*3.4);solid(x-offset,z,1,1)
         if(i%2===0){
@@ -655,7 +655,9 @@ export function landscape(scene,offset,solid,vents){
     // The street continues into streamed lots beyond the original boundaries.
   })
   for(let i=-7;i<=7;i++){
-    if(i===-2||i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i))continue
+    const frontageX=i*10+5
+    // Reserve the entire cinema footprint; no residential facades may be built through its walls or entrance.
+    if(i===-2||i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i)||(frontageX>=-32&&frontageX<=-8))continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
   cinema(land,offset,solid)
@@ -1320,7 +1322,7 @@ function cinema(land,offset,solid){
   build(hall,b=>{
     // Wide, deep auditorium shell and clear central entrance.
     b(0,0,24.8,22.8,.18,25.4,ink)
-    b(0,.10,24.8,22.4,.035,25.0,'#34283d')
+    b(0,.10,24.8,22.4,.035,25.0,'#8a6447')
     b(0,6.95,24.8,22.9,.28,25.5,ink)
     b(0,7.12,24.8,23.05,.14,25.7,snow)
     // Side walls with warm acoustic panels and brass pilasters.
@@ -1352,8 +1354,8 @@ function cinema(land,offset,solid){
     b(0,4.43,12.28,18.2,.12,.48,snow)
     // Carpeted centre aisle and seven stepped rows, with an unobstructed route
     // from the entrance to the front row.
-    b(0,.12,24.1,1.55,.18,23.4,'#7e263e')
-    b(0,.22,24.1,1.30,.025,23.2,gold)
+    b(0,.14,24.1,1.72,.20,23.4,'#7e263e')
+    b(0,.25,24.1,1.48,.025,23.2,gold)
     for(let row=0;row<7;row++){
       const z=[17.2,19.5,21.8,24.1,26.4,28.7,31][row]
       const rise=(6-row)*.18
