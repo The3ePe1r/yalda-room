@@ -635,7 +635,7 @@ export function landscape(scene,offset,solid,vents){
     for(let i=-7;i<=7;i++){
       const x=i*10+5
       for(const s of [-1,1]){
-        if(s===1 && (x>10 && x<30||x>=35&&x<=75||x>=-33&&x<=-7))continue
+        if(s===1 && (x>10 && x<30||x>=35&&x<=75||x>=-28&&x<=0))continue
         const z=s===1?11.8:4.26
         pine(b,x,z,3+rnd()*3.4);solid(x-offset,z,1,1)
         if(i%2===0){
@@ -657,7 +657,7 @@ export function landscape(scene,offset,solid,vents){
   for(let i=-7;i<=7;i++){
     const frontageX=i*10+5
     // Reserve the entire cinema footprint; no residential facades may be built through its walls or entrance.
-    if(i===-2||i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i)||(frontageX>=-32&&frontageX<=-8))continue
+    if(i===-2||i>=1&&i<=3||i*10===CAMP_AREA.entryX||communityPlot(i)||(frontageX>=-26&&frontageX<=-2))continue
     frontage(group(land,i*10,0,13,Math.PI),i+13,false)
   }
   cinema(land,offset,solid)
