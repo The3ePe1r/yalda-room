@@ -2,13 +2,12 @@ import {updatePresence} from '../presence.js'
 import {validHomeTheme} from '../home-themes.js'
 import {readLayout,saveLayout} from '../home-layout.js'
 import {validLook} from '../appearance.js'
-import {createHash,randomUUID} from 'node:crypto'
+
 import {createHash,randomUUID} from 'node:crypto'
 import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
 
 
-const storageBase=(process.env.SUPABASE_URL||'https://wbubycplwlrynveptjwp.supabase.co').replace(/\\/$/,'')
-const storageEndpoint=storageBase+'/functions/v1/alley-storage'
+const storageEndpoint='https://wbubycplwlrynveptjwp.supabase.co/functions/v1/alley-storage'
 async function storageRequest(payload){
   const token=process.env.ALLEY_PROD_STORAGE_TOKEN
   if(!token)throw new Error('Supabase production storage token is not configured')
@@ -34,7 +33,8 @@ async function supabaseWrite(name,body,options={}){
   try{parsed=JSON.parse(body)}catch{throw new Error('Invalid game state JSON')}
   await storageRequest({name,op:'put',body:parsed,version:options.ifMatch??null})
 }
-\nconst key='village-v1.json'
+
+const key='village-v1.json'
 const release=Date.parse('2026-12-21T18:00:00+03:30')
 
 // Username moderation is server-side and independent of chat.
@@ -253,8 +253,8 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
 // expects the same opaque version without the weak prefix (vercel/storage#1121).
 export const strongETag=etag=>etag.replace(/^W\//,'')
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-const isConflict=error=>['BlobPreconditionFailedError','BlobAlreadyExistsError'].includes(error?.name)||
-  /already exists|precondition failed|etag mismatch/i.test(error?.message||'')
+const isConflict=error=>['SupabaseConflictError','BlobPreconditionFailedError','BlobAlreadyExistsError'].includes(error?.name)||
+  /conflict|already exists|precondition failed|etag mismatch/i.test(error?.message||'')
 export function createHandler({read=supabaseRead,write=supabaseWrite,wait=delay}={}){
   return async function handle(req,res){
     res.setHeader('Cache-Control','private, no-store')
