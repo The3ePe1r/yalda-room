@@ -1372,7 +1372,7 @@ function cinema(land,offset,solid){
     }
     // Six broad stair treads in the centre aisle connect the stepped floor.
     for(let i=0;i<6;i++){
-      const z=18.35+i*2.3,h=(i+1)*.18
+      const z=18.35+i*2.3,h=1.08-(i+1)*.18
       b(0,h/2,z,1.52,h,.36,'#76545a')
       b(0,h+.018,z,1.54,.035,.38,gold)
     }
@@ -1413,10 +1413,10 @@ function cinema(land,offset,solid){
       }
       b(0,.43,0,.82,.16,.82,ink)
       b(0,.53,0,.76,.14,.76,fabric)
-      b(0,1.04,-.31,.82,1.02,.16,velvet)
-      b(0,1.03,-.405,.68,.82,.045,fabric)
-      b(0,1.48,-.405,.84,.09,.20,gold)
-      for(const x of [-.25,0,.25])b(x,1.14,-.432,.08,.08,.025,trim,.785)
+      b(0,1.04,.31,.82,1.02,.16,velvet)
+      b(0,1.03,.405,.68,.82,.045,fabric)
+      b(0,1.48,.405,.84,.09,.20,gold)
+      for(const x of [-.25,0,.25])b(x,1.14,.432,.08,.08,.025,trim,.785)
       for(const side of [-1,1]){
         b(side*.39,.69,0,.12,.42,.78,wood)
         b(side*.39,.91,0,.15,.08,.82,gold)
