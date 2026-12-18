@@ -8,15 +8,18 @@ export function campWalkable(x,z){
     x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ)
 }
 export function cinemaWalkable(x,z){
-  return Number.isFinite(x)&&Number.isFinite(z)&&x>=-31.4&&x<=-8.6&&z>=11.9&&z<=37.5
+  return Number.isFinite(x)&&Number.isFinite(z)&&x>=-31.4&&x<=-8.6&&z>=45.9&&z<=71.5
 }
-// Raised seating tiers are physical ground levels; the centre aisle follows
-// the same stair profile so every row can be reached on foot.
+// Cinema coordinates are isolated behind the residential frontage and away
+// from the camp; the stepped aisle has a continuous, deterministic floor.
 export function cinemaGround(x,z){
   if(!cinemaWalkable(x,z))return 0
-  if(z<16.0)return Math.max(0,Math.min(1.08,Math.round((z-14.2)/.3)*.18))
-  const row=Math.max(0,Math.min(6,Math.round((z-17.2)/2.3)))
-  return (6-row)*.18
+  const local=z-34
+  if(local<16)return Math.max(0,Math.min(1.08,Math.round((local-14.2)/.3)*.18))
+  if(local<17.2)return 1.08
+  if(local>31)return 0
+  const step=Math.max(0,Math.min(5,Math.floor((local-17.2)/2.3)))
+  return Math.max(0,1.08-(step+.5)*.18)
 }
 export function outdoorWalkable(x,z){
   return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1e7&&(
