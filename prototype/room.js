@@ -209,13 +209,12 @@ function neighborhood(data){
       tea.addCampCup(x+.27-offset,y+.016,z+.9,1)
     }
     for(const cup of COMMUNITY_TEA)tea.addCampCup(cup.x-offset,cup.y,cup.z,cup.side)
-    for(const [y,z,title] of [[3.48,12.76,'سینما مهتاب'],[2.62,24.51,'برای تماشا بزن']]){
+    for(const [y,z,title] of [[3.48,46.76,'سینما مهتاب']]){
       const marker=group(-20-offset,y,z)
       exteriorMarkers.push(marker)
       marker.rotation.y=Math.PI
       const titleBoard=sign(0,0,0,title,marker)
       titleBoard.scale.set(1.65,1.35,1)
-      if(z>20)titleBoard.userData.action='cinema'
     }
     const hallSign=group(COMMUNITY.x-offset,3.56,14.99);exteriorMarkers.push(hallSign)
     hallSign.rotation.y=Math.PI;sign(0,0,0,'خانهٔ انار',hallSign).scale.set(2.05,1.5,1)
