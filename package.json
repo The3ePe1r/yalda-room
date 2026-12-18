@@ -1,13 +1,24 @@
 {
-  "dependencies": {
-    "@vercel/blob": "^2.9.0",
-    "three": "0.180.0",
-    "ws": "8.23.2"
-  },
-  "type": "module",
-  "private": "true",
+  "name": "yaldone",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
   "scripts": {
-    "dev": "node server.js",
-    "test": "node --test delivery.test.js sounds.test.js live.test.js"
+    "test": "node test.js",
+    "dev": "node dev.js",
+    "build": "node build.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/lalezar": "^5.3.1",
+    "@fontsource/vazirmatn": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "gsap": "^3.15.1",
+    "pixi.js": "^8.23.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
