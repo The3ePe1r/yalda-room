@@ -1370,6 +1370,12 @@ function cinema(land,offset,solid){
         b(side*10.25,rise+.13,z,.16,.26,.18,gold)
       }
     }
+    // Six entrance treads rise gently from the foyer to the rear seating tier.
+    for(let i=0;i<6;i++){
+      const z=14.35+i*.30,h=(i+1)*.18
+      b(0,h/2,z,1.52,h,.30,'#76545a')
+      b(0,h+.018,z,1.54,.035,.32,gold)
+    }
     // Six broad stair treads in the centre aisle connect the stepped floor.
     for(let i=0;i<6;i++){
       const z=18.35+i*2.3,h=1.08-(i+1)*.18
