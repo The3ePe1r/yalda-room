@@ -185,21 +185,25 @@ function neighbor(scene,person,preview=false){
   })
   const friend=companion(root,style.pet,scarf)
   build(body,b=>{
+    b(0,.92,0,.47,.64,.32,skin)
+    if(parts.outer){
     b(0,.92,0,.49,.65,.34,coat)
     b(0,.615,0,.52,.094,.36,dark)
     b(0,.68,0,.51,.052,.355,gold)
-    for(let i=0;i<3;i++)b(0,.78+i*.12,.18,.04,.04,.025,cream,.785)
+    if(parts.outer===2)for(let i=0;i<3;i++)b(0,.78+i*.12,.18,.04,.04,.025,cream,.785)
+    }
+    if(!parts.neckwear)return
     b(0,1.22,0,.54,.145,.42,scarf)
     b(-.15,1.05,.2,.125,.32,.052,scarf)
     b(-.15,.93,.201,.132,.045,.056,cream)
   })
   build(head,b=>{
     b(0,.025,0,.43,.39,.39,skin)
-    b(0,.08,-.075,.46,.39,.31,dark)
+
     for(const s of [-1,1]){
       b(s*.099,.018,.2,.044,.055,.022,dark)
       b(s*.15,-.025,.2,.059,.028,.018,'#dc795e')
-      b(s*.22,.027,.02,.055,.145,.31,dark)
+      b(s*.218,.012,.005,.042,.084,.065,skin)
     }
     if(style.glasses){
       const frame=style.glasses===1?dark:gold
@@ -209,8 +213,9 @@ function neighbor(scene,person,preview=false){
         b(s*.1+.069*a,.02,.236,.014,.12,.021,frame)
       }
     }
-    b(0,-.074,.2,.078,.018,.018,dark)
-    if(!parts.hair){
+    if(parts.detail!==4)b(0,-.074,.2,.078,.018,.018,dark)
+    else b(0,-.076,.203,.069,.015,.021,dark)
+    if(parts.headwear){
     b(0,.22,0,.47,.21,.435,coat)
     b(0,.15,0,.51,.084,.47,cream)
     if(hat===0){
@@ -237,12 +242,12 @@ function neighbor(scene,person,preview=false){
   for(const s of [-1,1])for(const arm of [false,true]){
     const limb=group(body,s*(arm?.325:.132),arm?1.165:.625,0)
     build(limb,b=>{
-      b(0,-.24,0,.165,.49,.21,arm?coat:'#28213c')
+      b(0,-.24,0,.165,.49,.21,arm&&parts.outer?coat:skin)
       if(!arm&&parts.bottom===1){b(0,-.24,0,.18,.47,.225,'#456078');b(.06,-.14,.115,.044,.11,.016,'#81909c')}
       if(!arm&&parts.bottom===2)b(0,-.23,0,.218,.43,.25,dark)
       if(!arm&&parts.shoes){const h=[0,.28,.12,.21][parts.shoes];b(0,-.55+h/2,0,.194,h,.238,parts.shoes===2?cream:'#704735');b(0,-.595,.046,.195,.032,.32,cream)}
-      b(0,-.454,0,.175,.057,.22,arm?cream:dark)
-      b(0,-.53,arm?0:.043,.18,.153,arm?.202:.31,arm?scarf:'#4c2731')
+      if(arm&&parts.outer)b(0,-.454,0,.175,.057,.22,cream)
+      b(0,-.53,arm?0:.043,.18,.153,arm?.202:.31,!arm&&parts.shoes?(parts.shoes===2?cream:'#704735'):skin)
     })
     limbs.push({limb,arm,s})
   }
@@ -449,7 +454,7 @@ export function outfitPicker(person,show,save){
   const classicRead=f=>Number(f.get('coat'))+5*Number(f.get('tone'))+15*Number(f.get('hat'))+100+45*Number(f.get('scarf'))+225*Number(f.get('glasses'))+675*Number(f.get('pet'))
   const read=f=>encodeIdentity(classicRead(f),Object.fromEntries(Object.keys(wardrobe).map(k=>[k,Number(f.get(k))])))
   show('اتاق پرو یلدانه',`<div id="closet"><div id="mirror"></div><div>
-    ${Object.entries(wardrobe).map(([key,items])=>options(key,({base:'مدل بدن',hair:'مدل مو',dye:'رنگ مو',outer:'لباس رویی',bottom:'پایین‌تنه',shoes:'کفش',detail:'چهره',back:'کیف'})[key],items,parts[key])).join('')}
+    ${Object.entries(wardrobe).map(([key,items])=>options(key,({base:'مدل بدن',hair:'مدل مو',dye:'رنگ مو',outer:'لباس رویی',bottom:'پایین‌تنه',shoes:'کفش',detail:'چهره',back:'کیف',headwear:'پوشش سر',neckwear:'پوشش گردن'})[key],items,parts[key])).join('')}
     ${options('coat','پالتو',coats,current%5)}
     ${options('tone','رنگ پوست',tones,Math.floor(current/5)%3)}
     ${options('hat','کلاه',['منگوله','گربه‌ای','گوش‌دار'],Math.floor(current/15))}
