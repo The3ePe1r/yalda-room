@@ -618,7 +618,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<32;j++){
       const x=rnd()*148-74,z=(j%2?1:-1)*(37+rnd()*25),h=z<0?4+rnd()*5:8+rnd()*11
-      if(z>0&&z<52&&(Math.abs(x-CAMP_AREA.x)<26||Math.abs(x-55)<29))continue
+      if(z>0&&z<52&&(Math.abs(x-CAMP_AREA.x)<26||Math.abs(x-55)<29||x>-33&&x<-7&&z>44&&z<73))continue
       for(let i=0;i<12;i++){
         const w=(13-i)*1.61
         b(x+i*.18,h*(i+.5)/12,z,w,h/12+.05,w,i>8?snow:'#475587',0,.78)
@@ -626,7 +626,7 @@ export function landscape(scene,offset,solid,vents){
     }
     for(let j=0;j<90;j++){
       const x=rnd()*123-61,z=j%2?-13-rnd()*23:24+rnd()*14,h=z<0?1.3+rnd()*.85+Math.abs(z)*.04:2+rnd()*4+Math.abs(z)*.08
-      if(z>0&&Math.abs(x+20)<7&&z<28||z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&(Math.abs(x-CAMP_AREA.x)<19||Math.abs(x-55)<23))continue
+      if(z>0&&Math.abs(x+20)<7&&z<28||z<0 && z>-23 || z>0 && Math.abs(x-20)<19 || z>0&&z<45&&(Math.abs(x-CAMP_AREA.x)<19||Math.abs(x-55)<23) || x>-33&&x<-7&&z>44&&z<73)continue
       b(x,h/2,z,4,h,4,plaster[j%5])
       b(x,h,z,4.19,.25,4.27,snow)
       for(const a of [-1,1])b(x+a,h-1.3,z+(j%2?2:-2),.48,.76,.14,'!#ffba61')
@@ -1316,7 +1316,7 @@ function complexCamp(land,offset,solid){
 // The numbered homes along the street remain untouched; the extension grows
 // into the unused rear garden footprint, not across the residential frontage.
 function cinema(land,offset,solid){
-  const hall=group(land,-20,0,0),velvet='#8c203b',ink='#242139',trim='!#ffcb78'
+  const hall=group(land,-20,0,34),velvet='#8c203b',ink='#242139',trim='!#ffcb78'
   build(hall,b=>{
     // Wide, deep auditorium shell and clear central entrance.
     b(0,0,24.8,22.8,.18,25.4,ink)
@@ -1379,9 +1379,12 @@ function cinema(land,offset,solid){
     // Six broad stair treads in the centre aisle connect the stepped floor.
     for(let i=0;i<6;i++){
       const z=18.35+i*2.3,h=1.08-(i+1)*.18
-      b(0,h/2,z,1.52,h,.36,'#76545a')
-      b(0,h+.018,z,1.54,.035,.38,gold)
+      b(0,h/2,z,1.52,h,2.32,'#76545a')
+      b(0,h+.018,z,1.54,.035,2.34,gold)
     }
+    // A continuous rear landing joins the entrance stairs to the back row.
+    b(0,.54,16.55,1.56,1.08,1.42,'#76545a')
+    b(0,1.09,16.55,1.58,.035,1.44,gold)
     // Front stage, velvet wings and a genuinely large projection surface.
     b(0,.36,35.82,15.8,.72,1.30,velvet)
     b(0,.77,35.78,15.6,.10,1.22,gold)
