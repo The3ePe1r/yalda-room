@@ -1399,6 +1399,7 @@ function cinema(land,offset,solid){
   })
   const screen=group(hall)
   screen.userData.action='cinema'
+  build(screen,b=>{b(0,3.92,36.39,14.0,6.25,.045,'#e7edf5')})
   // Every one of the seventy chairs is independently selectable and reserved
   // through the existing multiplayer seat-lease flow.
   for(const seat of CINEMA_SEATS){
