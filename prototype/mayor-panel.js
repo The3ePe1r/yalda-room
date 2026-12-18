@@ -32,7 +32,7 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
     <label class="mayor-field">اعلان عمومی (تا ۲۴ ساعت)<textarea id="mpNotice" maxlength="180" rows="2" placeholder="خبر تازه برای همسایه‌ها…"></textarea></label>
     <div class="mayor-actions"><button type="button" class="primary" id="mpAnnounce">انتشار اعلان</button><button type="button" id="mpClearNotice">برداشتن اعلان</button></div>
     <label class="mayor-field">بارش برف<select id="mpWeather"><option value="off">بدون بارش</option><option value="light">ملایم</option><option value="normal">عادی</option><option value="heavy">سنگین</option></select></label><button type="button" id="mpWeatherApply">تغییر آب‌وهوا</button>
-    <label class="mayor-field">اختلاف ساعت نمایشی (دقیقه)<input id="mpClock" type="number" min="-720" max="720" step="1"></label><button type="button" id="mpClockApply">تنظیم ساعت</button><p class="mayor-muted">زمان واقعی باز شدن نامه‌های یلدا تغییر نمی‌کنه.</p>
+    <p class="mayor-muted">ساعت و روشنایی کوچه با زمان واقعی تهران هماهنگ‌اند.</p>
     <label class="mayor-field">موسیقی میدان<select id="mpMusic"><option value="">خاموش</option><option value="anar">شب انار</option><option value="snow">برف پشت پنجره</option><option value="dawn">تا سپیده</option></select></label><button type="button" id="mpMusicApply">تنظیم موسیقی میدان</button>
     <label class="mayor-field">رویداد<select id="mpEvent"><option value="">پایان رویداد</option><option value="fireworks">آتش‌بازی · یک دقیقه</option><option value="festival">جشن انار · پنج دقیقه</option></select></label><button type="button" id="mpEventApply">اجرای رویداد</button>
     <label class="mayor-field">پیام خوش‌آمد کوچه<input id="mpWelcome" maxlength="140" placeholder="پیام ویژهٔ شهرداری"></label>
@@ -60,7 +60,7 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
   }
   for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>selectTab(b.dataset.tab)
   function ranges(){for(const id of ['Speed','Jump','Altitude'])q('#mp'+id+'Value').textContent=number(q('#mp'+id).value)}
-  const editable=['Fly','Noclip','Invisible','Taxi','Speed','Jump','Altitude','Notice','Weather','Clock','Music','Event','Welcome','Volume']
+  const editable=['Fly','Noclip','Invisible','Taxi','Speed','Jump','Altitude','Notice','Weather','Music','Event','Welcome','Volume']
   const hasPowerEdits=()=>powerFields.some(id=>dirty.has(id))
   for(const id of editable){
     const field=q('#mp'+id)
@@ -105,7 +105,7 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
       const p=info.powers,t=info.town
       for(const [id,key] of [['Fly','fly'],['Noclip','noclip'],['Invisible','invisible'],['Taxi','taxi']])putField(id,!!p[key],true)
       for(const [id,key] of [['Speed','speed'],['Jump','jump'],['Altitude','altitude']])putField(id,p[key])
-      ranges();putField('Notice',t.notice?.text||'');putField('Weather',t.weather);putField('Clock',t.clockOffset)
+      ranges();putField('Notice',t.notice?.text||'');putField('Weather',t.weather)
       putField('Music',t.music||'');putField('Event',t.event?.kind||'');putField('Welcome',t.welcome);putField('Volume',t.musicVolume)
       players()
       q('#mpAudit').replaceChildren(...(info.audit.length?info.audit.map(a=>{const el=document.createElement('div');el.className='mayor-log';el.append(text('strong',labels[a.command]||a.command),text('small',new Date(a.at).toLocaleString('fa-IR')+(a.target?' · پلاک '+number(a.target):'')),text('p',a.detail||''));return el}):[text('p','هنوز عملیاتی ثبت نشده.','mayor-muted')]))
@@ -150,7 +150,7 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
           const accepted=accept(data.municipal)
           if(accepted){
             if(editRevision===edits){
-              const fields={announce:['Notice'],clearNotice:['Notice'],weather:['Weather'],clock:['Clock'],music:['Music'],event:['Event'],settings:['Welcome','Volume']}
+              const fields={announce:['Notice'],clearNotice:['Notice'],weather:['Weather'],music:['Music'],event:['Event'],settings:['Welcome','Volume']}
               for(const field of fields[name]||[])dirty.delete(field)
               render(true)
             }
@@ -220,7 +220,7 @@ export function mayorPanel({api,eligible,teleport,refreshState,applyState,unlock
   q('#mpAnnounce').onclick=()=>{const text=q('#mpNotice').value.trim();if(!text)return status('متن اعلان رو وارد کن.');command('announce',{text},'این اعلان برای همه منتشر بشه؟')}
   q('#mpClearNotice').onclick=()=>command('clearNotice')
   q('#mpWeatherApply').onclick=()=>command('weather',{value:q('#mpWeather').value})
-  q('#mpClockApply').onclick=()=>command('clock',{value:Number(q('#mpClock').value)})
+
   q('#mpMusicApply').onclick=()=>command('music',{value:q('#mpMusic').value||null})
   q('#mpEventApply').onclick=()=>command('event',{value:q('#mpEvent').value||null},'رویداد عمومی کوچه تغییر کنه؟')
   q('#mpSettings').onclick=()=>command('settings',{welcome:q('#mpWelcome').value,musicVolume:Number(q('#mpVolume').value)})

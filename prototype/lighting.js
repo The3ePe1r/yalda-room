@@ -223,7 +223,8 @@ export function finish(renderer,scene,camera){
       const outside=camera.position.z>=3.35
       if(outside){
         const x=Math.round(camera.position.x),z=Math.round(camera.position.z)
-        moon.position.set(x-12,18,z+8.4)
+        if(scene.userData.shadowLight)moon.position.set(x,0,z).add(scene.userData.shadowLight)
+        else moon.position.set(x-12,18,z+8.4)
         moon.lookAt(x,0,z)
         moon.updateMatrixWorld()
         projection.value.multiplyMatrices(moon.projectionMatrix,moon.matrixWorldInverse)

@@ -882,3 +882,156 @@ body.group-photo>:not(canvas,dialog,#photoMode){display:none!important}
 #screening button,#gameDialog[data-panel="cinema"] details button{min-height:34px;margin:6px 3px;padding:4px 12px;width:auto}
 #gameDialog[data-panel="cinema"] summary{cursor:pointer;color:#ffd196}
 #gameDialog[data-panel="cinema"] input{width:100%;margin:6px auto}
+#settings #viewMode{width:100%;padding:9px 12px;border:1px solid #bc9159;border-radius:12px;background:#28192e;color:#ffe1ad;font:inherit;touch-action:manipulation}
+#social #cycleView{display:inline-flex;gap:4px;justify-content:center;align-items:center;color:#ffdd9e}
+#cycleView span{font-variant-numeric:tabular-nums}
+
+/* Yaldane Identity Update — responsive wardrobe */
+.identity-closet{display:grid;grid-template-columns:minmax(180px,.9fr) minmax(0,1.1fr);gap:14px;align-items:start;direction:rtl}
+.identity-closet #mirror{width:100%;min-width:0;border-radius:26px 26px 12px 12px;background:radial-gradient(ellipse at 50% 30%,#71506b,#24182d 72%);border:1px solid #e8ad6177;overflow:hidden}
+.identity-closet #mirror canvas{display:block;width:100%!important;height:auto!important;aspect-ratio:5/7;cursor:grab;touch-action:pan-y}
+.identity-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:min(65dvh,520px);overflow:auto;padding:2px;scrollbar-color:#b87855 transparent}
+.identity-field{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0!important;color:#ffe1b2;font-size:12px}
+.identity-field select{width:100%;min-width:0;margin:0;padding:8px 7px;border:1px solid #9c684e;border-radius:9px;background:#201827;color:#ffebc9;font:inherit}
+.identity-field select:focus-visible{outline:2px solid #ffd389;outline-offset:1px}
+.identity-hint{grid-column:1/-1;color:#8ed8ca;font-size:11px;margin:4px 0}
+@media(max-width:680px){
+ .identity-closet{grid-template-columns:minmax(112px,.75fr) minmax(0,1.25fr);gap:8px}
+ .identity-controls{grid-template-columns:1fr;max-height:52dvh;gap:5px}
+ .identity-field{font-size:11px}
+ .identity-field select{padding:7px 5px}
+}
+@media(max-height:500px){
+ .identity-closet{grid-template-columns:minmax(115px,.7fr) minmax(0,1.3fr)}
+ .identity-controls{max-height:57dvh}
+ .identity-closet #mirror canvas{max-height:58dvh}
+}
+
+
+/* Identity closet: isolate its preview canvas from the game's full-screen world canvas. */
+#gameDialog[data-panel="wardrobe"]{
+  width:min(760px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#gameDialog[data-panel="wardrobe"] #gameForm{
+  min-width:0;
+  padding:clamp(10px,2.2vw,20px);
+}
+#gameDialog[data-panel="wardrobe"] #gameDialogContent{min-width:0;max-width:100%}
+.identity-closet{min-width:0;width:100%;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:stretch}
+.identity-closet #mirror{position:relative;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden}
+.identity-closet #mirror canvas{
+  position:relative!important;
+  inset:auto!important;
+  display:block;
+  width:100%!important;
+  max-width:100%;
+  height:auto!important;
+  max-height:58dvh;
+  aspect-ratio:5/7;
+  touch-action:pan-y;
+}
+.identity-controls{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(58dvh,480px)}
+.identity-field{min-width:0}
+.identity-field select{max-width:100%;font-size:clamp(11px,1.6vw,13px)}
+#gameDialog[data-panel="wardrobe"] .dialog-actions{display:flex;gap:8px}
+#gameDialog[data-panel="wardrobe"] .dialog-actions button{min-width:0;flex:1}
+@media(max-width:680px) and (orientation:portrait){
+  #gameDialog[data-panel="wardrobe"]{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+  #gameDialog[data-panel="wardrobe"] #gameForm{padding:10px}
+  .identity-closet{grid-template-columns:minmax(0,1fr);gap:8px}
+  .identity-closet #mirror{max-height:30dvh}
+  .identity-closet #mirror canvas{width:auto!important;height:30dvh!important;max-height:30dvh;max-width:100%;aspect-ratio:5/7}
+  .identity-controls{grid-template-columns:repeat(2,minmax(0,1fr));max-height:34dvh;overflow:auto}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #gameDialog[data-panel="wardrobe"]{width:calc(100vw - 16px);max-height:calc(100dvh - 12px)}
+  #gameDialog[data-panel="wardrobe"] #gameForm{padding:8px 12px}
+  #gameDialog[data-panel="wardrobe"] h2{font-size:clamp(18px,4vh,24px);margin-bottom:6px}
+  .identity-closet{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
+  .identity-closet #mirror canvas{width:auto!important;height:48dvh!important;max-height:48dvh;max-width:100%;aspect-ratio:5/7}
+  .identity-controls{grid-template-columns:repeat(2,minmax(0,1fr));max-height:48dvh;gap:4px}
+  .identity-field{font-size:10px}
+  .identity-field select{padding:5px;font-size:10px}
+}
+
+
+/* Classic Yaldane wardrobe presentation, with the expanded identity catalog. */
+#gameDialog[data-panel="wardrobe"]{width:min(560px,96vw);max-width:calc(100vw - 16px);max-height:91dvh;overflow:auto}
+#gameDialog[data-panel="wardrobe"] #gameForm{padding:clamp(10px,2.4vw,18px);text-align:center}
+#gameDialog[data-panel="wardrobe"] .dialog-heading img{display:none}
+#gameDialog[data-panel="wardrobe"] #gameDialogTitle{font-size:clamp(20px,4vw,27px);margin:2px 0 10px}
+.identity-closet{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 10px;min-width:0;width:100%;direction:rtl}
+.identity-closet #mirror{flex:none;width:auto;min-width:0;max-width:44%;border-radius:80px 80px 16px 16px;background:radial-gradient(ellipse at bottom,#905155,#392438 70%);border:1px solid #e8ad6177;overflow:hidden}
+.identity-closet #mirror canvas{position:static!important;inset:auto!important;display:block;width:auto!important;height:clamp(150px,43dvh,268px)!important;max-height:268px;max-width:100%;aspect-ratio:auto;cursor:grab;touch-action:none}
+.identity-controls{flex:1;min-width:0;max-height:min(53dvh,390px);overflow:auto;overscroll-behavior:contain;padding:2px;text-align:right;scrollbar-color:#b87855 transparent}
+.identity-option-group{margin:0 0 7px;padding:3px 2px;border:0;border-bottom:1px solid #ffffff25;text-align:right;min-width:0}
+.identity-option-group legend{padding:0 4px;color:#ffd799;font-size:12px}
+.identity-options{display:flex;flex-wrap:wrap;gap:5px}
+.identity-option{display:inline-block!important;position:relative;width:auto!important;margin:2px!important;cursor:pointer}
+.identity-option input{position:absolute!important;opacity:0!important;inset:0;width:100%!important;height:100%!important;margin:0!important;cursor:pointer}
+.identity-option em{display:grid;place-items:center;min-width:31px;min-height:31px;padding:4px 7px;border-radius:10px;background:#1a1025;color:#ffe7c0;font:11px/1.35 body;box-shadow:inset 0 0 0 1px #ffffff42;overflow-wrap:anywhere;max-width:100%}
+.identity-option input:checked+em{outline:2px solid #ffd389;outline-offset:1px;color:#ffdd96;background:#285b56}
+.identity-option input:focus-visible+em{outline:3px solid white}
+.identity-hint{margin:5px 0;color:#8ed8ca;font-size:10px}
+#gameDialog[data-panel="wardrobe"] .dialog-actions{display:flex;gap:8px}
+#gameDialog[data-panel="wardrobe"] .dialog-actions button{min-width:0;flex:1}
+@media(max-width:520px){
+ #gameDialog[data-panel="wardrobe"]{width:calc(100vw - 14px);max-width:calc(100vw - 14px);max-height:calc(100dvh - 14px)}
+ #gameDialog[data-panel="wardrobe"] #gameForm{padding:9px}
+ .identity-closet{flex-wrap:wrap;gap:7px;align-items:flex-start}
+ .identity-closet #mirror{max-width:100%;width:100%;border-radius:54px 54px 12px 12px}
+ .identity-closet #mirror canvas{height:clamp(135px,26dvh,190px)!important;max-height:190px}
+ .identity-controls{flex:none;width:100%;max-height:38dvh;display:block}
+ .identity-option-group{margin-bottom:5px}
+ .identity-option em{min-width:29px;min-height:29px;padding:4px 6px;font-size:10px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #gameDialog[data-panel="wardrobe"]{width:min(720px,98vw);max-height:calc(100dvh - 10px)}
+ #gameDialog[data-panel="wardrobe"] #gameForm{padding:7px 10px}
+ #gameDialog[data-panel="wardrobe"] #gameDialogTitle{font-size:19px;margin:0 0 4px}
+ .identity-closet{gap:8px;margin-bottom:4px}
+ .identity-closet #mirror canvas{height:37dvh!important;max-height:185px}
+ .identity-controls{max-height:37dvh}
+ .identity-option-group{margin-bottom:3px;padding:1px}
+ .identity-option em{min-height:25px;padding:3px 5px}
+ .identity-hint{display:none}
+}
+
+
+/* Compact classic wardrobe controls, upgraded with searchable categories. */
+.identity-editor{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;text-align:right}
+#identitySearch{width:100%;margin:0;padding:8px 10px;border:1px solid #a86e52;border-radius:10px;background:#ffedc9;color:#482433;font:12px body}
+.identity-tabs{position:relative!important;inset:auto!important;display:flex!important;flex-wrap:nowrap;gap:5px;width:100%;max-width:100%;overflow-x:auto;padding:2px 1px 6px;transform:none!important;scrollbar-width:thin;scrollbar-color:#b87855 transparent}
+.identity-tab{flex:none;padding:6px 9px!important;border-radius:999px!important;font-size:11px!important;white-space:nowrap;background:#25182d!important;border:1px solid #ffffff35!important;box-shadow:none!important}
+.identity-tab.active{background:#17635f!important;border-color:#ffd389!important;color:#ffe9bb!important}
+.identity-controls{width:100%;min-width:0;max-height:min(39dvh,310px);overflow:auto;overscroll-behavior:contain;padding:2px;text-align:right;scrollbar-color:#b87855 transparent}
+.identity-option-group{margin:0;padding:4px 2px;border:0;text-align:right;min-width:0}
+.identity-option-group legend{padding:0 4px;color:#ffd799;font-size:12px}
+.identity-options{display:flex;flex-wrap:wrap;gap:5px}
+.identity-option{display:inline-block!important;position:relative;width:auto!important;margin:2px!important;cursor:pointer}
+.identity-option em{display:grid;place-items:center;min-width:32px;min-height:32px;padding:4px 8px;border-radius:10px;background:#1a1025;color:#ffe7c0;font:11px/1.35 body;box-shadow:inset 0 0 0 1px #ffffff42;overflow-wrap:anywhere;max-width:100%}
+.identity-option input{position:absolute!important;opacity:0!important;inset:0;width:100%!important;height:100%!important;margin:0!important;cursor:pointer}
+.identity-option input:checked+em{outline:2px solid #ffd389;outline-offset:1px;color:#ffdd96;background:#285b56}
+.identity-option input:focus-visible+em{outline:3px solid white}
+.identity-option[hidden]{display:none!important}
+.identity-hint{margin:4px 0;color:#8ed8ca;font-size:10px}
+@media(max-width:520px){
+ .identity-closet{gap:7px}
+ .identity-closet #mirror{width:100%;max-width:100%}
+ .identity-closet #mirror canvas{height:clamp(125px,25dvh,180px)!important;max-height:180px}
+ .identity-editor{width:100%;flex:none}
+ .identity-tabs{gap:4px}
+ .identity-tab{padding:5px 8px!important;font-size:10px!important}
+ .identity-controls{max-height:30dvh}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .identity-closet{flex-wrap:nowrap}
+ .identity-closet #mirror{width:auto;max-width:42%}
+ .identity-closet #mirror canvas{height:35dvh!important;max-height:170px}
+ .identity-editor{width:auto;flex:1}
+ .identity-controls{max-height:27dvh}
+}

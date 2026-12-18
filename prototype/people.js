@@ -1,7 +1,8 @@
 import {taxiPassengerPose} from './city.js'
 import {remotePosition,remoteSnapshot,remoteYaw} from './remote-motion.js'
 import {extraEmotePose} from './street.js'
-import {appearance,coats,tones,validLook,scarves} from './appearance.js'
+import {appearance,coats,tones,validLook,scarves,decodeIdentity,defaultIdentity} from './appearance.js'
+import {encodeIdentity,bodyTypes,hairStyles,hairColors,tops,bottoms,outerwear,shoes,hats,glasses as glassesOptions,scarves as scarfOptions,accessories,expressions,palettes} from './identity-catalog.js'
 import * as T from './three.module.js'
 import {communityGround} from './community.js'
 import {build,group,cream,gold,dark} from './models.js'
@@ -48,11 +49,10 @@ function disposeTag(label){
 function companion(parent,kind,scarf){
   if(!kind)return null
   const pet=group(parent),body=group(pet),tail=group(body,0,.254,-.193)
-  const fur=['','#d98643','#fff1d2','#9caac2'][kind],ink='#382334',white='#ffebcc'
+  const fur=['','#d98643','#fff1d2','#9caac2'][kind],ink='#382334',white='#ffebcc',hasScarf=!!scarf&&scarf!=='#00000000'
   build(body,b=>{
     b(0,.224,0,.272,.236,.425,fur)
-    b(0,.296,.14,.302,.073,.181,scarf)
-    b(0,.27,.239,.04,.05,.028,gold)
+    if(hasScarf){b(0,.296,.14,.302,.073,.181,scarf);b(0,.27,.239,.04,.05,.028,gold)}
     b(0,.435,.169,.341,.302,.306,fur)
     b(0,.39,.33,.204,.105,.05,white)
     b(0,.42,.366,.047,.034,.027,kind===2?'#ee8e94':ink)
@@ -89,11 +89,12 @@ export function localPet(scene,camera,discard,free){
   const target=new T.Vector3()
   return {
     change(person){
-      const {pet,scarf}=appearance(person)
-      if(key===pet*5+scarf)return
-      key=pet*5+scarf
+      const style=appearance(person),{pet}=style
+      const scarf=style.legacy?scarves[style.scarf]:style.scarfColor
+      if(key===pet*16+(style.scarf||0))return
+      key=pet*16+(style.scarf||0)
       if(friend)discard(friend.pet)
-      friend=companion(scene,pet,scarves[scarf])
+      friend=companion(scene,pet,scarf||'#00000000')
       if(friend)friend.pet.visible=false
     },
     tick(dt,still,ground){
@@ -119,74 +120,218 @@ export function localPet(scene,camera,discard,free){
   }
 }
 
-function neighbor(scene,person,preview=false){
+function identityNeighbor(scene,person,style,preview=false){
   const root=group(scene),body=group(root),head=group(body,0,1.42,0)
-  const {coat,skin,hat}=appearance(person)
-  const style=appearance(person),scarf=scarves[style.scarf]
-  const friend=companion(root,style.pet,scarf)
+  const skin=style.skin||tones[0]
+  const friend=companion(root,style.pet,style.scarfColor)
+  const bodyScale=style.body===1?1.06:.96
+  const topColor=palettes.top[style.top%palettes.top.length]
+  const bottomColor=palettes.bottom[style.bottom%palettes.bottom.length]
+  const outerColor=palettes.outer[(style.outerwear-1+palettes.outer.length)%palettes.outer.length]
+  const hairColor=hairColors[style.hairColor]||hairColors[0]
+  const shoeColors=['#f1e7d6','#d34b50','#30263a','#6d463b','#252b3b','#b98d62','#c6a9a0','#273f59','#486c64','#6b4a39','#25202a','#b52d43']
+  // Neutral anatomy: no legacy coat, hat, scarf, boots or hair are part of this base.
   build(body,b=>{
-    b(0,.92,0,.49,.65,.34,coat)
-    b(0,.615,0,.52,.094,.36,dark)
-    b(0,.68,0,.51,.052,.355,gold)
-    for(let i=0;i<3;i++)b(0,.78+i*.12,.18,.04,.04,.025,cream,.785)
-    b(0,1.22,0,.54,.145,.42,scarf)
-    b(-.15,1.05,.2,.125,.32,.052,scarf)
-    b(-.15,.93,.201,.132,.045,.056,cream)
+    b(0,.91,0,.405*bodyScale,.58,.285,skin)
+    b(0,1.245,0,.16,.13,.16,skin)
   })
+  // One selected top occupies the torso garment slot.
+  const topGroup=group(body)
+  build(topGroup,b=>{
+    b(0,.91,0,.47*bodyScale,.61,.345,topColor)
+    if([1,2,5,6,7,12,15,19,20].includes(style.top)){
+      b(0,1.205,.178,.245,.09,.028,topColor)
+      b(0,1.145,.198,.105,.07,.02,cream)
+    }
+    if([3,10,13,21].includes(style.top)){
+      b(0,1.19,.18,.27,.09,.025,cream)
+      b(0,1.19,.199,.018,.085,.014,topColor)
+    }
+    if([8,16].includes(style.top))b(0,.91,.177,.23,.3,.025,skin)
+    if([10,14,22,23,24].includes(style.top)){
+      for(let i=-2;i<=2;i++)b(i*.078,.91,.181,.012,.51,.018,i%2?cream:gold)
+    }
+    if(style.top===11||style.top===24){
+      for(let i=-2;i<=2;i++)b(i*.065,.94,.18,.025,.025,.025,i%2?red:gold,.785)
+    }
+    if([1,2,6,7,12,15,19,20].includes(style.top)){
+      b(0,.62,.18,.31,.06,.025,topColor)
+      b(0,.66,.197,.07,.33,.02,gold)
+    }else b(0,.62,.18,.3,.035,.02,cream)
+  })
+  // Bottom slot: skirts are shaped as skirts; trousers are split into two legs.
+  const bottomGroup=group(body)
+  const skirt=[4,5,10,13,18].includes(style.bottom)
+  build(bottomGroup,b=>{
+    if(skirt){
+      b(0,.54,0,.48,.22,.35,bottomColor)
+      b(0,.35,0,.59,.22,.43,bottomColor)
+      if([10,13,18].includes(style.bottom))for(let i=-4;i<=4;i++)b(i*.057,.35,.222,.025,.2,.018,cream)
+      b(0,.65,.18,.49,.045,.03,bottomColor)
+    }else{
+      b(-.132,.39,0,.205,.48,.27,bottomColor)
+      b(.132,.39,0,.205,.48,.27,bottomColor)
+      if([8,9,14,17].includes(style.bottom)){
+        for(const x of [-.24,.24])b(x,.46,.145,.075,.16,.025,style.bottom===8?wood:cream)
+      }
+      b(0,.64,.17,.46,.055,.025,bottomColor)
+    }
+  })
+  // Outerwear is its own optional garment slot. Index zero is truly empty.
+  if(style.outerwear>0){
+    const outer=group(body)
+    build(outer,b=>{
+      const long=[1,2,6,7,14].includes(style.outerwear)
+      b(0,long ? .83 : .94,0,.515,long ? .85 : .58,.39,outerColor)
+      b(0,1.23,.02,.54,.07,.42,outerColor)
+      for(const x of [-.19,.19]){
+        b(x,.82,.22,.055,.055,.025,gold)
+        b(x,1.02,.22,.055,.055,.025,gold)
+      }
+      if([3,12].includes(style.outerwear))for(let i=-2;i<=2;i++)b(i*.095,.88,.205,.025,.55,.025,outerColor)
+      if(style.outerwear===6||style.outerwear===14){
+        b(-.28,.78,0,.18,.68,.35,outerColor,0,0,.24)
+        b(.28,.78,0,.18,.68,.35,outerColor,0,0,-.24)
+      }
+    })
+  }
+  // Arms are skin plus the sleeve belonging to the selected top/outerwear.
+  const limbs=[]
+  for(const side of [-1,1])for(const arm of [false,true]){
+    const limb=group(body,side*(arm?.325:.132),arm?1.165:.625,0)
+    build(limb,b=>{
+      if(arm){
+        b(0,-.24,0,.135,.49,.18,skin)
+        b(0,-.24,0,.174,.49,.215,style.outerwear>0?outerColor:topColor)
+        b(0,-.49,0,.18,.045,.22,cream)
+        b(0,-.56,.025,.14,.12,.16,skin)
+      }else{
+        b(0,-.24,0,.145,.49,.18,skin)
+        if(!skirt)b(0,-.24,0,.19,.49,.235,bottomColor)
+        b(0,-.49,0,.19,.045,.235,bottomColor)
+        const shoe=shoeColors[style.shoes%shoeColors.length]
+        // A replaceable shoe object: the default red boot from the old avatar is absent.
+        b(0,-.535,.055,.22,.145,.33,shoe)
+        b(0,-.605,.07,.225,.03,.34,style.shoes===0?'#fffaf0':shoe)
+        if([2,3,7,10].includes(style.shoes))b(0,-.49,.12,.19,.15,.17,shoe)
+        if(style.shoes===6)b(0,-.49,.04,.205,.08,.29,shoe)
+      }
+    })
+    limbs.push({limb,arm,s:side})
+  }
+  // Head and facial features are independent from hair and headwear.
   build(head,b=>{
     b(0,.025,0,.43,.39,.39,skin)
-    b(0,.08,-.075,.46,.39,.31,dark)
-    for(const s of [-1,1]){
-      b(s*.099,.018,.2,.044,.055,.022,dark)
-      b(s*.15,-.025,.2,.059,.028,.018,'#dc795e')
-      b(s*.22,.027,.02,.055,.145,.31,dark)
-    }
-    if(style.glasses){
-      const frame=style.glasses===1?dark:gold
-      b(0,.02,.237,.086,.016,.018,frame)
-      for(const s of [-1,1])for(const a of [-1,1]){
-        b(s*.1,.02+.059*a,.236,.149,.015,.024,frame)
-        b(s*.1+.069*a,.02,.236,.014,.12,.021,frame)
-      }
+    for(const side of [-1,1]){
+      b(side*.099,.018,.2,.044,.055,.022,dark)
+      b(side*.15,-.025,.2,.059,.028,.018,'#dc795e')
+      b(side*.22,.027,.02,.055,.145,.31,skin)
+      b(side*.105,.035,.207,.045,.055,.02,dark)
     }
     b(0,-.074,.2,.078,.018,.018,dark)
-    b(0,.22,0,.47,.21,.435,coat)
-    b(0,.15,0,.51,.084,.47,cream)
-    if(hat===0){
-      b(0,.34,0,.31,.06,.33,coat)
-      b(0,.408,0,.115,.115,.12,cream)
-    }else if(hat===1){
-      for(const s of [-1,1]){
-        b(s*.166,.35,0,.115,.135,.17,coat)
-        b(s*.175,.43,0,.075,.05,.12,coat)
-        b(s*.166,.355,.09,.06,.072,.02,scarf)
-      }
-    }else{
-      b(0,.324,0,.42,.055,.38,cream)
-      for(const s of [-1,1]){
-        b(s*.247,.06,0,.093,.23,.26,coat)
-        b(s*.256,-.064,0,.092,.055,.26,cream)
-        b(s*.30,.055,0,.025,.104,.104,gold,0,0,.785)
-      }
-    }
-    for(let i=-2;i<=2;i++)b(.085*i,.255,.221,.044,.044,.011,gold,.785)
+    if([1,2,3,8,11,14].includes(style.expression))b(0,-.105,.214,.12,.025,.018,'#9b3c4c')
+    if([4,5,11].includes(style.expression))b(0,-.105,.216,.075,.045,.018,'#a33d4b')
+    if(style.expression===8)b(.105,.075,.22,.07,.022,.018,cream)
+    if([6,12].includes(style.expression))for(const side of [-1,1])b(side*.105,.105,.208,.12,.025,.02,dark)
   })
-  const limbs=[]
-  for(const s of [-1,1])for(const arm of [false,true]){
-    const limb=group(body,s*(arm?.325:.132),arm?1.165:.625,0)
-    build(limb,b=>{
-      b(0,-.24,0,.165,.49,.21,arm?coat:'#28213c')
-      b(0,-.454,0,.175,.057,.22,arm?cream:dark)
-      b(0,-.53,arm?0:.043,.18,.153,arm?.202:.31,arm?scarf:'#4c2731')
+  // Hair is rebuilt from the selected style only; no default hair-cap remains underneath.
+  const hair=group(head)
+  build(hair,b=>{
+    const h=style.hair
+    const backLong=[1,2,3,4,7,8,9,14,17,18,19,20,21,23,24,25,28,29].includes(h)
+    const capWide=[0,5,6,10,11,12,13,15,16,22,26,27].includes(h)
+    b(0,.225,-.035,capWide?.45:.4,.16,.39,hairColor)
+    if(backLong)b(0,-.035,-.155,.45,.43,.17,hairColor)
+    if([1,2,7,8,9,14,17,18,19,20,21,23,24,25,28,29].includes(h)){
+      const length=[1,2,8,9,17,18,19,20,23,24,25,29].includes(h)?.58:.38
+      for(const side of [-1,1])b(side*.225,-.05,-.015,.105,length,.15,hairColor,0,0,side*.04)
+    }
+    if([3,4,16,18,19,24,25,28].includes(h)){
+      for(let i=-3;i<=3;i++)b(i*.061,.16,-.17,.085,.22+(h%3)*.035,.13,hairColor,0,0,i*.045)
+    }
+    if([5,6,12,13,15,16,22,26,27].includes(h)){
+      b(0,.13,-.12,.43,.18,.16,hairColor)
+      if([6,12,13,22,27].includes(h))b(0,.03,-.19,.31,.13,.1,hairColor)
+    }
+    if([7,8,9,18,19,20,21,23,24,25,29].includes(h)){
+      for(let i=0;i<5;i++)b((i-2)*.083,-.12,-.17,.075,.39+(h%4)*.045,.13,hairColor,0,0,(i-2)*.035)
+    }
+    if([7,9,14,15,20,21].includes(h)){
+      const pony=group(hair,.24,.14,-.12)
+      build(pony,q=>{q(0,-.18,-.12,.15,.38,.16,hairColor);q(0,-.37,-.16,.11,.18,.12,hairColor)})
+    }
+    if([9,20,21].includes(h))for(const side of [-1,1]){
+      const bun=group(hair,side*.19,.28,-.015)
+      build(bun,q=>{q(0,0,0,.19,.19,.19,hairColor);q(0,.1,.015,.12,.1,.12,hairColor)})
+    }
+    if([0,5,10,11,13,15,16,22,26].includes(h)){
+      const fringe=h===10||h===11||h===13||h===15||h===16
+      if(fringe)for(let i=-2;i<=2;i++)b(i*.075,.115,.18,.082,.19,.12,hairColor,0,0,i*.08)
+    }
+    if(h===17||h===27)for(let i=-2;i<=2;i++)b(i*.075,.16,-.17,.045,.34,.08,hairColor,0,0,i*.12)
+    if(h===26)for(let i=-2;i<=2;i++)b(i*.08,.22,-.13,.035,.18,.1,hairColor)
+  })
+  // Headwear has a dedicated empty slot. Index zero adds no geometry.
+  if(style.hat>0){
+    const hat=group(head)
+    const c=['#493022','#75452c','#211713','#8e466d','#315b70','#b94d38','#2d675f','#9a6b45'][style.hat%8]
+    build(hat,b=>{
+      if([1,10,11].includes(style.hat)){
+        b(0,.31,0,.49,.12,.45,c);b(0,.245,.02,.53,.055,.48,c)
+        if(style.hat===10||style.hat===11)b(0,.39,0,.27,.12,.26,gold)
+      }else if([2,4,8,12,13,14].includes(style.hat)){
+        b(0,.3,0,.5,.08,.46,c);b(0,.37,-.04,.32,.18,.32,c)
+        if(style.hat===2)b(0,.26,.18,.42,.045,.22,c)
+        if(style.hat===13||style.hat===14)b(0,.47,0,.12,.13,.12,gold)
+      }else{
+        b(0,.29,0,.45,.08,.42,c)
+        for(const side of [-1,1])b(side*.24,.12,0,.11,.24,.25,c)
+      }
     })
-    limbs.push({limb,arm,s})
+  }
+  if(style.glasses>0){
+    const frame=style.glasses===2?gold:dark
+    build(head,b=>{
+      b(0,.02,.237,.086,.016,.018,frame)
+      for(const side of [-1,1])for(const a of [-1,1]){
+        b(side*.1,.02+.059*a,.236,.149,.015,.024,frame)
+        b(side*.1+.069*a,.02,.236,.014,.12,.021,frame)
+      }
+    })
+  }
+  if(style.scarf>0){
+    build(head,b=>{
+      b(0,-.24,.215,.3,.085,.07,style.scarfColor)
+      b(-.145,-.43,.22,.085,.36,.055,style.scarfColor)
+      b(-.145,-.63,.24,.09,.07,.035,cream)
+    })
+  }
+  if(style.accessory>0){
+    build(root,b=>{
+      const a=style.accessory
+      if([1,2,18,19].includes(a)){
+        b(0,1.02,.238,.16,.045,.025,a===2?'#f4dfc2':gold)
+        b(0,.98,.25,.055,.07,.025,a===18?'#c52d43':cream)
+      }else if([3,4,15].includes(a)){
+        for(const side of [-1,1])b(side*.23,1.29,.02,.075,.11,.08,gold)
+      }else if([5,6,12].includes(a)){
+        b(.22,.72,.23,.06,.15,.035,gold)
+      }else if([7,8,17].includes(a)){
+        b(.3,.72,-.02,.19,.28,.14,a===8?'#4c526e':'#8d3446')
+      }else if([10,11].includes(a)){
+        b(0,1.28,.235,.2,.055,.04,a===10?'#a52a4a':'#34243a')
+      }else b(0,1.02,.235,.16,.16,.035,a===13?'#b8e4ed':'#d5a4dc')
+    })
   }
   const label=preview?null:nameTag(person)
   if(label)root.add(label)
   root.traverse(o=>o.raycast=()=>{})
-  return {root,body,head,label,friend,look:validLook(person.look)?person.look:person.actor%5,name:person.name,mayor:!!person.mayor,limbs,phase:0,track:null}
+  return {root,body,head,label,friend,look:person.look,name:person.name,mayor:!!person.mayor,limbs,phase:0,track:null}
 }
-
+function neighbor(scene,person,preview=false){
+  const style=appearance(person)
+  return style.legacy?legacyNeighbor(scene,person,preview):identityNeighbor(scene,person,style,preview)
+}
 export function photoAvatar(scene,person){return neighbor(scene,person,true)}
 export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0){
   const peers=new Map()
@@ -350,7 +495,7 @@ export function crowd(scene,camera,discard,taxiPose=()=>null,currentOffset=()=>0
       else{disposeTag(p.label);discard(p.root);peers.delete(id)}
     }
   }
-  return {tick,update,rebase}
+  return {tick,update,rebase,visiblePeers:()=>peers.values()}
 }
 
 
@@ -380,6 +525,8 @@ export function outfitPicker(person,show,save){
   }
   const canvas=mirror.domElement
   box.firstChild.append(canvas)
+  mirror.setPixelRatio(Math.min(window.devicePixelRatio||1,2))
+  mirror.setClearColor(0x000000,0)
   mirror.setSize(300,440,false)
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-.8,.8,1.18,-1.18,.1,15)
   camera.position.set(0,1.48,5)
@@ -399,6 +546,19 @@ export function outfitPicker(person,show,save){
   box.onchange=()=>{
     clear()
     model=neighbor(scene,{actor:person.actor,look:read(new FormData(box.closest('form')))},true).root
+    // Instanced voxel parts must be uploaded and have bounds before the preview render.
+    // The world material uses scene-space lighting uniforms and a custom shader.
+    // A wardrobe preview has no world lighting pipeline, so use an unlit material
+    // while retaining each voxel's per-instance color.
+    const previewMaterial=new T.MeshBasicMaterial({vertexColors:true})
+    model.traverse(object=>{
+      if(!object.isInstancedMesh)return
+      object.material=previewMaterial
+      object.instanceMatrix.needsUpdate=true
+      if(object.instanceColor)object.instanceColor.needsUpdate=true
+      object.computeBoundingSphere()
+      object.computeBoundingBox()
+    })
     draw()
   }
   box.onchange()

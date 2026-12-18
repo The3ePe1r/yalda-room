@@ -1,7 +1,7 @@
 import * as T from './three.module.js'
 import {mayorMotion} from './mayor.js'
 export const touch=matchMedia('(pointer:coarse)').matches
-export const prefs={speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,quality:touch?.74:1,sound:true,remoteSteps:true}
+export const prefs={view:1,speed:1,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,quality:touch?.74:1,sound:true,remoteSteps:true}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('winter-prefs')))}catch{}
 const panel=document.querySelector('#menu')
 const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)')
@@ -11,7 +11,7 @@ export function paused(){return (portrait.matches&&!document.querySelector('#cha
 let releasing=false
 const photoActive=()=>!!document.querySelector('#photoMode:not([hidden])')
 // Each action has its own physical keyboard code (works with Persian layouts).
-export const shortcutButtons=Object.freeze({KeyZ:'#homeEdit',
+export const shortcutButtons=Object.freeze({KeyZ:'#homeEdit',F2:'#cycleView',
   Space:'#jump',KeyT:'#chat',KeyV:'#voice',KeyB:'#emote',KeyF:'#snowball',
   KeyI:'#bag',KeyM:'#taxiPhoneButton',KeyK:'#taxiBoard',KeyJ:'#taxiExit',KeyX:'#taxiCancel'
 })
