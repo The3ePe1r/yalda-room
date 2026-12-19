@@ -1996,15 +1996,16 @@ test('home editor trigger is independent of hidden gift footer and has desktop s
   assert.doesNotMatch(controls,/KeyC:'#homeEdit'/)
 })
 
-test('expanded furniture catalog stays compatible with existing layouts and secure slot validation',async()=>{
-  const {FURNITURE}=await import('./home-layout.js')
+test('expanded furniture catalog stays compatible with existing layouts and placement constraints',async()=>{
+  const {FURNITURE,SLOTS,validateItems,readLayout}=await import('./home-layout.js')
   assert.equal(Object.keys(FURNITURE).length,18)
-  for(const kind of ['rug-teal','chair-rose','lamp-blue','plant-flower','basket','books','candle','frame-flower','clock','cushion']){
-    const zone=FURNITURE[kind].zone,slot={floor:'front-right',rug:'rug-front',surface:'top-back-right',wall:'wall-left'}[zone]
-    const item={id:'new',kind,slot,rotation:0}
-    const items=zone==='surface'?[{id:'table',kind:'table',slot:'back-right',rotation:0},item]:[item]
-    assert.ok(validateItems(items),kind)
+  for(const [kind,f] of Object.entries(FURNITURE)){
+    const slot=SLOTS.find(s=>s.zone===f.zone)
+    const item={id:'item',kind,slot:slot.id,rotation:0}
+    const items=f.zone==='surface'?[{id:'support',kind:'table',slot:slot.base,rotation:0},item]:[item]
+    assert.deepEqual(validateItems(items),items,kind)
     assert.equal(validateItems([{...item,slot:'outside'}]),null)
+    assert.deepEqual(readLayout({version:1,revision:7,items}).items,items)
   }
 })
 test('home studio has a real Three.js cutaway, model previews, direct selection and responsive fallback',async()=>{
