@@ -2,9 +2,31 @@ import {updatePresence} from '../presence.js'
 import {validHomeTheme} from '../home-themes.js'
 import {readLayout,saveLayout} from '../home-layout.js'
 import {validLook} from '../appearance.js'
-import {get,put} from '@vercel/blob'
 import {createHash,randomUUID} from 'node:crypto'
 import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand,mayorPublicMap} from '../mayor.js'
+
+// Persistent game state is stored in Supabase, never Vercel Blob.
+const storageEndpoint='https://wbubycplwlrynveptjwp.supabase.co/functions/v1/alley-storage'
+async function storageRequest(payload){
+  const token=process.env.ALLEY_PROD_STORAGE_TOKEN
+  if(!token)throw new Error('Supabase production storage token is not configured')
+  const response=await fetch(storageEndpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)})
+  let data={}
+  try{data=await response.json()}catch{}
+  if(response.status===409){const error=new Error('Supabase storage version conflict');error.name='SupabaseConflictError';throw error}
+  if(!response.ok)throw new Error('Supabase storage request failed ('+response.status+'): '+(data.error||'unknown'))
+  return data
+}
+async function supabaseRead(name){
+  const {row}=await storageRequest({name,op:'get'})
+  if(!row)return null
+  return {stream:new Blob([JSON.stringify(row.body)]).stream(),blob:{etag:row.version}}
+}
+async function supabaseWrite(name,body,options={}){
+  let parsed
+  try{parsed=JSON.parse(body)}catch{throw new Error('Invalid game state JSON')}
+  await storageRequest({name,op:'put',body:parsed,version:options.ifMatch??null})
+}
 
 const key='village-v1.json'
 const release=Date.parse('2026-12-21T18:00:00+03:30')
@@ -221,13 +243,9 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
   }
 }
 
-// The private GET can return W/"..." in SDK 2.9.0. Blob's write precondition
-// expects the same opaque version without the weak prefix (vercel/storage#1121).
-export const strongETag=etag=>etag.replace(/^W\//,'')
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-const isConflict=error=>['BlobPreconditionFailedError','BlobAlreadyExistsError'].includes(error?.name)||
-  /already exists|precondition failed|etag mismatch/i.test(error?.message||'')
-export function createHandler({read=get,write=put,wait=delay}={}){
+const isConflict=error=>error?.name==='SupabaseConflictError'||/conflict/i.test(error?.message||'')
+export function createHandler({read=supabaseRead,write=supabaseWrite,wait=delay}={}){
   return async function handle(req,res){
     res.setHeader('Cache-Control','private, no-store')
     const token=req.headers.authorization
