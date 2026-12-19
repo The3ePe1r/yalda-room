@@ -245,7 +245,7 @@ export function change(world,hash,action,input,ready,now=Date.now(),context={}){
 
 export const strongETag=etag=>etag.replace(/^W\//,'')
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-const isConflict=error=>error?.name==='SupabaseConflictError'||/conflict/i.test(error?.message||'')
+const isConflict=error=>['SupabaseConflictError','BlobPreconditionFailedError'].includes(error?.name)||/conflict|etag mismatch/i.test(error?.message||'')
 export function createHandler({read=supabaseRead,write=supabaseWrite,wait=delay}={}){
   return async function handle(req,res){
     res.setHeader('Cache-Control','private, no-store')
