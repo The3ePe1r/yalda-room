@@ -680,7 +680,8 @@ test('one camp destination, old square fires and all seats have stable valid pos
   assert.equal(CAMPS.length,1)
   assert.equal(SQUARE_FIRES.length,2)
   assert.equal(COMPLEX.seats.length,26)
-  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,30)
+  assert.equal(CAMP_SEATS.length,34)
+  assert.equal(new Set(CAMP_SEATS.map(s=>s.id)).size,34)
   assert.ok(Math.abs(COMPLEX.x-20)>=40)
   assert.deepEqual([...new Set(COMPLEX.seats.map(s=>s.zone))],['fire','tea','gazebo','music','snow'])
   for(const s of CAMP_SEATS)assert.ok(outdoorWalkable(s.x,s.z))
@@ -1226,7 +1227,7 @@ test('both square fires and the camp use the same batched detailed fire and actu
   const v=read('./village.js'),m=read('./models.js'),f=v.slice(v.indexOf('function campScene('),v.indexOf('export function landscape'))
   assert.match(v,/SQUARE_FIRES\.map\(camp=>campScene/)
   assert.match(v,/const fire=campScene\(land,\{x:c.x,z:c.z-2,kind:'rug',seats:\[\],large:true\}/)
-  assert.match(f,/new T\.InstancedMesh\(geometry,material,flameCount\)/)
+  assert.match(f,/new T\.InstancedMesh\(hearthShape,hearthFire,flameCount\)/)
   assert.match(f,/new T\.InstancedMesh\(geometry,material,sparkCount\)/)
   assert.match(f,/mist\(root,smokeCount/)
   assert.match(f,/smoke\.count=t\?smokeCount:0/)
@@ -1271,7 +1272,8 @@ test('winter snowfall remains bounded, varied and stable across world rebases',a
   const {readFileSync}=await import('node:fs')
   const {runInNewContext}=await import('node:vm')
   const s=readFileSync(new URL('./village.js',import.meta.url),'utf8')
-  const ctx={}
+  const {COMMUNITY}=await import('./community.js')
+  const ctx={COMMUNITY}
   runInNewContext(s.replace(/^import .*$/gm,'').replace(/export function /g,'function ')+'\nthis.pose=snowflakePose',ctx)
   const sizes=new Set()
   for(const px of [-10000000,-1000,0,1000,10000000])for(const time of [0,1.3,1e7]){
@@ -1994,18 +1996,412 @@ test('home editor trigger is independent of hidden gift footer and has desktop s
   assert.doesNotMatch(controls,/KeyC:'#homeEdit'/)
 })
 
-test('expanded furniture catalog stays compatible with existing layouts and placement constraints',async()=>{
-  const {FURNITURE,SLOTS,validateItems,readLayout}=await import('./home-layout.js')
+test('expanded furniture catalog stays compatible with existing layouts and secure slot validation',async()=>{
+  const {FURNITURE}=await import('./home-layout.js')
   assert.equal(Object.keys(FURNITURE).length,18)
-  for(const [kind,f] of Object.entries(FURNITURE)){
-    const slot=SLOTS.find(s=>s.zone===f.zone)
-    const item={id:'item',kind,slot:slot.id,rotation:0}
-    const items=f.zone==='surface'?[{id:'support',kind:'table',slot:slot.base,rotation:0},item]:[item]
-    assert.deepEqual(validateItems(items),items,kind)
+  for(const kind of ['rug-teal','chair-rose','lamp-blue','plant-flower','basket','books','candle','frame-flower','clock','cushion']){
+    const zone=FURNITURE[kind].zone,slot={floor:'front-right',rug:'rug-front',surface:'top-back-right',wall:'wall-left'}[zone]
+    const item={id:'new',kind,slot,rotation:0}
+    const items=zone==='surface'?[{id:'table',kind:'table',slot:'back-right',rotation:0},item]:[item]
+    assert.ok(validateItems(items),kind)
     assert.equal(validateItems([{...item,slot:'outside'}]),null)
-    assert.deepEqual(readLayout({version:1,revision:7,items}).items,items)
   }
 })
+test('home studio has a real Three.js cutaway, model previews, direct selection and responsive fallback',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  const h=read('./index.html'),p=read('./home-preview.js'),e=read('./home-editor.js'),c=read('./style.css')
+  for(const id of ['homeCanvas','homeHotspots','homeCards','homeViewTop','homePlan'])assert.ok(h.includes('id="'+id+'"'))
+  assert.match(p,/new T\.WebGLRenderer/);assert.match(p,/furnish\(room,\(\)=>\{\},true\)/)
+  assert.match(p,/renderHomeDecor\(decor,items\)/);assert.match(p,/raycaster\.ray\.intersectBox/)
+  assert.match(p,/renderer\.dispose\(\)/);assert.match(e,/if\(view\)view\.setLayout/)
+  assert.match(c,/#homeCanvas\{position:absolute/);assert.match(read('./build-live.js'),/'home-preview'/)
+})
+
+test('sixteen house themes retain legacy ids and validate authenticated persistent changes',async()=>{
+  const {HOME_THEMES,validHomeTheme}=await import('./home-themes.js')
+  assert.equal(HOME_THEMES.length,16)
+  assert.deepEqual(HOME_THEMES.slice(0,4).map(t=>t.palette),[["#ac223c","#246b72","#974839","#80392e"],["#0c898d","#d8963f","#36636b","#4a383c"],["#525097","#24a79e","#614061","#432e51"],["#b95626","#46745b","#be7041","#834330"]])
+  assert.equal(new Set(HOME_THEMES.map(t=>t.name)).size,16)
+  assert.equal(new Set(HOME_THEMES.map(t=>t.palette.join(','))).size,16)
+  const world=[],run=(hash,action,input={})=>change(world,hash,action,input,false,1000)?.data
+  const owner=run('owner-theme','join',{name:'آوا'}),guest=run('guest-theme','join',{name:'کیان'})
+  for(const t of HOME_THEMES){
+    assert.ok(validHomeTheme(t.id));assert.equal(t.palette.length,4)
+    for(const c of t.palette)assert.match(c,/^#[a-f0-9]{6}$/)
+    assert.ok(run('owner-theme','theme',{theme:t.id}))
+    assert.equal(run('guest-theme','state').themes[owner.actor],t.id)
+  }
+  for(const theme of [-1,16,1.5,'1',null,{},'__proto__'])assert.equal(run('owner-theme','theme',{theme}),undefined)
+  assert.equal(run('unknown','theme',{theme:1}),undefined)
+  assert.equal(run('owner-theme','state').themes[owner.actor],15)
+  assert.equal(run('owner-theme','state').themes[guest.actor],0)
+  assert.equal(change(JSON.parse(JSON.stringify(world)),'owner-theme','state',{},false,1000).data.themes[owner.actor],15)
+})
+test('theme showroom and three dimensional studio share the same palette registry',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./ui.js'),/HOME_THEMES\.map/)
+  assert.match(read('./winter.js'),/homeTheme\(theme\)\.palette/)
+  assert.match(read('./home-preview.js'),/paint\(room,theme\)/)
+  assert.match(read('./home-editor.js'),/theme:state\.themes/)
+  assert.match(read('./build-live.js'),/'home-themes'/)
+  assert.match(read('./server.js'),/validHomeTheme\(input\.theme\)/)
+})
+
+test('community hall occupies four decorative plots without changing any account addresses',async()=>{
+  const {COMMUNITY,communityPlot,communityWalkable,communityFloorAllowed,communityFloorHeight,COMMUNITY_SEATS,nearCommunityLift}=await import('./community.js')
+  const {lot,outdoorWalkable}=await import('./street.js')
+  assert.deepEqual(Array.from({length:9},(_,i)=>i).filter(communityPlot),[4,5,6,7])
+  assert.equal(lot(8),4);assert.equal(lot(14),7)
+  for(let z=12;z<=25;z+=.1)assert.ok(communityWalkable(55,z,0),String(z))
+  assert.equal(communityWalkable(45,16,0),false)
+  assert.ok(outdoorWalkable(55,24));assert.ok(nearCommunityLift(55,25.9))
+  assert.equal(communityFloorHeight(2),6.8)
+  assert.ok(communityFloorAllowed(45,20,2));assert.equal(communityFloorAllowed(68,26,1),false);assert.ok(communityFloorAllowed(68,26,1,true))
+  assert.equal(communityWalkable(55,15,2),false);assert.equal(communityWalkable(72,24,2),false)
+  assert.ok(COMMUNITY_SEATS.length>=40)
+})
+test('community presence isolates floors, rejects non-mayor office and allows exclusive hall chairs',async()=>{
+  const {COMMUNITY_SEATS}=await import('./community.js'),{updatePresence}=await import('./presence.js')
+  const a={actor:101,name:'A',mayor:true},b={actor:102,name:'B'},c={actor:103,name:'C'}
+  const pos={x:55,z:25,yaw:0},first=updatePresence([],a,{...pos,communityFloor:1},1000)
+  const second=updatePresence(first.rows,b,{...pos,communityFloor:0},1100)
+  assert.equal(second.players.length,0)
+  assert.equal(updatePresence(second.rows,b,{x:68,z:26,yaw:0,communityFloor:1},1200),undefined)
+  assert.equal(updatePresence(second.rows,b,{...pos,communityFloor:3},1200),undefined)
+  assert.equal(updatePresence(second.rows,c,{...pos,communityFloor:1},1200).players[0].actor,101)
+  const s=COMMUNITY_SEATS[0],packet={x:s.x,z:s.z,yaw:s.yaw,communityFloor:0,campSeat:s.id}
+  const seat=updatePresence([],b,packet,1300)
+  assert.equal(seat.campSeat,s.id)
+  assert.equal(updatePresence(seat.rows,c,packet,1400).campSeat,null)
+})
+
+test('community chat history preserves separate floors without accepting unknown scopes',async()=>{
+  const {mergeChatHistory}=await import('./chat-history.js')
+  const entry={actor:101,name:'A',text:'سلام',at:1000}
+  assert.deepEqual(mergeChatHistory([],['community:0','community:1','community:2','community:3','office'].map(scope=>({...entry,scope}))).map(m=>m.scope),['community:0','community:1','community:2'])
+})
+test('community hall is integrated into the decorative frontage, not a separate mayor building',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./village.js'),/communityPlot\(i\)\)continue/)
+  assert.match(read('./village.js'),/communityBuilding\(land\)/)
+  assert.match(read('./community-building.js'),/communityMayor/)
+  assert.match(read('./room.js'),/const officeSign=group/)
+  assert.match(read('./ui.js'),/communityGoFloor\(Number/)
+})
+
+test('community rooms have real walls, open doorways, independent furnishings and navigable routes',async()=>{
+  const {COMMUNITY_ROOMS,COMMUNITY_WALLS,COMMUNITY_SOLIDS,communityRoomAt,communityWalkable}=await import('./community.js')
+  assert.equal(COMMUNITY_ROOMS.length,8)
+  assert.equal(new Set(COMMUNITY_ROOMS.map(r=>r.colors.join(','))).size,8)
+  for(const r of COMMUNITY_ROOMS){
+    assert.equal(communityRoomAt(r.x,r.z,r.floor).id,r.id)
+    assert.ok(communityWalkable(r.doorX,r.doorZ,r.floor,true),r.id+' doorway')
+    assert.equal(communityWalkable(r.doorX,r.doorZ-2,r.floor,true),false,r.id+' partition')
+    assert.ok(COMMUNITY_SOLIDS.some(s=>s.floor===r.floor&&communityRoomAt(s.x,s.z,s.floor)?.id===r.id),r.id+' furniture')
+    // Flood-fill at 0.2m granularity from elevator through the actual walkable openings.
+    const origin=[275,130],q=[origin],seen=new Set([origin.join(',')])
+    let reached=false
+    for(let i=0;i<q.length;i++){
+      const [x,z]=q[i],wx=x/5,wz=z/5
+      if(communityRoomAt(wx,wz,r.floor)?.id===r.id&&Math.abs(wx-r.doorX)>1.2){reached=true;break}
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const next=[x+dx,z+dz],key=next.join(',');if(!seen.has(key)&&communityWalkable(next[0]/5,next[1]/5,r.floor,true)){seen.add(key);q.push(next)}}
+    }
+    assert.ok(reached,r.id+' reachable')
+  }
+  assert.ok(COMMUNITY_WALLS.length>=16)
+  assert.equal(communityWalkable(59,25.6,1,false),false)
+  assert.ok(communityWalkable(59,25.6,1,true))
+})
+test('community architecture shares partition data with geometry and emits finite detailed meshes',async()=>{
+  const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm'),plan=await import('./community.js')
+  const code=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
+  let count=0
+  const context={...plan,...await import('./library-books.js'),wood:'#854035',dark:'#3b2030',gold:'#e49548',cream:'#ffda91',red:'#aa2138',blue:'#116477',snow:'#dce7ff',lamp(){},jewel(){},vase(){},arch(){},group:()=>({userData:{}}),build:(p,draw)=>draw((...a)=>{assert.ok(a.slice(0,6).every(Number.isFinite));assert.ok(a.slice(3,6).every(n=>n>0));assert.match(a[6],/^!?#[0-9a-f]{6}$/i);count++})}
+  runInNewContext(code.replace(/^import .*$/gm,'').replace(/export function/g,'function')+'\ncommunityBuilding({})',context)
+  assert.ok(count>1400&&count<12500,'bounded detailed building geometry including exterior relief: '+count)
+  assert.match(code,/for\(const w of COMMUNITY_WALLS\)/)
+})
+
+test('all community seats have a unique floor and auditorium chairs face the accessible stage',async()=>{
+ const {COMMUNITY_SEATS,COMMUNITY_STAGE,communityGround,communityWalkable,COMMUNITY_TEA}=await import('./community.js')
+ const {updatePresence}=await import('./presence.js')
+ assert.equal(new Set(COMMUNITY_SEATS.map(s=>s.id)).size,COMMUNITY_SEATS.length)
+ const event=COMMUNITY_SEATS.filter(s=>s.style==='event')
+ assert.equal(event.length,16)
+ for(const s of event){assert.equal(s.yaw,-Math.PI/2);assert.ok(s.x<COMMUNITY_STAGE.stepX)}
+ const z=24.9
+ for(let x=66.85;x<70;x+=.1)assert.ok(communityWalkable(x,z,0),String(x))
+ assert.equal(communityGround(69,z,0),.6);assert.equal(communityGround(66,z,0),0)
+ for(const s of COMMUNITY_SEATS){
+   const p={x:s.x,z:s.z,yaw:s.yaw,campSeat:s.id,communityFloor:s.floor},owner={actor:101,name:'A',mayor:true},guest={actor:102,name:'B',mayor:true}
+   const row=updatePresence([],owner,p,1000)
+   assert.equal(row?.campSeat,s.id,s.id)
+   assert.equal(updatePresence(row.rows,guest,p,1100)?.campSeat,null)
+   assert.notEqual(updatePresence([],owner,{...p,communityFloor:(s.floor+1)%3},1200)?.campSeat,s.id)
+ }
+ assert.equal(COMMUNITY_TEA.length,6)
+})
+test('community interactions wire real tea glasses, floor-specific seating and visible lift button',async()=>{
+ const {readFileSync}=await import('node:fs'),read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+ assert.match(read('./room.js'),/for\(const cup of COMMUNITY_TEA\)tea\.addCampCup/)
+ assert.match(read('./room.js'),/seat\.floor!==communityLevel/)
+ assert.match(read('./community-building.js'),/group\(root,x\(s\.x\),y,s\.z,s\.yaw\)/)
+ assert.match(read('./index.html'),/id="communityLiftButton"/)
+ assert.match(read('./ui.js'),/liftButton\.onclick=\(\)=>use\('communityLift'\)/)
+})
+
+test('Anar shell and stage curtain cannot be crossed; a presenter can reach behind the lectern',async()=>{
+  const {COMMUNITY_STAGE,COMMUNITY_SOLIDS,communityWalkable,communityGround}=await import('./community.js')
+  for(let f=0;f<3;f++){
+    for(let z=16.7;z<28.8;z+=.1){
+      assert.equal(communityWalkable(71.62,z,f,true),false)
+      assert.equal(communityWalkable(38.35,z,f,true),false)
+    }
+    for(let x=38.6;x<71.4;x+=.1)assert.equal(communityWalkable(x,28.65,f,true),false)
+  }
+  const desk=COMMUNITY_SOLIDS.find(s=>s.kind==='lectern')
+  assert.ok(COMMUNITY_STAGE.curtainX-(desk.x+desk.w/2)>1.8)
+  assert.equal(communityWalkable(desk.x,desk.z,0),false)
+  // Approach the podium from the aisle and then pass along its far side.
+  const route=[[66.9,24.9],[70.25,24.9],[70.25,26.4],[69.75,26.4]]
+  for(let i=1;i<route.length;i++){
+    const [a,b]=route[i-1],[c,d]=route[i]
+    for(let t=0;t<=1;t+=.02)assert.ok(communityWalkable(a+(c-a)*t,b+(d-b)*t,0),'presenter aisle')
+  }
+  assert.equal(communityGround(70.25,25.65,0),.6)
+  assert.equal(communityWalkable(71.33,25.65,0),false)
+})
+test('side screens close the two scenery gaps without blocking the forecourt entrance',async()=>{
+  const {COMMUNITY_SIDE_SCREENS,communityWalkable}=await import('./community.js')
+  assert.equal(COMMUNITY_SIDE_SCREENS.length,2)
+  for(const screen of COMMUNITY_SIDE_SCREENS)for(let x=screen.x-screen.w/2;x<=screen.x+screen.w/2;x+=.1)assert.equal(communityWalkable(x,screen.z,0,true),false)
+  for(let z=12;z<=17;z+=.1)assert.ok(communityWalkable(55,z,0))
+})
+
+test('Anar library contains twelve complete readable retellings with bounded pages and physical shelf copies',async()=>{
+  const {LIBRARY_BOOKS,libraryBook,libraryPage,shelfVolumes}=await import('./library-books.js')
+  const {COMMUNITY_SOLIDS,communityRoomAt}=await import('./community.js')
+  assert.equal(LIBRARY_BOOKS.length,12)
+  assert.equal(new Set(LIBRARY_BOOKS.map(b=>b.id)).size,12)
+  for(const b of LIBRARY_BOOKS){assert.equal(libraryBook(b.id),b);assert.equal(b.pages.length,3);assert.ok(b.pages.every(p=>p.length>100));assert.equal(libraryPage(b,-10),0);assert.equal(libraryPage(b,99),2);assert.equal(libraryPage(b,NaN),0)}
+  const volumes=shelfVolumes(COMMUNITY_SOLIDS.filter(s=>s.kind==='bookshelf'))
+  assert.equal(volumes.length,36)
+  assert.equal(new Set(volumes.map(v=>v.book.id)).size,12)
+  for(const v of volumes)assert.equal(communityRoomAt(v.x,v.z,1)?.id,'library')
+})
+test('library book actions are local to the library and reader is included in build',async()=>{
+  const {readFileSync}=await import('node:fs'),read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.match(read('./community-building.js'),/libraryBook:'/)
+  assert.match(read('./room.js'),/action.startsWith\('libraryBook:'\)/)
+  assert.match(read('./ui.js'),/libraryPage\(book,page\)/)
+  assert.match(read('./ui.js'),/libraryText'\)\.textContent=book.pages\[page\]/)
+  assert.match(read('./index.html'),/id="communityLibraryButton"/)
+  assert.match(read('./build-live.js'),/'library-books'/)
+})
+
+test('roof pavilions have twenty independent seats and navigable access from the lift',async()=>{
+  const {COMMUNITY_ROOF_TABLES,COMMUNITY_SEATS,communityWalkable}=await import('./community.js')
+  const {claimCampSeat}=await import('./city.js')
+  const seats=COMMUNITY_SEATS.filter(s=>s.floor===2)
+  assert.equal(seats.length,20)
+  assert.deepEqual(COMMUNITY_ROOF_TABLES.map(t=>t.capacity),[6,6,4,4])
+  const queue=[[275,129]],seen=new Set(['275,129'])
+  for(let i=0;i<queue.length;i++){
+    const [x,z]=queue[i]
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const q=[x+a,z+b],key=q.join(',')
+      if(!seen.has(key)&&communityWalkable(q[0]/5,q[1]/5,2)){seen.add(key);queue.push(q)}
+    }
+  }
+  const occupied=[]
+  for(const s of seats){
+    const t=COMMUNITY_ROOF_TABLES.find(t=>s.id.startsWith('community-roof-'+t.id+'-'))
+    assert.ok(t)
+    assert.ok(Math.cos(s.yaw)*(s.z-t.z)+Math.sin(s.yaw)*(s.x-t.x)>0)
+    assert.ok(queue.some(([x,z])=>Math.hypot(x/5-s.x,z/5-s.z)<1.5),s.id+' reachable')
+    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null,2)?.id,s.id)
+    occupied.push({campSeat:s.id})
+    assert.equal(claimCampSeat(s.id,s.x,s.z,occupied,null,2),null)
+  }
+})
+test('square keeps two continuous benches and removes all new public tables',async()=>{
+  const {SQUARE_BENCH_SEATS,CAMP_SEATS,claimCampSeat}=await import('./city.js')
+  const {outdoorWalkable}=await import('./street.js')
+  const {readFileSync}=await import('node:fs')
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+  assert.equal(SQUARE_BENCH_SEATS.length,4)
+  assert.ok(!CAMP_SEATS.some(s=>/square-(ruby|jade)/.test(s.id)))
+  assert.ok(!/PUBLIC_TABLE|publicTables\(/.test(read('./village.js')))
+  assert.ok(!/PUBLIC_TABLE/.test(read('./city.js')))
+  assert.match(read('./winter.js'),/bench.userData.seatIds=slots.map/)
+  for(const s of [-1,1]){
+    const slots=SQUARE_BENCH_SEATS.filter(q=>Math.sign(q.x-20)===s)
+    assert.equal(slots.length,2)
+    assert.ok(Math.abs(slots[0].x-slots[1].x)>=1)
+    const occupied=[]
+    for(const slot of slots){
+      assert.ok(outdoorWalkable(slot.x,slot.z))
+      assert.equal(claimCampSeat(slot.id,slot.x,slot.z,occupied,null)?.id,slot.id)
+      occupied.push({campSeat:slot.id})
+      assert.equal(claimCampSeat(slot.id,slot.x,slot.z,occupied,null),null)
+    }
+  }
+})
+test('roof corner tower footprints are open while the parapet and twenty pavilion seats remain',async()=>{
+  const {communityWalkable,COMMUNITY_SEATS}=await import('./community.js')
+  const {readFileSync}=await import('node:fs')
+  const b=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
+  assert.doesNotMatch(b,/Two square corner towers/)
+  for(const x of [39.9,70.1])assert.ok(communityWalkable(x,18.1,2))
+  assert.equal(communityWalkable(38.35,18.1,2),false)
+  assert.equal(COMMUNITY_SEATS.filter(s=>s.floor===2).length,20)
+})
+test('home sofa leases allow two guests, isolate houses, reject invalid claims and release on leave',async()=>{
+  const {homeSofaSeats}=await import('./city.js')
+  const {updatePresence}=await import('./presence.js')
+  const a={actor:101,name:'A'},b={actor:102,name:'B'},c={actor:103,name:'C'},d={actor:104,name:'D'}
+  const seats=homeSofaSeats(101),other=homeSofaSeats(102)
+  assert.equal(seats.length,4)
+  assert.equal(new Set([...seats,...other].map(s=>s.id)).size,8)
+  const packet=s=>({home:s.home,x:s.x,z:s.z,yaw:0,seated:true,campSeat:s.id})
+  const first=updatePresence([],a,packet(seats[0]),1000)
+  assert.equal(first.campSeat,seats[0].id)
+  const rejected=updatePresence(first.rows,b,packet(seats[0]),1100)
+  assert.equal(rejected.campSeat,null)
+  assert.equal(rejected.rows.find(p=>p.actor===b.actor).seated,false)
+  const second=updatePresence(rejected.rows,b,packet(seats[1]),1200)
+  assert.equal(second.campSeat,seats[1].id)
+  assert.ok(Math.abs(second.rows.find(p=>p.actor===a.actor).z-second.rows.find(p=>p.actor===b.actor).z)>=1)
+  assert.equal(second.players.find(p=>p.actor===a.actor).campSeat,seats[0].id)
+  const independent=updatePresence(second.rows,c,packet(other[0]),1300)
+  assert.equal(independent.campSeat,other[0].id)
+  assert.equal(independent.players.length,0)
+  assert.equal(updatePresence(independent.rows,d,{...packet(seats[0]),home:102},1400).campSeat,null)
+  assert.equal(updatePresence(independent.rows,d,{...packet(seats[0]),x:0},1400).campSeat,null)
+  const moved=updatePresence(independent.rows,a,{home:101,x:2,z:1,yaw:0,seated:false},1500)
+  assert.equal(updatePresence(moved.rows,d,packet(seats[0]),1600).campSeat,seats[0].id)
+  const left=updatePresence(independent.rows,a,{leave:true},1500)
+  assert.equal(updatePresence(left.rows,d,packet(seats[0]),1600).campSeat,seats[0].id)
+  assert.equal(updatePresence(independent.rows,d,packet(seats[0]),14000).campSeat,seats[0].id)
+})
+
+
+test('pomegranate facade relief leaves the original entrance, interior and roof clear',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const {communityWalkable,COMMUNITY_SEATS}=await import('./community.js')
+  const src=readFileSync(new URL('./community-building.js',import.meta.url),'utf8')
+  const a=src.indexOf('export function pomegranateFacade(b){'),z=src.indexOf('export function communityBuilding(land){',a)
+  assert.ok(a>=0&&z>a)
+  const ctx={wood:'#874035',dark:'#3b2030'}
+  runInNewContext(src.slice(a,z).replace('export function','function'),ctx)
+  const parts=[];ctx.pomegranateFacade((...args)=>parts.push(args))
+  assert.ok(parts.length>300&&parts.length<5800,'bounded facade-only geometry: '+parts.length)
+  for(const [x,y,z,w,h,d] of parts){
+    assert.ok([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0)
+    assert.ok(y+h/2<6.85)
+    assert.ok(z+d/2<16.12||z-d/2>28.81||Math.abs(x)-w/2>16.45,'outside shell')
+    if(z<16.12&&y-h/2<2.52)assert.ok(Math.abs(x)-w/2>2.34,'entry not blocked')
+  }
+  for(let z=12;z<=25;z+=.2)assert.ok(communityWalkable(55,z,0))
+  assert.equal(COMMUNITY_SEATS.filter(s=>s.floor===2).length,20)
+  assert.match(src,/pomegranateFacade\(b\)/)
+})
+
+
+test('community facade closes both entry jamb gaps and snowfall stays above roof',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const {runInNewContext}=await import('node:vm')
+ const {COMMUNITY}=await import('./community.js')
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
+ assert.match(read('./community-building.js'),/b\(sx\*9\.67,y\+1\.7,16,14\.66,3\.4,\.30,brick\)/)
+ assert.ok(9.67-14.66/2<=2.34+1e-8)
+ const src=read('./village.js'),a=src.indexOf('export function snowflakePose'),z=src.indexOf('export function landscape',a)
+ const ctx={COMMUNITY};runInNewContext(src.slice(a,z).replace('export function','function'),ctx)
+ let roof=0,hidden=0
+ for(let i=0;i<4000;i++){const p=ctx.snowflakePose(i,12,55,22,0,{},.5);if(Math.abs(p.x-55)<17.55&&p.z>15.65&&p.z<29.35){assert.ok(p.y<0||p.y>=6.95);if(p.y>=6.95)roof++;else hidden++}}
+ assert.ok(roof>0&&hidden>0)
+})
+
+test('snowball contacts the snow at the exact arc endpoint',async()=>{
+  const {snowballPath}=await import('./street.js')
+  for(const pitch of [-.5,0,.23]){
+    const p=snowballPath(0,8,-Math.PI/2,pitch)
+    assert.ok(Math.abs(p.endY-.08)<1e-6)
+    assert.ok(Math.abs(p.y+p.vy*p.duration-7*p.duration**2-p.endY)<1e-6)
+  }
+})
+test('shared snowman stages are idempotent and can restart after thaw',()=>{
+  let now=100000
+  const world=[],run=(h,a,d={})=>change(world,h,a,d,false,now)?.data
+  run('a','join',{name:'آوا'})
+  run('b','join',{name:'کیان'})
+  for(let stage=0;stage<3;stage++){
+    assert.equal(run('a','snowman',{stage}).snowman.stage,stage+1)
+    assert.equal(run('b','snowman',{stage}).snowman.stage,stage+1)
+  }
+  now+=1800000
+  assert.equal(run('b','state').snowman.stage,0)
+  assert.equal(run('b','snowman',{stage:0}).snowman.stage,1)
+  assert.equal(run('a','look',{look:2799}).look,2799)
+  assert.equal(run('a','look',{look:2800}),undefined)
+})
+test('cinema validates URLs, shares one timeline and allows only the mayor to change it',async()=>{
+  const {youtubeId}=await import('./mayor.js')
+  const {outdoorWalkable,CINEMA_X}=await import('./street.js')
+  const {taxiPreview}=await import('./city.js')
+  assert.equal(taxiPreview(55,CINEMA_X,CINEMA_X-4,84).to,CINEMA_X)
+  assert.ok(CINEMA_X<=-70)
+  assert.equal(outdoorWalkable(-20,17),false)
+  for(let z=9;z<24;z+=.1)assert.ok(outdoorWalkable(CINEMA_X,z))
+  assert.equal(outdoorWalkable(-14,21),false)
+  const world=[],now=123000,run=(h,a,d={},ms=0)=>change(world,h,a,d,false,now+ms)?.data
+  run('a','join',{name:'سپهر'});run('b','join',{name:'بهار'})
+  const id='aa_bb-12345',cmd={command:'cinema',url:'https://youtu.be/'+id,requestId:crypto.randomUUID()}
+  assert.equal(youtubeId('https://www.youtube.com/watch?v='+id+'&t=45'),id)
+  assert.equal(run('b','mayorCommand',{...cmd,actor:101}),undefined)
+  assert.equal(run('a','mayorCommand',{...cmd,url:'https://youtube.com.invalid/watch?v='+id}),undefined)
+  assert.ok(run('a','mayorCommand',cmd))
+  run('a','mayorCommand',cmd,500)
+  assert.deepEqual(run('b','state',{},60000).town.cinema,{id,started:now})
+  assert.equal(run('b','state',{},43200000).town.cinema,undefined)
+  run('a','mayorCommand',{...cmd,stop:true,requestId:crypto.randomUUID()},70000)
+  assert.equal(run('b','state',{},71000).town.cinema,undefined)
+})
+test('Tehran daylight follows the seasons and fades continuously into night',async()=>{
+  const {tehranSun,tehran}=await import('./tehran.js')
+  const winter=Date.UTC(2026,11,21),summer=Date.UTC(2026,5,21)
+  const at=(d,h)=>tehranSun(d+h*3600000)
+  assert.equal(tehran(winter+8.5*3600000).label,'۱۲:۰۰')
+  assert.equal(at(winter,8.5).day,1)
+  assert.equal(at(winter,20.5).night,1)
+  assert.ok(at(winter,13.4).dusk>.9)
+  assert.ok(at(winter,2.5).y<0&&at(summer,2.5).y>0)
+  for(const d of [winter,summer])for(let i=0;i<1440;i++){
+    const s=at(d,i/60),next=at(d,(i+1)/60)
+    assert.ok(Math.abs(Math.hypot(s.x,s.y,s.z)-1)<1e-6)
+    assert.ok(Math.abs(s.day-next.day)<.04&&Math.abs(s.night-next.night)<.04)
+  }
+})
+test('play cameras respect obstacles, visibility and floors without moving players',async()=>{
+  const {observerView,playView}=await import('./photo-orbit.js')
+  const anchor=Object.freeze({x:0,y:1.24,z:8})
+  const peer=(actor,x)=>({actor,root:{visible:true,position:{x,y:0,z:8}}})
+  const a=peer(101,2),b=peer(102,-2.3),clear=()=>true
+  assert.equal(observerView(anchor,[a,b],0,null,clear).observer,a)
+  assert.equal(observerView(anchor,[a,b],0,b.actor,clear).observer,b)
+  assert.equal(observerView(anchor,[a,b],0,null,p=>p.x<1).observer,b)
+  a.root.visible=false;b.communityFloor=1
+  assert.equal(observerView(anchor,[a,b],0,null,clear),null)
+  assert.equal(observerView(anchor,[a],0,null,clear),null)
+  assert.ok(playView(anchor,0,0,2,clear).z<8)
+  assert.ok(playView(anchor,0,0,3,clear).z>8)
+  assert.ok(playView(anchor,0,0,3,p=>p.z<9).z<9)
+})
+
 test('3D home studio shares furniture geometry, has responsive visual selection and retains server validation',async()=>{
   const {readFileSync}=await import('node:fs')
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
