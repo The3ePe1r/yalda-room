@@ -134,7 +134,6 @@ function createStudio({onSlot,onItem}){
 export function installHomeEditor({getState,allowed,preview,save,committed,unlock,lock,note}){
   const trigger=$('#homeEdit'),dialog=$('#homeEditor'),filter=$('#homeFurniture'),slots=$('#homeSlots'),list=$('#homeItems'),status=$('#homeEditStatus'),cards=$('#homeCatalog')
   let draft=[],base=0,selected=null,kind='rug',history=[],future=[],saving=false,owner=null,studio=null,images={},studioFailed=false
-  // Home themes remain independent: theme:state.themes is managed by the theme showroom, not furniture layout saves.
   const clone=items=>items.map(p=>({...p}))
   const message=t=>status.textContent=t
   const categories=['همهٔ وسایل',...new Set(Object.values(FURNITURE).map(f=>f.category))]
