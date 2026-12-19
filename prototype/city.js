@@ -188,7 +188,7 @@ export function validateTaxi(raw,owner,old,now){
   if(journeyLength+1<remainingRoute||journeyLength>1e7)return null
   const speed=raw.phase==='riding'?Math.max(10,journeyLength/35):taxiSpeed(raw.phase)
   const elapsed=Number.isFinite(raw.elapsed)?Math.max(0,Math.min(45,raw.elapsed)):0
-  return {id,x,z:roadCenter(x),yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),phase:raw.phase,side,direction,endX,elapsed,speed,journeyLength,at:now}
+  return {id:raw.id,x,z:roadCenter(x),yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),phase:raw.phase,side,direction,endX,elapsed,speed,journeyLength,at:now}
 }
 export function remoteTaxiPose(t,age=0){
   const seconds=Math.max(0,Math.min(2.4,Number(age)||0))
