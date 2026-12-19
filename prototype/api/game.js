@@ -8,7 +8,7 @@ import {isMayor,normalizePowers,publicTown,playerBlock,mayorPrivate,mayorCommand
 // Persistent game state is stored in Supabase, never Vercel Blob.
 const storageEndpoint='https://wbubycplwlrynveptjwp.supabase.co/functions/v1/alley-storage'
 async function storageRequest(payload){
-  const token=process.env.ALLEY_PROD_STORAGE_TOKEN
+  const token=process.env.ALLEY_STORAGE_TOKEN||process.env.ALLEY_PROD_STORAGE_TOKEN
   if(!token)throw new Error('Supabase production storage token is not configured')
   const response=await fetch(storageEndpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)})
   let data={}
