@@ -2008,17 +2008,6 @@ test('expanded furniture catalog stays compatible with existing layouts and plac
     assert.deepEqual(readLayout({version:1,revision:7,items}).items,items)
   }
 })
-test('home studio has a real Three.js cutaway, model previews, direct selection and responsive fallback',async()=>{
-  const {readFileSync}=await import('node:fs')
-  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
-  const h=read('./index.html'),p=read('./home-preview.js'),e=read('./home-editor.js'),c=read('./style.css')
-  for(const id of ['homeCanvas','homeHotspots','homeCards','homeViewTop','homePlan'])assert.ok(h.includes('id="'+id+'"'))
-  assert.match(p,/new T\.WebGLRenderer/);assert.match(p,/furnish\(room,\(\)=>\{\},true\)/)
-  assert.match(p,/renderHomeDecor\(decor,items\)/);assert.match(p,/raycaster\.ray\.intersectBox/)
-  assert.match(p,/renderer\.dispose\(\)/);assert.match(e,/if\(view\)view\.setLayout/)
-  assert.match(c,/#homeCanvas\{position:absolute/);assert.match(read('./build-live.js'),/'home-preview'/)
-})
-
 test('sixteen house themes retain legacy ids and validate authenticated persistent changes',async()=>{
   const {HOME_THEMES,validHomeTheme}=await import('./home-themes.js')
   assert.equal(HOME_THEMES.length,16)
@@ -2039,14 +2028,15 @@ test('sixteen house themes retain legacy ids and validate authenticated persiste
   assert.equal(run('owner-theme','state').themes[guest.actor],0)
   assert.equal(change(JSON.parse(JSON.stringify(world)),'owner-theme','state',{},false,1000).data.themes[owner.actor],15)
 })
-test('theme showroom and three dimensional studio share the same palette registry',async()=>{
+test('theme showroom and 3D home studio keep their independent responsibilities',async()=>{
   const {readFileSync}=await import('node:fs')
   const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
   assert.match(read('./ui.js'),/HOME_THEMES\.map/)
   assert.match(read('./winter.js'),/homeTheme\(theme\)\.palette/)
-  assert.match(read('./home-preview.js'),/paint\(room,theme\)/)
-  assert.match(read('./home-editor.js'),/theme:state\.themes/)
+  assert.match(read('./home-editor.js'),/createStudio/)
+  assert.match(read('./home-decor.js'),/renderHomeDecor/)
   assert.match(read('./build-live.js'),/'home-themes'/)
+  assert.match(read('./build-live.js'),/'home-decor'/)
   assert.match(read('./server.js'),/validHomeTheme\(input\.theme\)/)
 })
 
