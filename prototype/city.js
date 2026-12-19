@@ -144,7 +144,7 @@ export function advanceTaxiTrip(trip,dt){
   let {phase,elapsed,distance}=trip
   if(phase==='approaching'||phase==='riding'){
     const route=phase==='approaching'?trip.approach:trip.journey
-    distance=Math.min(route.length,distance+dt*(phase==='approaching'?8:10))
+    distance=Math.min(route.length,distance+dt*(phase==='approaching'?8:Math.max(10,route.length/35)))
     if(distance>=route.length){phase=phase==='approaching'?'waiting':'arrived';elapsed=0}
   }else if(phase==='waiting'){
     elapsed+=dt;if(elapsed>=45)phase='cancelled'
@@ -162,27 +162,32 @@ export function advanceTaxiTrip(trip,dt){
 // Shared public taxi snapshots. The owner drives the existing controller;
 // the server validates and timestamps the compact snapshot, not an arbitrary mesh.
 export const TAXI_PHASES=Object.freeze(['approaching','waiting','boarding','riding','arrived','exiting','departing'])
-export function taxiSpeed(phase){return phase==='approaching'?8:phase==='riding'?10:phase==='departing'?7:0}
+export function taxiSpeed(phase,routeLength=0){return phase==='approaching'?8:phase==='riding'?Math.max(10,Math.max(0,routeLength)/35):phase==='departing'?7:0}
 export function validateTaxi(raw,owner,old,now){
   if(!raw||owner.home!=null||typeof raw.id!=='string'||!/^[a-f0-9-]{36}$/.test(raw.id)||!TAXI_PHASES.includes(raw.phase))return null
   const {x,z,yaw,side,direction,endX}=raw
-  if(![x,z,yaw,endX].every(Number.isFinite)||Math.abs(x)>1e7||Math.abs(endX)>1e7||
+  const startX=Number.isFinite(raw.startX)?raw.startX:x
+  if(![x,z,yaw,endX,startX].every(Number.isFinite)||Math.abs(x)>1e7||Math.abs(endX)>1e7||Math.abs(startX)>1e7||
      Math.abs(z-roadCenter(x))>.35||![1,-1].includes(side)||![1,-1].includes(direction))return null
   const riding=['boarding','riding','arrived','exiting'].includes(raw.phase)
   if(riding&&Math.hypot(x-owner.x,z-owner.z)>4.5)return null
   const previous=old?.taxi
   if(previous?.id===raw.id){
     const age=Math.max(0,now-(previous.at??now))/1000
-    if(Math.abs(x-previous.x)>12*age+5)return null
+    const routeLength=taxiRoute(startX,endX).length
+    const speed=Math.max(taxiSpeed(raw.phase,routeLength),taxiSpeed(previous.phase,previous.routeLength??routeLength))
+    if(Math.abs(x-previous.x)>(speed+2)*age+5)return null
     if(previous.phase==='departing'&&raw.phase!=='departing')return null
   }else if(Math.hypot(x-owner.x,z-owner.z)>34)return null
   if(taxiSpeed(raw.phase)&&((endX-x)*direction<-.5))return null
+  const routeLength=taxiRoute(startX,endX).length
   const elapsed=Number.isFinite(raw.elapsed)?Math.max(0,Math.min(45,raw.elapsed)):0
-  return {id:raw.id,x,z:roadCenter(x),yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),phase:raw.phase,side,direction,endX,elapsed,at:now}
+  return {id:raw.id,x,z:roadCenter(x),yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),phase:raw.phase,side,direction,startX,endX,routeLength,elapsed,at:now}
 }
 export function remoteTaxiPose(t,age=0){
   const seconds=Math.max(0,Math.min(2.4,Number(age)||0))
-  const speed=taxiSpeed(t.phase)
+  const routeLength=t.routeLength??taxiRoute(Number.isFinite(t.startX)?t.startX:t.x,t.endX).length
+  const speed=taxiSpeed(t.phase,routeLength)
   const remaining=Math.max(0,(t.endX-t.x)*t.direction)
   const x=t.x+t.direction*Math.min(remaining,speed*seconds)
   const moving=speed>0&&remaining>.01
@@ -231,5 +236,5 @@ export function taxiPreview(from,to,min,max){
   const clamp=x=>Math.max(min+.65,Math.min(max-.65,x))
   from=clamp(from);to=clamp(to)
   const route=taxiRoute(from,to)
-  return {from,to,distance:route.length,seconds:Math.ceil(route.length/10),points:route.points}
+  return {from,to,distance:route.length,seconds:Math.min(35,Math.ceil(route.length/Math.max(10,route.length/35))),points:route.points}
 }
