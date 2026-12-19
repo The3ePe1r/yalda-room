@@ -8,16 +8,16 @@ export const FURNITURE=Object.freeze({
   plant:{label:'گلدان سبز',category:'گلدان',zone:'floor',w:.44,d:.44,color:'#69a77b'},
   frame:{label:'قاب ماه و کوه',category:'تزئین دیواری',zone:'wall',w:.62,d:.38,color:'#ad8ed8'},
   lantern:{label:'فانوس رومیزی',category:'دکوری کوچک',zone:'surface',w:.24,d:.24,color:'#eab45f'},
-  'rug-teal':{label:'گلیم فیروزه‌ای',category:'فرش',zone:'rug',w:1.25,d:.65,color:'#2a8b8b'},
-  'chair-rose':{label:'صندلی اناری',category:'صندلی',zone:'floor',w:.58,d:.58,color:'#b44863'},
-  'lamp-blue':{label:'آباژور آبی',category:'چراغ',zone:'floor',w:.44,d:.44,color:'#8aaec9'},
-  'plant-flower':{label:'گلدان گل یلدا',category:'گلدان',zone:'floor',w:.44,d:.44,color:'#d97691'},
-  basket:{label:'سبد بافتنی',category:'تزئینات یلدایی',zone:'floor',w:.49,d:.49,color:'#c58b4f'},
-  books:{label:'کتاب‌های رنگی',category:'دکوری کوچک',zone:'surface',w:.32,d:.28,color:'#a68cce'},
-  candle:{label:'شمع یلدایی',category:'چراغ',zone:'surface',w:.23,d:.23,color:'#ffca77'},
-  'frame-flower':{label:'قاب گل انار',category:'تزئین دیواری',zone:'wall',w:.62,d:.38,color:'#d86f81'},
-  clock:{label:'ساعت چوبی',category:'تزئین دیواری',zone:'wall',w:.50,d:.38,color:'#cf9b66'},
-  cushion:{label:'پاف مخملی',category:'صندلی',zone:'floor',w:.54,d:.54,color:'#c087bd'}
+  indigoRug:{label:'گلیم فیروزه‌ای',category:'فرش',zone:'rug',w:1.25,d:.65,color:'#288d91'},
+  stool:{label:'چهارپایهٔ سنتی',category:'صندلی',zone:'floor',w:.48,d:.48,color:'#a34848'},
+  basket:{label:'سبد حصیری',category:'دکوری کوچک',zone:'floor',w:.47,d:.47,color:'#c29759'},
+  tallVase:{label:'کوزهٔ نقش‌دار',category:'گلدان',zone:'floor',w:.43,d:.43,color:'#429aa3'},
+  copperLamp:{label:'چراغ مسی',category:'چراغ',zone:'floor',w:.44,d:.44,color:'#dc9956'},
+  redChair:{label:'صندلی اناری',category:'صندلی',zone:'floor',w:.58,d:.58,color:'#b7314b'},
+  candle:{label:'شمع شب یلدا',category:'تزئینات یلدایی',zone:'surface',w:.23,d:.23,color:'#f9d79c'},
+  teaSet:{label:'سینی چای',category:'دکوری کوچک',zone:'surface',w:.39,d:.32,color:'#dca15b'},
+  tapestry:{label:'دیوارکوب ترمه',category:'تزئین دیواری',zone:'wall',w:.62,d:.38,color:'#b73158'},
+  wallClock:{label:'ساعت چوبی',category:'تزئین دیواری',zone:'wall',w:.42,d:.38,color:'#c69b6b'}
 })
 // Protected original korsi, sofas, stove, cat, gift shelves and central doorway.
 // Coordinates are in the active room's local frame, never world coordinates.
